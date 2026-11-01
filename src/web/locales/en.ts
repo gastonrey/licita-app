@@ -27,7 +27,7 @@ export const en: Locale = {
     requestDemo: 'Start free',
   },
   home: {
-    title: 'Software and cyber public contracts, before they are re-tendered',
+    title: 'Public software contracts before re-tender',
     metaDescription:
       'Relicita tells IT and cybersecurity SMEs which software and cyber public contracts will be re-tendered, who holds them today and when to move. Evidence from TED and PLACSP. Start free, no card.',
     heroEyebrow: 'IT and cybersecurity SMEs',
@@ -219,8 +219,9 @@ export const en: Locale = {
   },
   usecases: {
     title: 'Use cases',
+    metaTitle: 'Use cases for tenders and renewals',
     metaDescription:
-      'Concrete agent missions for Relicita: exact endpoints, MCP tools, costs and real response shapes.',
+      'Search tenders, research a supplier, read a buyer or anticipate a renewal, with the endpoint and cost of each mission.',
     intro:
       'Concrete agent missions, the exact endpoints and MCP tools that solve them, their cost, and what a real response looks like. Every example is a labeled sample — agents get the same shapes after paying per call.',
     freeTitle: 'Free first look',
@@ -236,6 +237,9 @@ export const en: Locale = {
   usecaseDetail: {
     'tender-intelligence': {
       title: 'Tender intelligence — find recent tenders and who won',
+      metaTitle: 'Recent tenders and who won them',
+      metaDescription:
+        'Find recent tenders and awards by topic, buyer and value, with the provenance of every row.',
       problem:
         'An agent needs recent procurement activity on a topic: which tenders were published or awarded, by whom, for how much, with provenance.',
       tools:
@@ -245,6 +249,9 @@ export const en: Locale = {
     },
     'company-research': {
       title: 'Company research — track record and live opportunities',
+      metaTitle: 'Public supplier track records',
+      metaDescription:
+        "A supplier's awards, CPVs and buyers, plus tenders that match that profile now.",
       problem:
         'An agent evaluating a supplier needs wins, total awarded value, top CPVs and buyers, plus tenders matching that company profile right now.',
       tools:
@@ -254,6 +261,8 @@ export const en: Locale = {
     },
     'buyer-intelligence': {
       title: 'Buyer intelligence — activity, concentration, recurrence',
+      metaTitle: 'Public buyer activity and recurrence',
+      metaDescription: 'Award history, supplier concentration and per-CPV recurrence for a public buyer.',
       problem:
         'An agent needs a buyer profile: award history, supplier concentration (top-supplier share) and per-CPV recurrence so it can time outreach.',
       tools:
@@ -263,6 +272,9 @@ export const en: Locale = {
     },
     'renewals-forecasting': {
       title: 'Renewals forecasting — which contracts will be re-tendered',
+      metaTitle: 'Contracts due to be re-tendered',
+      metaDescription:
+        'Renewal signals with a window, a confidence label and the evidence. Estimates, not an official tender date.',
       problem:
         'An agent hunting pipeline wants contracts and frameworks likely to be re-tendered in a window, with per-signal evidence.',
       tools:
@@ -274,6 +286,9 @@ export const en: Locale = {
   data: {
     overview: {
       h1: 'Data',
+      metaTitle: 'TED and PLACSP procurement data',
+      metaDescription:
+        "What Relicita indexes from TED and PLACSP, how to validate it before paying, and where each row's provenance sits.",
       intro:
         'What Relicita indexes, where it comes from, and how agents can validate it before paying. Counts are updated on ingestion — they are operational facts, not projections.',
       bullets: [
@@ -287,6 +302,8 @@ export const en: Locale = {
     },
     spain: {
       h1: 'Data — Spain (PLACSP)',
+      metaTitle: 'Spanish public contracts from PLACSP',
+      metaDescription: 'Spanish public-sector awards ingested from PLACSP: buyer, winner, CPV and value.',
       intro:
         'Spanish public-sector procurement contracts ingested from PLACSP when enabled. Publication references look like <code>2026/CONTRAT/000064</code>.',
       bullets: [
@@ -298,6 +315,8 @@ export const en: Locale = {
     },
     eu: {
       h1: 'Data — EU (TED)',
+      metaTitle: 'EU public contracts from TED',
+      metaDescription: 'European Union award notices ingested from TED, with a link to the original notice.',
       intro:
         'EU public procurement award notices ingested from TED (Tenders Electronic Daily). Provenance links to the original notice (<code>ted.europa.eu/udl?uri=TED:NOTICE:…</code>).',
       bullets: [
@@ -310,8 +329,9 @@ export const en: Locale = {
   },
   pricing: {
     title: 'Pricing',
+    metaTitle: 'Renewal radar from €39 + VAT a month',
     metaDescription:
-      'Per-call USD prices for every Relicita endpoint, prepaid credit bundles, and how payment works.',
+      'Free, Radar (€39 + VAT/month), Pro (€99 + VAT) and Team (€199 + VAT) plans to see which software and cybersecurity public contracts will be re-tendered.',
     intro:
       'Per-call prices in USD. Machine-readable version: <a href="/v1/pricing">/v1/pricing</a>. Payments mode: <code>{paymentsMode}</code>. <code>POST /v1/research</code> costs <code>${researchPrice}</code> per call (config-driven).',
     priceTable: { endpointHeader: 'Endpoint', priceHeader: 'Price (USD / call)', freeTag: 'free' },
@@ -327,7 +347,7 @@ export const en: Locale = {
       'Two payment rails, chosen by how you buy: the monthly subscription is paid in <strong>EUR</strong> by card via Creem (no crypto wallet); pay-per-call and prepaid credits are priced in <strong>USD</strong> and paid with USDC proofs via x402.',
     monthlyTitle: 'Monthly subscription',
     monthlyBody:
-      '<strong>Creem MoR</strong>: subscribe at <code>POST /v1/creem/checkout</code> for\n<code>€{creemPrice}/month</code> (config-driven — always the configured\n<code>CREEM_PRICE_CENTS</code>). After payment Creem calls <code>POST /v1/creem/webhook</code>\n(signature-verified) and the account is marked <code>kind=creem</code> for 30 days. Subscriber calls\ndebit one-time credits — running out returns <code>402</code> until you refill.',
+      '<strong>Radar</strong>: the public monthly plan is <code>{radarMonthly}/month + VAT</code> (€390 + VAT a year). Paid signup uses <code>POST /v1/creem/checkout</code>. After payment Creem calls <code>POST /v1/creem/webhook</code> (signature-verified) and the account is marked <code>kind=creem</code> for 30 days. Subscriber calls debit one-time credits — running out returns <code>402</code> until you refill.',
     buyLine:
       'Buy: <code>POST /v1/billing/credits/5</code> (or <code>/10</code> <code>/25</code>) with the normal machine-to-machine payment flow (402 → <code>PAYMENT-SIGNATURE</code> retry). Check balance: <code>GET /v1/billing</code> with header <code>x-client-key: &lt;your key&gt;</code>. MCP: <code>billing_purchase_credits</code> / <code>billing_get_balance</code>.',
     howPaymentTitle: 'How payment works',
@@ -341,17 +361,24 @@ export const en: Locale = {
   trust: {
     methodology: {
       title: 'Methodology',
+      metaTitle: 'How the renewal signal is calculated',
+      metaDescription:
+        'How Relicita estimates a renewal window: a deterministic heuristic, confidence as evidence strength, not a probability.',
       body: '<p>Relicita presents source rows and deterministic heuristics with their evidence. Confidence is evidence strength, not a probability. Coverage counts, indexed ranges and freshness are shown only when supplied by the live index; unknown values are Not reported.</p>',
     },
     security: {
       title: 'Security',
+      metaTitle: 'Access security for leads and metrics',
+      metaDescription: 'The operator key protects metrics and leads. Public demo capture is rate limited.',
       body: '<p>Operator statistics and lead details require the server-side operator key. Public demo capture is rate limited and stores only a normalized email, channel, source URL and lifecycle timestamps. Relicita does not claim a certification or SLA on this page.</p>',
     },
     privacy: {
       title: 'Privacy Policy',
+      metaTitle: 'Privacy and how long data is kept',
+      metaDescription: 'What personal data Relicita processes, how long demo emails are kept, and how to ask for deletion.',
       body: `
 <h2>Controller</h2>
-<p>Gastón Leonardo Rey Fernández, a natural person operating as a sole trader. NIF 02769985A. Address: C/ Pobla de Segur 15, 3C, 28033 Madrid, Spain. Contact: <a href="mailto:{email}">{email}</a>. Identification details are also on the <a href="/en/legal">legal notice</a>.</p>
+<p>Gastón Leonardo Rey Fernández. Legal form: [FORMA JURÍDICA PENDIENTE] (sole trader or company). NIF: [NIF PENDIENTE]. Address: [DOMICILIO PENDIENTE]. Contact: <a href="mailto:{email}">{email}</a>. Identification details are also on the <a href="/en/legal">legal notice</a>.</p>
 <h2>What we process, and the legal basis</h2>
 <ul>
   <li><strong>Free signup.</strong> Email, channel, source URL, status (new, contacted, used, paid or lost) and timestamps, including radar unsubscribe. Basis: consent, when you submit the form.</li>
@@ -382,9 +409,11 @@ export const en: Locale = {
     },
     terms: {
       title: 'Terms of Service',
+      metaTitle: 'Relicita terms of service',
+      metaDescription: 'Terms for using the public procurement index, the prices and the API keys.',
       body: `
 <h2>Provider</h2>
-<p>Gastón Leonardo Rey Fernández, a natural person operating as a sole trader. NIF 02769985A. Address: C/ Pobla de Segur 15, 3C, 28033 Madrid, Spain. Email: <a href="mailto:{email}">{email}</a>. Full identification is on the <a href="/en/legal">legal notice</a>.</p>
+<p>Gastón Leonardo Rey Fernández. Legal form: [FORMA JURÍDICA PENDIENTE] (sole trader or company). NIF: [NIF PENDIENTE]. Address: [DOMICILIO PENDIENTE]. Email: <a href="mailto:{email}">{email}</a>. Full identification is on the <a href="/en/legal">legal notice</a>.</p>
 <h2>Who it is for</h2>
 <p>The service is for companies and professionals only (B2B), to evaluate public procurement and to integrate it into their own tools. It is not directed at consumers.</p>
 <h2>Service</h2>
@@ -393,10 +422,13 @@ export const en: Locale = {
 <p>Subject to these terms and to the terms of TED and PLACSP. Do not use the service to break the law, overload the API, resell the raw index as a competing product, or circumvent payment.</p>
 <h2>Price and payment</h2>
 <p>Per-call prices are at <a href="/v1/pricing">/v1/pricing</a>. You pay with x402 proofs, with prepaid credits (<code>x-client-key</code>), or with a subscription through Creem checkout. Proofs are single-use and expire after 5 minutes. Creem is the Merchant of Record for the card subscription: Relicita does not see or store the card number. The application has no refund endpoint and no subscription-cancellation endpoint of its own.</p>
+<p>Paid plan prices charged by card exclude VAT. Creem adds 21% at checkout (€39 + VAT = €47.19).</p>
 <h2>Cancellation and refunds</h2>
 <p>You may cancel the subscription at any time, effective at the end of the period already paid. The first month is refunded if you ask within 14 days of the first charge. Ask by email at <a href="mailto:{email}">{email}</a>; Creem carries it out. This refund does not cover prepaid credits or an x402 payment already settled. Prepaid credits do not expire and are not refunded on this path.</p>
 <h2>API keys</h2>
 <p>The key is emailed once after checkout and only a hash is stored. It identifies the balance. If it is lost, the current code cannot recover the balance.</p>
+<h2>Data quality</h2>
+<p>Indexed values come from public sources with provenance. Renewal and opportunity signals are deterministic heuristics; confidence reflects evidence strength, not a probability. Relicita does not claim a certification, an uptime SLA, or fitness for a particular decision. Verify before relying on the data for a material decision.</p>
 <h2>Liability</h2>
 <p>Signals are heuristics: confidence measures evidence, not a probability. There is no certification and no uptime SLA. We are not liable for a procurement decision made on this data alone, nor for outages of TED, PLACSP, Creem or the x402 facilitator, to the extent Spanish law allows. Nothing here limits liability for wilful misconduct or for anything the law forbids excluding.</p>
 <h2>Law and venue</h2>
@@ -409,13 +441,16 @@ export const en: Locale = {
     },
     legal: {
       title: 'Legal notice',
+      metaTitle: 'Relicita legal notice',
+      metaDescription:
+        'Identity of the Relicita provider under Spanish LSSI. The NIF and the address are published once the legal form is confirmed.',
       body: `
 <h2>Provider</h2>
 <p>Information required by article 10 of Spanish Law 34/2002 (LSSI):</p>
 <ul>
-  <li><strong>Provider:</strong> Gastón Leonardo Rey Fernández, a natural person operating as a sole trader. There is no company behind this site.</li>
-  <li><strong>NIF:</strong> 02769985A</li>
-  <li><strong>Address:</strong> C/ Pobla de Segur 15, 3C, 28033 Madrid, Spain</li>
+  <li><strong>Provider:</strong> Gastón Leonardo Rey Fernández. Legal form: [FORMA JURÍDICA PENDIENTE] (sole trader or company).</li>
+  <li><strong>NIF:</strong> [NIF PENDIENTE]</li>
+  <li><strong>Address:</strong> [DOMICILIO PENDIENTE]</li>
   <li><strong>Email:</strong> <a href="mailto:{email}">{email}</a></li>
   <li><strong>Site and brand:</strong> eutendersai.com, brand Relicita</li>
   <li><strong>Activity:</strong> a public-procurement intelligence service. It indexes public notices from TED and, when enabled, from PLACSP, and they are queried on the web, over REST and over MCP.</li>
@@ -428,6 +463,8 @@ export const en: Locale = {
     },
     status: {
       title: 'Status',
+      metaTitle: 'Procurement index status',
+      metaDescription: 'Service status and TED and PLACSP freshness are operational values. This page claims no uptime SLA.',
       body: '<p>Service status and source freshness are operational values, not guarantees. Check the response metadata and contact us to report an issue. No uptime SLA is claimed here.</p>',
     },
   },
@@ -460,7 +497,8 @@ export const en: Locale = {
       'Relicita tells IT and cybersecurity SMEs which software and cyber public contracts will be re-tendered, who holds them today and when to move. Evidence from TED and PLACSP.',
   },
   plans: {
-    vat: 'Prices exclude VAT.',
+    vat: 'Prices exclude VAT. Creem adds 21% at checkout (€39 + VAT = €47.19).',
+    vatSuffix: '+ VAT',
     free: {
       name: 'Free',
       price: '€0',
@@ -472,14 +510,14 @@ export const en: Locale = {
       name: 'Radar',
       price: '€39',
       period: 'per month',
-      desc: 'The renewal list for your market, every week. €390 per year when billed annually.',
+      desc: 'The renewal list for your market, every week. €390 + VAT per year when billed annually.',
       cta: 'I want Radar',
     },
     pro: {
       name: 'Pro',
       price: '€99',
       period: 'per month',
-      desc: 'Radar plus buyer and incumbent context for a working shortlist. €990 per year when billed annually.',
+      desc: 'Radar plus buyer and incumbent context for a working shortlist. €990 + VAT per year when billed annually.',
       cta: 'I want Pro',
     },
     team: {
@@ -492,25 +530,25 @@ export const en: Locale = {
     interestCta: 'Save my interest',
     payCta: 'Continue to payment',
     intervalLabel: 'Billing period',
-    monthlyRadar: 'Monthly, €39',
-    annualRadar: 'Yearly, €390',
-    monthlyPro: 'Monthly, €99',
-    annualPro: 'Yearly, €990',
+    monthlyRadar: 'Monthly, €39 + VAT',
+    annualRadar: 'Yearly, €390 + VAT',
+    monthlyPro: 'Monthly, €99 + VAT',
+    annualPro: 'Yearly, €990 + VAT',
     chosenFree: 'You chose the Free plan. Signup does not ask for a card.',
-    chosenRadar: 'You chose Radar (€39 a month or €390 a year). Leave your email and we save your interest. No card is requested.',
-    chosenPro: 'You chose Pro (€99 a month or €990 a year). Leave your email and we save your interest. No card is requested.',
-    chosenTeam: 'You chose Team (€199 a month, 5 users and a read API). Leave your email and we save your interest. No card is requested.',
-    payRadarMonthly: 'You chose Radar, €39 a month. Payment continues on Creem. We never see the card details.',
-    payRadarAnnual: 'You chose Radar, €390 a year. Payment continues on Creem. We never see the card details.',
-    payProMonthly: 'You chose Pro, €99 a month. Payment continues on Creem. We never see the card details.',
-    payProAnnual: 'You chose Pro, €990 a year. Payment continues on Creem. We never see the card details.',
-    payTeamMonthly: 'You chose Team, €199 a month. Payment continues on Creem. We never see the card details.',
+    chosenRadar: 'You chose Radar (€39 + VAT a month or €390 + VAT a year). Leave your email and we save your interest. No card is requested.',
+    chosenPro: 'You chose Pro (€99 + VAT a month or €990 + VAT a year). Leave your email and we save your interest. No card is requested.',
+    chosenTeam: 'You chose Team (€199 + VAT a month, 5 users and a read API). Leave your email and we save your interest. No card is requested.',
+    payRadarMonthly: 'You chose Radar, €39 + VAT a month. Payment continues on Creem. We never see the card details.',
+    payRadarAnnual: 'You chose Radar, €390 + VAT a year. Payment continues on Creem. We never see the card details.',
+    payProMonthly: 'You chose Pro, €99 + VAT a month. Payment continues on Creem. We never see the card details.',
+    payProAnnual: 'You chose Pro, €990 + VAT a year. Payment continues on Creem. We never see the card details.',
+    payTeamMonthly: 'You chose Team, €199 + VAT a month. Payment continues on Creem. We never see the card details.',
     checkoutNoscript: 'Without JavaScript we save the email as interest and do not open payment.',
   },
   radarPage: {
-    title: 'Renewal radar',
+    title: 'Public software contracts coming due',
     metaDescription:
-      'Software and cybersecurity public contracts due to be re-tendered: who holds them, for how much, and the source of each signal.',
+      'Filter software and cybersecurity contracts whose renewal window is still open: holder, amount and the source of each signal.',
     h1: 'Which contracts come back, and who holds them',
     intro:
       'Filter the public sample by CPV, buyer, region and horizon (6 or 12 months). Only windows that are still open are listed. Low confidence is marked as an estimate: it is the strength of the evidence, not a probability.',
@@ -541,12 +579,12 @@ export const en: Locale = {
     noscript: 'This table is loaded from the live index. Without JavaScript, open GET /v1/radar/preview.',
   },
   developersPage: {
-    title: 'Developers',
+    title: 'Public procurement API and MCP',
     metaDescription:
-      'Pay-per-call access to the Relicita index over REST and MCP. USDC via x402, or prepaid credits. Human plans live on the pricing page.',
+      'REST calls and MCP tools for the Relicita index, paid per call in USDC. Plans for people are on the pricing page.',
     h1: 'API and MCP for integrations',
     intro:
-      'Teams that want a person to read the radar should start on the pricing page. This page is the machine interface: priced REST calls and MCP tools. Nothing here is required to receive the weekly email.',
+      'Teams that want a person to read the radar should start on the pricing page. Paid plans there exclude VAT (+ VAT); Creem adds 21% at checkout (€39 + VAT = €47.19). This page is the machine interface: priced REST calls and MCP tools. Nothing here is required to receive the weekly email.',
     docsCta: 'Read the docs',
     mcpCta: 'MCP server',
     ladderTitle: 'Pay per call',

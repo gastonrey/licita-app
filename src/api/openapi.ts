@@ -310,6 +310,7 @@ const demoData = {
             published_at: { type: ['string', 'null'], format: 'date' },
             source: { type: 'string' },
             source_ref: { type: ['string', 'null'] },
+            url: { type: ['string', 'null'], format: 'uri', description: 'Absolute upstream notice URL, or null when the source did not publish one that can be linked.' },
           },
         },
         { type: 'null' },
@@ -340,6 +341,7 @@ const demoData = {
             basis: {},
             source: { type: 'string' },
             source_ref: { type: ['string', 'null'] },
+            url: { type: ['string', 'null'], format: 'uri', description: 'Absolute upstream notice URL, or null when the source did not publish one that can be linked.' },
           },
         },
         { type: 'null' },
@@ -606,7 +608,7 @@ function paths(): Record<string, unknown> {
         summary: 'Search awards, tenders and contracts',
         description: desc(
           'GET /v1/search',
-          'Full-text + structured search. q uses Postgres FTS (spanish) over tender title/description.',
+          'Full-text + structured search. q uses Postgres FTS (spanish) over tender title/description. Contract results omit a row already represented by another contract.',
         ),
         parameters: [
           qParam('q', 'Full-text query (plainto_tsquery, spanish)', { type: 'string', maxLength: 200 }),
@@ -949,8 +951,14 @@ function paths(): Record<string, unknown> {
                   available: { type: 'boolean' },
                   provider: { type: 'string', enum: ['creem'] },
                   currency: { type: 'string', enum: ['EUR'] },
-                  price_monthly_cents: { type: 'integer', example: 2900 },
-                  price_monthly: { type: 'string', example: '29.00' },
+                  price_monthly_cents: { type: 'integer', example: 3900 },
+                  price_monthly: { type: 'string', example: '39.00' },
+                  vat_note: {
+                    type: 'string',
+                    description:
+                      'The listed subscription price excludes VAT. Creem adds 21% at checkout. price_monthly_cents stays the net amount.',
+                    example: 'Subscription prices exclude VAT (+ VAT). Creem adds 21% VAT at checkout.',
+                  },
                   checkout_endpoint: { type: 'string', example: 'POST /v1/creem/checkout' },
                   mechanics: { type: 'string' },
                   reason: { type: 'string' },

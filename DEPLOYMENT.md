@@ -92,7 +92,7 @@ Optional with prod defaults (override in `.env` to change):
 | `PAY_HMAC_SECRET` | *(empty)* | unused by x402; surfaced so it can never be `change-me-in-prod` |
 | `LEAD_NOTIFY_EMAIL` | `eutendersai@gmail.com` | operator inbox for demo-request mail |
 | `RESEND_API_KEY` | *(empty)* | empty disables lead, digest, and trial mail |
-| `RESEND_FROM` | `Licita Operator <operator@licita.app>` | verified Resend sender |
+| `RESEND_FROM` | `Relicita Operator <operator@licita.app>` | verified Resend sender |
 | `DEMO_AUTOREPLY_ENABLED` | `true` | Spanish confirmation to the lead; still needs `RESEND_API_KEY` |
 | `DIGEST_ENABLED` | `false` | weekly operator digest and customer radar stay off |
 | `DIGEST_CRON` | `0 9 * * 1` | Monday 09:00 UTC, only if the digest gate is open |
@@ -317,6 +317,7 @@ failure takes the VM *and* its backups otherwise.
 | **Ingest partial failures** | per-notice errors are counted in the summary (`errors`) and logged with `source_ref`; the harvest continues. Rows already written are kept. Re-running only touches the missing/updated ones. Exit code 1 on any error is the signal to re-run |
 | `permission denied for sequence ..._id_seq` | DB initialized with an old role script. Apply the grants (idempotent) and re-run migrate: `docker compose -f docker-compose.prod.yml run --rm migrate`, or run the SQL from `migrations/005_sequence_grants.sql` manually |
 | **Migration rollback** | there is no down-migration. Migrations are append-only and idempotent; to roll back a bad release, deploy the previous app image (it never *needs* newer schema to boot) and, if schema must be undone, take a `pg_dump` first and consult the migration SQL to reverse specific DDL manually. Never `DROP` a table from memory |
+| Duplicate contracts marked too broadly (`013`, `contracts.dup_of`) | Clear marks with `UPDATE contracts SET dup_of = NULL;` and recompute signals directly. Do not use the ingest CLI for that recompute while this build is deployed: it runs `refresh_contract_dups()` first and marks them again. Revert the app commit and redeploy to stop search and signals from hiding those rows. The column can stay. Restore the pre-dedupe dump only if the column itself must go |
 | Postgres down / `pgdata` corrupt | this is the only single point of failure. Restore the latest dump: create a fresh volume (`docker compose -f docker-compose.prod.yml down -v` loses data — do NOT do this casually), start `db`, then `pg_restore`. Volume snapshots (taken with PG stopped) are the fallback |
 | Changed `NODE_ENV`/`PAYMENTS_MODE` accidentally | boot fails fast and lists every violation — fix `.env`/compose, never run `PAYMENTS_MODE=dev` in production (the faucet is gated at code level, but the boot check refuses anyway) |
 

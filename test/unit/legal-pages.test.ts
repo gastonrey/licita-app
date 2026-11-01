@@ -23,8 +23,9 @@ describe('legal notice', () => {
     expect(es.statusCode).toBe(200);
     expect(es.body).toContain('<html lang="es">');
     expect(es.body).toContain('Gastón Leonardo Rey Fernández');
-    expect(es.body).toContain('02769985A');
-    expect(es.body).toContain('Pobla de Segur 15, 3C, 28033 Madrid');
+    expect(es.body).toContain('[NIF PENDIENTE]');
+    expect(es.body).toContain('[DOMICILIO PENDIENTE]');
+    expect(es.body).toContain('[FORMA JURÍDICA PENDIENTE]');
     expect(es.body).toContain('mailto:hola@eutendersai.com');
     expect(es.body).toContain('inteligencia de contratación pública');
     expect(es.body).toContain('MIT');
@@ -34,7 +35,8 @@ describe('legal notice', () => {
     const en = await page('/en/legal');
     expect(en.statusCode).toBe(200);
     expect(en.body).toContain('<html lang="en">');
-    expect(en.body).toContain('02769985A');
+    expect(en.body).toContain('[NIF PENDIENTE]');
+    expect(en.body).toContain('[DOMICILIO PENDIENTE]');
     expect(en.body).toContain('href="/en/legal">Legal notice</a>');
     expect(en.body).toContain('October 2026');
   });
@@ -54,12 +56,16 @@ describe('legal notice', () => {
     expect(es.body).toContain('www.aepd.es');
     expect(es.body).toContain('no instala cookies');
     expect(es.body).toContain('/radar/baja');
+    expect(es.body).toContain('[NIF PENDIENTE]');
+    expect(es.body).toContain('[DOMICILIO PENDIENTE]');
     expect(es.body).not.toContain('eutendersai@gmail.com');
   });
 
   it('identifies the provider, Spanish venue, B2B scope and the proposed refund', async () => {
     const es = await page('/terms');
-    expect(es.body).toContain('02769985A');
+    expect(es.body).toContain('[NIF PENDIENTE]');
+    expect(es.body).toContain('[DOMICILIO PENDIENTE]');
+    expect(es.body).toContain('47,19 €');
     expect(es.body).toContain('empresas y profesionales');
     expect(es.body).toContain('Madrid');
     expect(es.body).toContain('14 días');

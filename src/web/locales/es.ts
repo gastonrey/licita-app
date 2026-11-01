@@ -30,7 +30,7 @@ export const es: Locale = {
     requestDemo: 'Empieza gratis',
   },
   home: {
-    title: 'Contratos públicos de software y ciberseguridad, antes de que vuelvan a salir',
+    title: 'Contratos públicos de software que se relicitan',
     metaDescription:
       'Relicita indica a tu pyme de software o ciberseguridad qué contratos públicos se van a volver a licitar, quién los tiene hoy y cuándo moverte. Evidencia de TED y PLACSP. Empieza gratis, sin tarjeta.',
     heroEyebrow: 'Pymes de software y ciberseguridad',
@@ -222,8 +222,9 @@ export const es: Locale = {
   },
   usecases: {
     title: 'Casos de uso',
+    metaTitle: 'Casos de uso de licitaciones y renovaciones',
     metaDescription:
-      'Misiones concretas de agente para Relicita: endpoints exactos, herramientas MCP, costes y formas reales de respuesta.',
+      'Buscar licitaciones, estudiar un proveedor, leer un órgano de contratación o anticipar una renovación, con el endpoint y el coste de cada misión.',
     intro:
       'Misiones concretas de agente, los endpoints exactos y las herramientas MCP que las resuelven, su coste y cómo es una respuesta real. Cada ejemplo es una muestra etiquetada: los agentes reciben las mismas formas tras pagar por llamada.',
     freeTitle: 'Primera vista gratuita',
@@ -239,6 +240,9 @@ export const es: Locale = {
   usecaseDetail: {
     'tender-intelligence': {
       title: 'Inteligencia de licitaciones — encuentra licitaciones recientes y quién ganó',
+      metaTitle: 'Licitaciones recientes y quién las ganó',
+      metaDescription:
+        'Busca licitaciones y adjudicaciones recientes por tema, comprador e importe, con la evidencia de cada fila.',
       problem:
         'Un agente necesita actividad de contratación reciente sobre un tema: qué licitaciones se publicaron o adjudicaron, por quién, por cuánto y con qué evidencia.',
       tools:
@@ -248,6 +252,9 @@ export const es: Locale = {
     },
     'company-research': {
       title: 'Estudio de proveedores — historial y oportunidades en vivo',
+      metaTitle: 'Historial de proveedores públicos',
+      metaDescription:
+        'Adjudicaciones, CPV y compradores de un proveedor, más las licitaciones que encajan con su perfil.',
       problem:
         'Un agente que evalúa a un proveedor necesita las adjudicaciones ganadas, el valor total adjudicado, los principales CPV y compradores, además de las licitaciones que encajan con ese perfil ahora mismo.',
       tools:
@@ -257,6 +264,9 @@ export const es: Locale = {
     },
     'buyer-intelligence': {
       title: 'Inteligencia de compradores — actividad, concentración, recurrencia',
+      metaTitle: 'Actividad de órganos de contratación',
+      metaDescription:
+        'Historial de adjudicaciones, concentración de proveedores y recurrencia por CPV de un comprador público.',
       problem:
         'Un agente necesita un perfil de comprador: historial de adjudicaciones, concentración de proveedores (cuota del proveedor principal) y recurrencia por CPV para cronometrar el contacto.',
       tools: '<code>GET /v1/buyers/:id/history</code> ($0,05/llamada). MCP: <code>get_buyer_history</code>.',
@@ -265,6 +275,9 @@ export const es: Locale = {
     },
     'renewals-forecasting': {
       title: 'Previsión de renovaciones — qué contratos se volverán a licitar',
+      metaTitle: 'Contratos que se vuelven a licitar',
+      metaDescription:
+        'Señales de renovación con ventana, confianza y evidencia. Son estimaciones, no una fecha oficial de licitación.',
       problem:
         'Un agente que busca cartera quiere contratos y acuerdos marco que probablemente se vuelvan a licitar en una ventana, con evidencia por señal.',
       tools:
@@ -276,6 +289,9 @@ export const es: Locale = {
   data: {
     overview: {
       h1: 'Datos',
+      metaTitle: 'Datos TED y PLACSP de contratación',
+      metaDescription:
+        'Qué indexa Relicita de TED y PLACSP, cómo validarlo antes de pagar y dónde está la evidencia de cada fila.',
       intro:
         'Qué indexa Relicita, de dónde procede y cómo pueden validarlo los agentes antes de pagar. Los recuentos se actualizan en cada ingesta: son hechos operativos, no proyecciones.',
       bullets: [
@@ -289,6 +305,9 @@ export const es: Locale = {
     },
     spain: {
       h1: 'Datos — España (PLACSP)',
+      metaTitle: 'Contratos públicos de España (PLACSP)',
+      metaDescription:
+        'Adjudicaciones del sector público español ingeridas de PLACSP: comprador, adjudicatario, CPV e importe.',
       intro:
         'Contratos del sector público español ingeridos de PLACSP cuando está activado. Las referencias de publicación tienen el formato <code>2026/CONTRAT/000064</code>.',
       bullets: [
@@ -300,6 +319,8 @@ export const es: Locale = {
     },
     eu: {
       h1: 'Datos — UE (TED)',
+      metaTitle: 'Licitaciones de la UE en TED',
+      metaDescription: 'Anuncios de adjudicación de la Unión Europea ingeridos de TED, con enlace al anuncio original.',
       intro:
         'Anuncios de adjudicación de contratación pública de la UE ingeridos de TED (Tenders Electronic Daily). La evidencia enlaza con el anuncio original (<code>ted.europa.eu/udl?uri=TED:NOTICE:…</code>).',
       bullets: [
@@ -312,8 +333,9 @@ export const es: Locale = {
   },
   pricing: {
     title: 'Precios',
+    metaTitle: 'Radar de renovaciones desde 39 € + IVA al mes',
     metaDescription:
-      'Precios por llamada en USD para cada endpoint de Relicita, paquetes de créditos prepagados y cómo funciona el pago.',
+      'Planes Gratis, Radar (39 € + IVA/mes), Pro (99 € + IVA) y Team (199 € + IVA) para anticipar qué contratos públicos de software y ciberseguridad se vuelven a licitar.',
     intro:
       'Precios por llamada en USD. Versión legible por máquina: <a href="/v1/pricing">/v1/pricing</a>. Modo de pago: <code>{paymentsMode}</code>. <code>POST /v1/research</code> cuesta <code>${researchPrice}</code> por llamada (configurable).',
     priceTable: { endpointHeader: 'Endpoint', priceHeader: 'Precio (USD / llamada)', freeTag: 'gratis' },
@@ -329,7 +351,7 @@ export const es: Locale = {
       'Dos vías de pago, según cómo compres: la suscripción mensual se paga en <strong>EUR</strong> con tarjeta a través de Creem (sin cartera cripto); el pago por llamada y los créditos prepagados se facturan en <strong>USD</strong> y se pagan con pruebas USDC vía x402.',
     monthlyTitle: 'Suscripción mensual',
     monthlyBody:
-      '<strong>Creem MoR</strong>: suscríbete en <code>POST /v1/creem/checkout</code> por\n<code>€{creemPrice}/mes</code> (configurable — siempre el\n<code>CREEM_PRICE_CENTS</code> configurado). Tras el pago, Creem llama a <code>POST /v1/creem/webhook</code>\n(con firma verificada) y la cuenta queda marcada <code>kind=creem</code> durante 30 días. Las llamadas de suscriptor\ndescuentan créditos de un solo uso: agotarlos devuelve <code>402</code> hasta que recargues.',
+      '<strong>Radar</strong>: el plan mensual público es <code>{radarMonthly}/mes + IVA</code> (390 € + IVA al año). El alta de pago usa <code>POST /v1/creem/checkout</code>. Tras el pago, Creem llama a <code>POST /v1/creem/webhook</code> (con firma verificada) y la cuenta queda marcada <code>kind=creem</code> durante 30 días. Las llamadas de suscriptor descuentan créditos de un solo uso: agotarlos devuelve <code>402</code> hasta que recargues.',
     buyLine:
       'Compra: <code>POST /v1/billing/credits/5</code> (o <code>/10</code> <code>/25</code>) con el flujo de pago máquina a máquina normal (402 → reintento <code>PAYMENT-SIGNATURE</code>). Consulta el saldo: <code>GET /v1/billing</code> con la cabecera <code>x-client-key: &lt;tu clave&gt;</code>. MCP: <code>billing_purchase_credits</code> / <code>billing_get_balance</code>.',
     howPaymentTitle: 'Cómo funciona el pago',
@@ -343,17 +365,25 @@ export const es: Locale = {
   trust: {
     methodology: {
       title: 'Metodología',
+      metaTitle: 'Metodología de la señal de renovación',
+      metaDescription:
+        'Cómo Relicita calcula la ventana de renovación: heurística determinista, confianza como fuerza de la evidencia, sin probabilidades.',
       body: '<p>Relicita presenta filas de fuentes y heurísticas deterministas con su evidencia. La confianza es la fuerza de la evidencia, no una probabilidad. Los recuentos de cobertura, los rangos indexados y la actualización se muestran solo cuando el índice en vivo los proporciona; los valores desconocidos figuran como No consta.</p>',
     },
     security: {
       title: 'Seguridad',
+      metaTitle: 'Seguridad del acceso y de los leads',
+      metaDescription: 'La clave de operador protege métricas y leads. La captura pública de la demo está limitada en tasa.',
       body: '<p>Las estadísticas de operador y los detalles de los leads requieren la clave de operador del lado del servidor. La captura pública de la demo está limitada en tasa y almacena solo un email normalizado, el canal, la URL de origen y las marcas de tiempo del ciclo de vida. Relicita no declara una certificación ni un SLA en esta página.</p>',
     },
     privacy: {
       title: 'Política de privacidad',
+      metaTitle: 'Privacidad y conservación de datos',
+      metaDescription:
+        'Qué datos personales trata Relicita, cuánto tiempo se conservan los emails de demo y cómo pedir su supresión.',
       body: `
 <h2>Responsable</h2>
-<p>Gastón Leonardo Rey Fernández, persona física (autónomo). NIF 02769985A. Domicilio: C/ Pobla de Segur 15, 3C, 28033 Madrid, España. Contacto: <a href="mailto:{email}">{email}</a>. Más datos de identificación en el <a href="/legal">aviso legal</a>.</p>
+<p>Gastón Leonardo Rey Fernández. Forma jurídica: [FORMA JURÍDICA PENDIENTE] (autónomo o sociedad). NIF: [NIF PENDIENTE]. Domicilio: [DOMICILIO PENDIENTE]. Contacto: <a href="mailto:{email}">{email}</a>. Más datos de identificación en el <a href="/legal">aviso legal</a>.</p>
 <h2>Qué tratamos y con qué base</h2>
 <ul>
   <li><strong>Alta gratuita.</strong> Email, canal, URL de origen, estado (nueva, contactada, usada, pagada o perdida) y fechas, incluida la de baja del radar. Base: consentimiento, al enviar el formulario.</li>
@@ -384,9 +414,11 @@ export const es: Locale = {
     },
     terms: {
       title: 'Términos del servicio',
+      metaTitle: 'Términos del servicio Relicita',
+      metaDescription: 'Condiciones de uso del índice de contratación pública, de los precios y de las claves de API.',
       body: `
 <h2>Prestador</h2>
-<p>Gastón Leonardo Rey Fernández, persona física (autónomo). NIF 02769985A. Domicilio: C/ Pobla de Segur 15, 3C, 28033 Madrid, España. Email: <a href="mailto:{email}">{email}</a>. Identificación completa en el <a href="/legal">aviso legal</a>.</p>
+<p>Gastón Leonardo Rey Fernández. Forma jurídica: [FORMA JURÍDICA PENDIENTE] (autónomo o sociedad). NIF: [NIF PENDIENTE]. Domicilio: [DOMICILIO PENDIENTE]. Email: <a href="mailto:{email}">{email}</a>. Identificación completa en el <a href="/legal">aviso legal</a>.</p>
 <h2>A quién se dirige</h2>
 <p>El servicio es solo para empresas y profesionales (B2B), para valorar contratación pública e integrarlo en herramientas propias. No está dirigido a consumidores.</p>
 <h2>Servicio</h2>
@@ -395,10 +427,13 @@ export const es: Locale = {
 <p>Sujeto a estos términos y a los de TED y PLACSP. No uses el servicio para infringir la ley, saturar la API, revender el índice en bruto como producto competidor ni eludir el pago.</p>
 <h2>Precio y pago</h2>
 <p>Los precios por llamada están en <a href="/v1/pricing">/v1/pricing</a>. Se paga con comprobantes x402, con créditos prepagados (<code>x-client-key</code>) o con suscripción vía checkout de Creem. Los comprobantes son de un solo uso y caducan a los 5 minutos. Creem es el Merchant of Record de la suscripción con tarjeta: Relicita no ve ni guarda el número de tarjeta. La aplicación no tiene un endpoint propio de reembolso ni de cancelación de la suscripción.</p>
+<p>Los precios de los planes de pago con tarjeta no incluyen IVA. Creem suma el 21 % en el checkout (39 € + IVA = 47,19 €).</p>
 <h2>Cancelación y reembolso</h2>
 <p>Puedes cancelar la suscripción en cualquier momento, con efecto al final del periodo ya pagado. El primer mes se reembolsa si lo pides en los 14 días siguientes al primer cargo. La petición se hace por email a <a href="mailto:{email}">{email}</a>; la ejecuta Creem. Este reembolso no cubre créditos prepagados ni un pago x402 ya liquidado. Los créditos prepagados no caducan y no se reembolsan por este cauce.</p>
 <h2>Claves de API</h2>
 <p>La clave se envía una sola vez por email tras el checkout y solo se guarda un hash. Es el identificador del saldo. Si se pierde, el saldo no se puede recuperar con el código actual.</p>
+<h2>Calidad de los datos</h2>
+<p>Los valores indexados proceden de fuentes públicas con evidencia. Las señales de renovación y de oportunidad son heurísticas deterministas; la confianza refleja la fuerza de la evidencia, no una probabilidad. Relicita no declara una certificación, un SLA de disponibilidad ni idoneidad para una decisión concreta. Verifica antes de basar una decisión material en los datos.</p>
 <h2>Responsabilidad</h2>
 <p>Las señales son heurísticas: la confianza mide la evidencia, no una probabilidad. No hay certificación ni SLA de disponibilidad. No respondemos de una decisión de licitación tomada solo con estos datos, ni de cortes de TED, PLACSP, Creem o el facilitador x402, en la medida en que la ley española lo permite. Nada de esta cláusula limita la responsabilidad por dolo ni lo que la ley impide excluir.</p>
 <h2>Ley y fuero</h2>
@@ -411,13 +446,16 @@ export const es: Locale = {
     },
     legal: {
       title: 'Aviso legal',
+      metaTitle: 'Aviso legal de Relicita',
+      metaDescription:
+        'Identificación del titular de Relicita según la LSSI. El NIF y el domicilio se publican cuando se confirme la forma jurídica.',
       body: `
 <h2>Titular</h2>
 <p>Información del artículo 10 de la Ley 34/2002 (LSSI):</p>
 <ul>
-  <li><strong>Titular:</strong> Gastón Leonardo Rey Fernández, persona física que actúa como autónomo. No hay una sociedad detrás de este sitio.</li>
-  <li><strong>NIF:</strong> 02769985A</li>
-  <li><strong>Domicilio:</strong> C/ Pobla de Segur 15, 3C, 28033 Madrid, España</li>
+  <li><strong>Titular:</strong> Gastón Leonardo Rey Fernández. Forma jurídica: [FORMA JURÍDICA PENDIENTE] (autónomo o sociedad).</li>
+  <li><strong>NIF:</strong> [NIF PENDIENTE]</li>
+  <li><strong>Domicilio:</strong> [DOMICILIO PENDIENTE]</li>
   <li><strong>Email:</strong> <a href="mailto:{email}">{email}</a></li>
   <li><strong>Sitio y marca:</strong> eutendersai.com, marca Relicita</li>
   <li><strong>Actividad:</strong> servicio de inteligencia de contratación pública. Indexa anuncios públicos de TED y, cuando está activado, de PLACSP, y se consultan por la web, por REST y por MCP.</li>
@@ -430,6 +468,9 @@ export const es: Locale = {
     },
     status: {
       title: 'Estado',
+      metaTitle: 'Estado del índice de licitaciones',
+      metaDescription:
+        'El estado del servicio y la frescura de TED y PLACSP son valores operativos. Esta página no declara un SLA.',
       body: '<p>El estado del servicio y la actualización de las fuentes son valores operativos, no garantías. Consulta los metadatos de la respuesta y contacta con nosotros para informar de una incidencia. Aquí no se declara ningún SLA de disponibilidad.</p>',
     },
   },
@@ -462,7 +503,8 @@ export const es: Locale = {
       'Relicita indica a las pymes de software y ciberseguridad qué contratos públicos se van a volver a licitar, quién los tiene hoy y cuándo moverte. Evidencia de TED y PLACSP.',
   },
   plans: {
-    vat: 'Precios sin IVA.',
+    vat: 'Precios sin IVA. Creem suma el 21 % en el checkout (39 € + IVA = 47,19 €).',
+    vatSuffix: '+ IVA',
     free: {
       name: 'Gratis',
       price: '0 €',
@@ -474,14 +516,14 @@ export const es: Locale = {
       name: 'Radar',
       price: '39 €',
       period: 'al mes',
-      desc: 'El listado de renovaciones de tu mercado, cada semana. 390 € al año si se factura anualmente.',
+      desc: 'El listado de renovaciones de tu mercado, cada semana. 390 € + IVA al año si se factura anualmente.',
       cta: 'Quiero Radar',
     },
     pro: {
       name: 'Pro',
       price: '99 €',
       period: 'al mes',
-      desc: 'Radar más el contexto del órgano de contratación y del adjudicatario, para una lista corta de trabajo. 990 € al año si se factura anualmente.',
+      desc: 'Radar más el contexto del órgano de contratación y del adjudicatario, para una lista corta de trabajo. 990 € + IVA al año si se factura anualmente.',
       cta: 'Quiero Pro',
     },
     team: {
@@ -494,25 +536,25 @@ export const es: Locale = {
     interestCta: 'Guardar mi interés',
     payCta: 'Continuar al pago',
     intervalLabel: 'Periodicidad',
-    monthlyRadar: 'Mensual, 39 €',
-    annualRadar: 'Anual, 390 €',
-    monthlyPro: 'Mensual, 99 €',
-    annualPro: 'Anual, 990 €',
+    monthlyRadar: 'Mensual, 39 € + IVA',
+    annualRadar: 'Anual, 390 € + IVA',
+    monthlyPro: 'Mensual, 99 € + IVA',
+    annualPro: 'Anual, 990 € + IVA',
     chosenFree: 'Has elegido el plan Gratis. El alta no pide tarjeta.',
-    chosenRadar: 'Has elegido Radar (39 € al mes o 390 € al año). Deja tu email y guardamos el interés. No se pide la tarjeta.',
-    chosenPro: 'Has elegido Pro (99 € al mes o 990 € al año). Deja tu email y guardamos el interés. No se pide la tarjeta.',
-    chosenTeam: 'Has elegido Team (199 € al mes, 5 usuarios y API de lectura). Deja tu email y guardamos el interés. No se pide la tarjeta.',
-    payRadarMonthly: 'Has elegido Radar, 39 € al mes. El pago continúa en Creem. No vemos los datos de la tarjeta.',
-    payRadarAnnual: 'Has elegido Radar, 390 € al año. El pago continúa en Creem. No vemos los datos de la tarjeta.',
-    payProMonthly: 'Has elegido Pro, 99 € al mes. El pago continúa en Creem. No vemos los datos de la tarjeta.',
-    payProAnnual: 'Has elegido Pro, 990 € al año. El pago continúa en Creem. No vemos los datos de la tarjeta.',
-    payTeamMonthly: 'Has elegido Team, 199 € al mes. El pago continúa en Creem. No vemos los datos de la tarjeta.',
+    chosenRadar: 'Has elegido Radar (39 € + IVA al mes o 390 € + IVA al año). Deja tu email y guardamos el interés. No se pide la tarjeta.',
+    chosenPro: 'Has elegido Pro (99 € + IVA al mes o 990 € + IVA al año). Deja tu email y guardamos el interés. No se pide la tarjeta.',
+    chosenTeam: 'Has elegido Team (199 € + IVA al mes, 5 usuarios y API de lectura). Deja tu email y guardamos el interés. No se pide la tarjeta.',
+    payRadarMonthly: 'Has elegido Radar, 39 € + IVA al mes. El pago continúa en Creem. No vemos los datos de la tarjeta.',
+    payRadarAnnual: 'Has elegido Radar, 390 € + IVA al año. El pago continúa en Creem. No vemos los datos de la tarjeta.',
+    payProMonthly: 'Has elegido Pro, 99 € + IVA al mes. El pago continúa en Creem. No vemos los datos de la tarjeta.',
+    payProAnnual: 'Has elegido Pro, 990 € + IVA al año. El pago continúa en Creem. No vemos los datos de la tarjeta.',
+    payTeamMonthly: 'Has elegido Team, 199 € + IVA al mes. El pago continúa en Creem. No vemos los datos de la tarjeta.',
     checkoutNoscript: 'Sin JavaScript guardamos el email como interés y no se abre el pago.',
   },
   radarPage: {
-    title: 'Radar de renovaciones',
+    title: 'Contratos públicos de software que vencen',
     metaDescription:
-      'Contratos públicos de software y ciberseguridad que se van a volver a licitar: quién los tiene, por cuánto y la fuente de cada señal.',
+      'Filtra contratos de software y ciberseguridad cuya ventana de renovación sigue abierta: adjudicatario, importe y fuente de cada señal.',
     h1: 'Qué contratos vuelven y quién los tiene',
     intro:
       'Filtra la muestra pública por CPV, órgano de contratación, zona y horizonte (6 o 12 meses). Solo entran ventanas que siguen abiertas. La confianza baja va marcada como estimación: es la fuerza de la evidencia, no una probabilidad.',
@@ -543,12 +585,12 @@ export const es: Locale = {
     noscript: 'Esta tabla se carga del índice en vivo. Sin JavaScript, abre GET /v1/radar/preview.',
   },
   developersPage: {
-    title: 'Desarrolladores',
+    title: 'API y MCP de contratación pública',
     metaDescription:
-      'Acceso de pago por llamada al índice de Relicita por REST y MCP. USDC vía x402, o créditos prepagados. Los planes para personas están en Precios.',
+      'Llamadas REST y herramientas MCP al índice de Relicita, con pago por llamada en USDC. Los planes para personas están en la página de precios.',
     h1: 'API y MCP para integraciones',
     intro:
-      'Si quieres que una persona lea el radar, empieza en Precios. Esta página es la interfaz para máquinas: llamadas REST de pago y herramientas MCP. No hace falta nada de aquí para recibir el email semanal.',
+      'Si quieres que una persona lea el radar, empieza en Precios. Los planes de pago de esa página no incluyen IVA (+ IVA); Creem suma el 21 % en el checkout (39 € + IVA = 47,19 €). Esta página es la interfaz para máquinas: llamadas REST de pago y herramientas MCP. No hace falta nada de aquí para recibir el email semanal.',
     docsCta: 'Leer la documentación',
     mcpCta: 'Servidor MCP',
     ladderTitle: 'Pago por llamada',
