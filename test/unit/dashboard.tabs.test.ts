@@ -4,16 +4,25 @@ import Fastify from 'fastify';
 import { registerDashboard } from '../../src/web/dashboard.js';
 import { makeTestConfig } from './testconfig.js';
 
-describe('dashboard tabs', () => {
-  it('renders navigable tab content and date-filter data URLs', async () => {
+describe('dashboard 5-domain navigation & contracts', () => {
+  it('renders the 5 consolidated operator domains and date-filter data URLs', async () => {
     const app = Fastify({ logger: false });
     registerDashboard(app, makeTestConfig());
     const html = (await app.inject({ method: 'GET', url: '/dashboard' })).body;
-    for (const label of ['Overview', 'Growth', 'Leads', 'Endpoint economics', 'Data gaps']) expect(html).toContain(label);
-    expect(html).toContain('data-tab="overview"');
-    expect(html).toContain('data-tab="economics"');
+
+    for (const label of ['Overview', 'Acquisition', 'Usage & Radar', 'Revenue', 'Data Quality']) {
+      expect(html).toContain(label);
+    }
+    for (const tab of ['overview', 'acquisition', 'usage', 'revenue', 'data-quality']) {
+      expect(html).toContain(`data-tab="${tab}"`);
+      expect(html).toContain(`data-tab-button="${tab}"`);
+      expect(html).toContain(`id="panel-${tab}"`);
+      expect(html).toContain(`aria-controls="panel-${tab}"`);
+    }
+
     expect(html).toContain("'/v1/stats' + range");
     expect(html).toContain("fetch('/v1/stats/demo");
+    expect(html).toContain("fetch('/v1/stats/payments");
     expect(html).toContain('encodeURIComponent(from)');
     expect(html).toContain('section[hidden]');
     expect(html).toContain('role="tablist"');
@@ -22,7 +31,6 @@ describe('dashboard tabs', () => {
     expect(html).toContain('history.pushState');
     expect(html).toContain('popstate');
     expect(html).toContain('Intl.NumberFormat');
-    expect(html).toContain('aria-controls="panel-overview"');
     expect(html).toContain("params.set('from', $('from').value)");
     expect(html).toContain('filter-chip');
     expect(html).toContain('Retry');
@@ -30,39 +38,53 @@ describe('dashboard tabs', () => {
     expect(html).toContain('table-wrap');
     expect(html).toContain('Not available');
     expect(html).toContain('Loading…');
-    expect(html).toContain('Payments');
-    expect(html).toContain('data-tab="payments"');
-    expect(html).toContain('data-tab-button="payments"');
-    expect(html).toContain('id="panel-payments"');
-    expect(html).toContain('aria-controls="panel-payments"');
-    expect(html).toContain("fetch('/v1/stats/payments");
-    expect(html).toContain('Review now ↓');
-    expect(html).toContain('href="/dashboard?view=payments"');
+    expect(html).toContain('Review now');
+    expect(html).toContain('href="/dashboard?view=revenue"');
     await app.close();
   });
 
-  it('documents safe state and mobile table behavior', async () => {
+  it('unlocks web_traffic, caq_by_channel, revenue_new_vs_repeat, and data_null_rates regions', async () => {
+    const app = Fastify({ logger: false });
+    registerDashboard(app, makeTestConfig());
+    const html = (await app.inject({ method: 'GET', url: '/dashboard' })).body;
+
+    expect(html).toContain('web_traffic');
+    expect(html).toContain('caq_by_channel');
+    expect(html).toContain('revenue_new_vs_repeat');
+    expect(html).toContain('data_null_rates');
+    expect(html).toContain('id="web-traffic-paths"');
+    expect(html).toContain('id="web-traffic-referrers"');
+    expect(html).toContain('id="caq-by-channel"');
+    expect(html).toContain('id="revenue-split"');
+    expect(html).toContain('id="data-completeness"');
+    await app.close();
+  });
+
+  it('documents safe state, accessible live regions, and legacy view aliases', async () => {
     const app = Fastify({ logger: false });
     registerDashboard(app, makeTestConfig());
     const html = (await app.inject({ method: 'GET', url: '/dashboard' })).body;
     expect(html).toContain('aria-live="polite"');
     expect(html).toContain('role="alert"');
-    expect(html).toContain('Open details');
+    expect(html).toContain('Reveal emails');
     expect(html).toContain('Clear filters');
-    expect(html).toContain('addEventListener(\'click\'' );
+    expect(html).toContain("addEventListener('click'");
     expect(html).toContain('id="panel-overview"');
     expect(html).toContain('data-view="data-quality"');
+    expect(html).toContain('normalizeView');
     await app.close();
   });
 
-  it('serves the lead review page without gating the HTML response', async () => {
+  it('serves the lead review page without gating the HTML response and keeps leadSourceCell safe', async () => {
     const app = Fastify({ logger: false });
     registerDashboard(app, makeTestConfig());
     const res = await app.inject({ method: 'GET', url: '/dashboard/demo' });
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toMatch(/text\/html/);
     expect(res.body).toContain('Demo pipeline');
-    for (const field of ['Source URL', 'Created', 'Converted', 'Status: new']) expect(res.body).toContain(field);
+    for (const field of ['Source URL', 'Created', 'Converted', 'Status: new']) {
+      expect(res.body).toContain(field);
+    }
     expect(res.body).toContain("fetch('/v1/stats/demo?limit=200'");
     expect(res.body).toContain('id="leads"');
     const start = res.body.indexOf('function leadSourceCell');
@@ -87,16 +109,18 @@ describe('dashboard tabs', () => {
     await app.close();
   });
 
-  it('exposes each dashboard surface with its user-visible data region', async () => {
+  it('exposes each consolidated domain with its expected data regions', async () => {
     const app = Fastify({ logger: false });
     registerDashboard(app, makeTestConfig());
     const html = (await app.inject({ method: 'GET', url: '/dashboard' })).body;
     for (const [tab, marker] of [
-      ['overview', 'Weekly active paying agents'],
-       ['growth', 'Cohort counts'],
-      ['leads', 'Demo pipeline'],
-       ['economics', 'Per call'],
-      ['gaps', 'Data gaps'],
+      ['overview', 'Recent activity'],
+      ['acquisition', 'Demo pipeline'],
+      ['acquisition', 'Growth cohorts'],
+      ['usage', 'Weekly customer radar digest'],
+      ['revenue', 'Endpoint economics'],
+      ['revenue', 'Payment attempts'],
+      ['data-quality', 'Data gaps'],
     ]) {
       expect(html).toContain(`data-tab="${tab}"`);
       expect(html).toContain(marker);

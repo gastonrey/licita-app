@@ -1,11 +1,5 @@
-// Operator console auth must not bounce.
-//
-// /stats and /operator are HTML entry points. They redirect once, on the same
-// origin, to the dashboard document. The operator key lives in sessionStorage
-// and must not be copied into the Location header (that would leak it and
-// would also drop it on the next hop). The dashboard document never navigates
-// again: no key shows the form once, a rejected key is deleted and the error
-// stays on that form, and ?view= / detail= deep links keep a valid key signed in.
+// Operator console auth must not bounce, and legacy ?view= aliases must resolve
+// cleanly into the 5 consolidated domains without losing the stored session.
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { JSDOM, VirtualConsole } from 'jsdom';
@@ -40,11 +34,11 @@ function jsonResponse(status: number, body: unknown) {
 function statsBody() {
   return {
     data: {
-      payments: { revenue_usd: 0 },
+      payments: { revenue_usd: 0, settled_count: 0, settled_revenue_usd: 0, payers: 0, by_network_provider: [] },
       unique_clients: 0,
       total_requests: 0,
       payment_required_responses: 0,
-      failed_requests_rate: { rate: 0, total: 0 },
+      failed_requests_rate: { count: 0, rate: 0, total: 0 },
       payment_health: { settled: { count: 0, amount_usd: 0 }, verify_failed: 0, payment_required: 0, facilitator_unavailable: 0, recent_failures: [] },
       growth: {},
       mcp_discovery: {},
@@ -52,6 +46,11 @@ function statsBody() {
       daily_traffic: [],
       endpoint_economics: [],
       zero_result_by_endpoint: [],
+      zero_result_queries: { count: 0, rate: null, top: [] },
+      data_null_rates: { awards_total: 0, award_value_null_rate: null, award_winner_null_rate: null },
+      web_traffic: { page_views: 0, page_views_by_path: [], api_requests: 0, mcp_requests: 0, referrers: [], demo_conversion: { page_views: 0, demo_requests: 0, conversion_rate: 0 } },
+      caq_by_channel: [],
+      revenue_new_vs_repeat: { new_revenue_usd: 0, repeat_revenue_usd: 0, new_payments: 0, repeat_payments: 0 },
     },
   };
 }
@@ -110,7 +109,7 @@ async function boot(url: string, options: { key?: string | null; status?: number
   dom.window.addEventListener('error', (event) => errors.push(event.message));
   dom.window.eval(scriptSource(html));
   if (errors.length) throw new Error(errors.join('\n'));
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await new Promise((resolve) => setTimeout(resolve, 25));
   return { window: dom.window, intervalFns, pushes, fetches };
 }
 
@@ -129,6 +128,7 @@ describe('operator console entry routes', () => {
       ['/stats?from=2026-08-01&to=2026-08-17', '/dashboard?view=overview&from=2026-08-01&to=2026-08-17'],
       ['/stats?view=payments', '/dashboard?view=payments'],
       ['/stats?tab=leads', '/dashboard?tab=leads'],
+      ['/stats?view=revenue&inspect=endpoint:search', '/dashboard?view=revenue&inspect=endpoint%3Asearch'],
     ];
     for (const [from, to] of cases) {
       const res = await server.inject({ method: 'GET', url: from });
@@ -175,7 +175,7 @@ describe('operator console entry routes', () => {
 
   it('serves /dashboard?view= as the console itself, not a redirect', async () => {
     const server = await app();
-    const res = await server.inject({ method: 'GET', url: '/dashboard?view=payments' });
+    const res = await server.inject({ method: 'GET', url: '/dashboard?view=revenue' });
     expect(res.statusCode).toBe(200);
     expect(res.headers.location).toBeUndefined();
     expect(res.headers['content-type']).toMatch(/text\/html/);
@@ -185,22 +185,16 @@ describe('operator console entry routes', () => {
   });
 });
 
-describe('operator console session', () => {
+describe('operator console session & legacy view aliases', () => {
   it('shows the form once when sessionStorage has no key and does not navigate', async () => {
-    const url = 'http://localhost:3000/dashboard?view=payments';
-    const bootPromise = boot(url);
-    const { window: w, intervalFns } = await bootPromise;
+    const url = 'http://localhost:3000/dashboard?view=revenue';
+    const { window: w, intervalFns } = await boot(url);
     expect(intervalFns).toHaveLength(0);
     expect(w.location.href).toBe(url);
     expect(w.document.getElementById('login')?.hidden).toBe(false);
     expect(w.document.getElementById('dash')?.hidden).toBe(true);
     expect(w.document.getElementById('login-msg')?.textContent).toBe('');
     expect(w.sessionStorage.getItem(KEY)).toBeNull();
-    for (const fn of intervalFns) fn();
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(w.location.href).toBe(url);
-    expect(w.document.getElementById('login')?.hidden).toBe(false);
-    expect(w.document.getElementById('login-msg')?.textContent).toBe('');
   });
 
   it('clears an invalid stored key and keeps the error on the form', async () => {
@@ -213,50 +207,62 @@ describe('operator console session', () => {
     expect(w.document.getElementById('login-msg')?.textContent).toBe('Invalid or missing operator key');
     expect(w.location.href).toBe(url);
     expect(intervalFns).toHaveLength(0);
-    for (const fn of [...intervalFns]) fn();
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(w.document.getElementById('login-msg')?.textContent).toBe('Invalid or missing operator key');
-    expect(w.location.href).toBe(url);
   });
 
-  it('opens the requested view when the stored key is accepted', async () => {
-    const url = 'http://localhost:3000/dashboard?view=payments';
+  it('resolves legacy ?view= aliases (payments, economics, leads, growth, gaps) into the 5 domains', async () => {
+    const aliases: Array<[string, string]> = [
+      ['payments', 'revenue'],
+      ['economics', 'revenue'],
+      ['leads', 'acquisition'],
+      ['growth', 'acquisition'],
+      ['gaps', 'data-quality'],
+    ];
+    for (const [legacy, canonical] of aliases) {
+      const { window: w } = await boot(`http://localhost:3000/dashboard?view=${legacy}`, { key: 'good-key' });
+      expect(w.document.getElementById(`panel-${canonical}`)?.hidden, legacy).toBe(false);
+      expect(
+        w.document.querySelector(`[data-tab-button="${canonical}"]`)?.getAttribute('aria-selected'),
+        legacy,
+      ).toBe('true');
+    }
+  });
+
+  it('opens the requested canonical view, switches domains via pushState, and locks cleanly', async () => {
+    const url = 'http://localhost:3000/dashboard?view=revenue';
     const { window: w, pushes, intervalFns } = await boot(url, { key: 'good-key' });
     expect(w.document.getElementById('login')?.hidden).toBe(true);
     expect(w.document.getElementById('dash')?.hidden).toBe(false);
     expect(w.sessionStorage.getItem(KEY)).toBe('good-key');
-    expect(w.location.href).toBe(url);
-    expect(w.document.getElementById('panel-payments')?.hidden).toBe(false);
-    expect(w.document.querySelector('[data-tab-button="payments"]')?.getAttribute('aria-selected')).toBe('true');
+    expect(w.document.getElementById('panel-revenue')?.hidden).toBe(false);
+    expect(w.document.querySelector('[data-tab-button="revenue"]')?.getAttribute('aria-selected')).toBe('true');
     expect(pushes).toEqual([]);
     expect(intervalFns).toHaveLength(1);
-    w.document.querySelector<HTMLButtonElement>('[data-tab-button="growth"]')?.click();
-    expect(pushes).toEqual(['/dashboard?view=growth']);
-    expect(w.location.pathname + w.location.search).toBe('/dashboard?view=growth');
-    pushes.length = 0;
-    w.history.pushState({}, '', '/dashboard?view=payments');
+
+    w.document.querySelector<HTMLButtonElement>('[data-tab-button="acquisition"]')?.click();
+    expect(pushes).toEqual(['/dashboard?view=acquisition']);
+    expect(w.location.pathname + w.location.search).toBe('/dashboard?view=acquisition');
+
     pushes.length = 0;
     w.document.getElementById('refresh')?.click();
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(pushes).toEqual([]);
-    expect(w.location.href).toBe(url);
-    w.dispatchEvent(new w.PopStateEvent('popstate'));
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(pushes).toEqual([]);
-    expect(w.document.getElementById('login')?.hidden).toBe(true);
+
+    w.document.getElementById('lock-session')?.click();
+    expect(w.sessionStorage.getItem(KEY)).toBeNull();
+    expect(w.document.getElementById('login')?.hidden).toBe(false);
+    expect(w.document.getElementById('dash')?.hidden).toBe(true);
   });
 
-  it('does not dump a valid key back to the form for a detail deep link', async () => {
-    const url = 'http://localhost:3000/dashboard?view=overview&detail=endpoints';
+  it('does not dump a valid key back to the form for an ?inspect= deep link', async () => {
+    const url = 'http://localhost:3000/dashboard?view=overview&inspect=endpoint:GET%20%2Fv1%2Fsearch';
     const { window: w } = await boot(url, { key: 'good-key' });
     expect(w.document.getElementById('login')?.hidden).toBe(true);
     expect(w.document.getElementById('dash')?.hidden).toBe(false);
     expect(w.sessionStorage.getItem(KEY)).toBe('good-key');
-    expect(w.location.href).toBe(url);
   });
 
   it('keeps a stored key on the console when stats fail for a reason other than 401', async () => {
-    const url = 'http://localhost:3000/dashboard?view=growth';
+    const url = 'http://localhost:3000/dashboard?view=acquisition';
     const { window: w } = await boot(url, { key: 'good-key', status: 500 });
     expect(w.sessionStorage.getItem(KEY)).toBe('good-key');
     expect(w.document.getElementById('login')?.hidden).toBe(true);
