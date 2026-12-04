@@ -369,15 +369,33 @@ function bindExtraSignups(){
     });
   });
 }
+function bootScrollReveal(){
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  if (typeof IntersectionObserver !== 'function') return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var targets = document.querySelectorAll('.reveal');
+  if (!targets.length) return;
+  document.documentElement.classList.add('js-motion');
+  var io = new IntersectionObserver(function(entries){
+    entries.forEach(function(entry){
+      if (entry.isIntersecting) {
+        entry.target.classList.add('is-visible');
+        io.unobserve(entry.target);
+      }
+    });
+  }, { rootMargin: '0px 0px -6% 0px', threshold: 0.08 });
+  targets.forEach(function(el){ io.observe(el); });
+}
 relicitaApplyPlan();
 bindExtraSignups();
+bootScrollReveal();
 `;
 
 /** Homepage script: labeled /v1/demo sample, free signup, and the renewal table. */
 export function homeScript(contactEmail: string): string {
   return `<script>const sample=document.getElementById('demo-sample');${PREVIEW_JS}
 bootDemoSample(sample);
-document.getElementById('demo-request').addEventListener('submit',async(e)=>{e.preventDefault();const f=e.currentTarget,m=document.getElementById('demo-message'),b=f.querySelector('button');m.textContent=f.dataset.pending||'Saving…';b.disabled=true;try{const r=await fetch('/v1/demo/request?source=homepage'+'&cpv='+encodeURIComponent(f.cpv?f.cpv.value:'')+'&region='+encodeURIComponent(f.region?f.region.value:'')+'&plan='+encodeURIComponent(f.plan?f.plan.value:''),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:f.email.value})});if(!r.ok){const body=await r.json().catch(()=>({}));throw new Error(body.error?.hint||body.error?.message||f.dataset.error||'Check your email and try again.')}m.textContent=f.dataset.success||'Signup received. We will follow up by email; no meeting was booked.';f.reset()}catch(err){m.textContent=err.message+' You can also email ${contactEmail}.'}finally{b.disabled=false}});
+document.getElementById('demo-request').addEventListener('submit',async(e)=>{e.preventDefault();const f=e.currentTarget,m=document.getElementById('demo-message'),b=f.querySelector('button');m.dataset.tone='pending';m.textContent=f.dataset.pending||'Saving…';f.setAttribute('aria-busy','true');if(f.email)f.email.removeAttribute('aria-invalid');b.disabled=true;try{const r=await fetch('/v1/demo/request?source=homepage'+'&cpv='+encodeURIComponent(f.cpv?f.cpv.value:'')+'&region='+encodeURIComponent(f.region?f.region.value:'')+'&plan='+encodeURIComponent(f.plan?f.plan.value:''),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:f.email.value})});if(!r.ok){const body=await r.json().catch(()=>({}));const msg=r.status===400?(f.dataset.error||'Check your email and try again.'):(body.error?.hint||body.error?.message||f.dataset.error||'Check your email and try again.');throw new Error(msg)}m.dataset.tone='ok';m.textContent=f.dataset.success||'Signup received. We will follow up by email; no meeting was booked.';f.reset()}catch(err){m.dataset.tone='error';if(f.email)f.email.setAttribute('aria-invalid','true');m.textContent=err.message+' (${contactEmail})'}finally{f.removeAttribute('aria-busy');b.disabled=false}});
 if(document.getElementById('renewal-table'))bootRenewalTable(document.getElementById('renewal-table'));</script>`;
 }
 

@@ -113,6 +113,7 @@ function page(
     noindex?: boolean;
     switchSearch?: string;
     graph?: Record<string, unknown>[];
+    bodyClass?: string;
   } = {},
 ): string {
   const meta =
@@ -134,6 +135,7 @@ function page(
           },
         ];
   const jsonLd = jsonLdScript(graph);
+  const bodyAttr = opts.bodyClass ? ` class="${escapeAttr(opts.bodyClass)}"` : '';
   return `<!doctype html>
 <html lang="${locale}">
 <head>
@@ -142,20 +144,26 @@ function page(
 <meta name="theme-color" content="#0F172A">
 ${opts.noindex ? '<meta name="robots" content="noindex">' : ''}
 <link rel="stylesheet" href="/styles.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
 ${meta}
 ${jsonLd}
 <title>${title} — Relicita</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect width='24' height='24' rx='4' fill='%23081224'/%3E%3Cpath d='M4 18A11 11 0 0 1 18 4' stroke='%23FFFFFF' stroke-width='2.2'/%3E%3Cpath d='M8.5 18A6.5 6.5 0 0 1 18 8.5' stroke='%230B5FFF' stroke-width='2.2'/%3E%3Ccircle cx='17.5' cy='17.5' r='2.6' fill='%230B5FFF'/%3E%3C/svg%3E">
 <style>${CSS}</style>
 </head>
-<body>
+<body${bodyAttr}>
 ${nav(locale, opts.path ?? '/', opts.switcher !== false, opts.switchSearch ?? '')}
 <main id="main-content">
 ${body}
 </main>
 ${footer(locale)}
-<script>(function(){var b=document.getElementById('burger'),n=document.getElementById('primary-nav');if(b&&n){b.addEventListener('click',function(){var o=n.classList.toggle('open');b.setAttribute('aria-expanded',o?'true':'false');b.textContent=o?'✕':'☰';});}})();</script>
+<script>(function(){var b=document.getElementById('burger'),n=document.getElementById('primary-nav');if(b&&n){function setOpen(o){n.classList.toggle('open',o);b.setAttribute('aria-expanded',o?'true':'false');b.textContent=o?'✕':'☰';}b.addEventListener('click',function(){setOpen(!n.classList.contains('open'));});document.addEventListener('keydown',function(e){if(e.key==='Escape'&&n.classList.contains('open')){setOpen(false);b.focus();}});}})();</script>
 </body></html>`;
 }
+
+const BRAND_MARK_SVG = `<svg class="brand-mark" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 18A11 11 0 0 1 18 4" stroke="currentColor" stroke-width="2.1" stroke-linecap="square"/><path d="M8.5 18A6.5 6.5 0 0 1 18 8.5" stroke="#0B5FFF" stroke-width="2.1" stroke-linecap="square"/><circle cx="17.5" cy="17.5" r="2.6" fill="#0B5FFF"/></svg>`;
 
 /**
  * Header Charlie (static, single header) — shared across every public page.
@@ -174,7 +182,7 @@ function nav(locale: LocaleCode, path: string, withSwitch: boolean, search = '')
   return `<a class="skip-link" href="#main-content">${t(l, 'nav.skipToContent')}</a>
 <header class="site-header">
 <div class="header-bar">
-<a class="site-brand" href="${href(l, '/')}">${t(l, 'nav.brand')}</a>
+<a class="site-brand" href="${href(l, '/')}">${BRAND_MARK_SVG}<span>${t(l, 'nav.brand')}</span></a>
 <nav class="site-nav" id="primary-nav" aria-label="${t(l, 'nav.navLabel')}"><a href="${href(l, '/')}">${t(l, 'nav.home')}</a><a href="${href(l, '/radar')}">${t(l, 'nav.radar')}</a><a href="${href(l, '/pricing')}">${t(l, 'nav.pricing')}</a><a href="${href(l, '/data')}">${t(l, 'nav.coverageAndMethodology')}</a><a href="${href(l, '/developers')}">${t(l, 'nav.developers')}</a></nav>
 <button class="burger" id="burger" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="${t(l, 'nav.toggleMenu')}">☰</button>
 <span class="header-cta"><a class="btn btn-sm" href="${href(l, '/#alta')}">${t(l, 'nav.requestDemo')}</a></span>${switcher}
@@ -449,6 +457,94 @@ ${opts.plan ? `<input type="hidden" name="plan" value="${escapeAttr(opts.plan)}"
 </form>`;
 }
 
+function heroHorizonSvg(locale: LocaleCode): string {
+  const l = locale;
+  const aria = escapeAttr(t(l, 'home.heroVisual.aria'));
+  const axisStart = escapeXml(t(l, 'home.heroVisual.axisStart'));
+  const axisMid = escapeXml(t(l, 'home.heroVisual.axisMid'));
+  const axisWindow = escapeXml(t(l, 'home.heroVisual.axisWindow'));
+  const axisTender = escapeXml(t(l, 'home.heroVisual.axisTender'));
+  const windowLabel = escapeXml(t(l, 'home.heroVisual.windowLabel'));
+  return `<figure class="hero-visual">
+<svg viewBox="0 0 680 430" role="img" aria-label="${aria}" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="horizonBeam" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0B5FFF" stop-opacity="0"/>
+      <stop offset="72%" stop-color="#0B5FFF" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#0B5FFF" stop-opacity="0.42"/>
+    </linearGradient>
+    <linearGradient id="arcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0B5FFF" stop-opacity="0.18"/>
+      <stop offset="55%" stop-color="#0B5FFF" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#047857" stop-opacity="0.95"/>
+    </linearGradient>
+    <linearGradient id="windowWash" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0B5FFF" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#0B5FFF" stop-opacity="0.01"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Subtle architectural meridian arcs integrated into full-bleed canvas (below annotation sky) -->
+  <path d="M 88 344 A 228 228 0 0 1 544 344" stroke="#C7D6EA" stroke-opacity="0.7" stroke-width="1" stroke-dasharray="3 6"/>
+  <path d="M 150 344 A 166 166 0 0 1 482 344" stroke="#C7D6EA" stroke-opacity="0.75" stroke-width="1"/>
+  <path d="M 212 344 A 104 104 0 0 1 420 344" stroke="#D7E2F0" stroke-opacity="0.8" stroke-width="1"/>
+
+  <!-- Focus window architectural zone (below annotation header, zero line/text collision) -->
+  <rect x="348" y="130" width="184" height="214" fill="url(#windowWash)"/>
+  <line x1="348" y1="130" x2="348" y2="344" stroke="#0B5FFF" stroke-width="1.25" stroke-dasharray="4 4"/>
+  <line x1="532" y1="130" x2="532" y2="344" stroke="#047857" stroke-width="1.5"/>
+
+  <!-- Animated scan sweep across the renewal horizon -->
+  <g class="horizon-sweep">
+    <rect x="52" y="130" width="112" height="214" fill="url(#horizonBeam)"/>
+    <line x1="164" y1="130" x2="164" y2="344" stroke="#0B5FFF" stroke-width="1.75"/>
+  </g>
+
+  <!-- Contract trajectory curves converging on re-tender publication -->
+  <path d="M 48 298 C 166 290, 232 184, 378 172 C 440 166, 492 182, 532 198" stroke="url(#arcGrad)" stroke-width="2.4"/>
+  <path d="M 68 326 C 186 318, 266 254, 424 244 C 474 240, 504 252, 532 262" stroke="#0B5FFF" stroke-opacity="0.6" stroke-width="1.7"/>
+  <path d="M 110 340 C 224 336, 298 308, 456 300 C 492 298, 514 302, 532 308" stroke="#047857" stroke-opacity="0.68" stroke-width="1.5"/>
+
+  <!-- Signal nodes along the focus window -->
+  <g class="signal-node signal-node-1">
+    <circle cx="378" cy="172" r="14" fill="#0B5FFF" fill-opacity="0.14"/>
+    <circle cx="378" cy="172" r="5" fill="#0B5FFF"/>
+  </g>
+  <g class="signal-node signal-node-2">
+    <circle cx="424" cy="244" r="11" fill="#0B5FFF" fill-opacity="0.12"/>
+    <circle cx="424" cy="244" r="4.4" fill="#0B5FFF"/>
+  </g>
+  <g class="signal-node signal-node-3">
+    <circle cx="532" cy="198" r="11" fill="#047857" fill-opacity="0.16"/>
+    <circle cx="532" cy="198" r="4.6" fill="#047857"/>
+  </g>
+
+  <!-- Crisp vector coordinate annotations in completely clear sky (zero arc/line/curve collision) -->
+  <line x1="378" y1="172" x2="378" y2="108" stroke="#0B5FFF" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="386" y="84" fill="#0B1324" font-family="'JetBrains Mono', monospace" font-size="13.5" font-weight="600">CPV 72 · TED</text>
+  <text x="386" y="102" fill="#475569" font-family="'JetBrains Mono', monospace" font-size="12">framework_expiry</text>
+
+  <polyline points="424,244 550,244 570,196" stroke="#0B5FFF" stroke-opacity="0.42" stroke-width="1" stroke-dasharray="3 3" fill="none"/>
+  <text x="576" y="188" fill="#0B1324" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="600">CPV 48</text>
+  <text x="576" y="205" fill="#475569" font-family="'JetBrains Mono', monospace" font-size="12">PLACSP</text>
+
+  <text x="48" y="38" fill="#475569" font-family="'JetBrains Mono', monospace" font-size="12.5" font-weight="600" letter-spacing="0.08em">${windowLabel}</text>
+
+  <!-- Horizontal baseline horizon axis -->
+  <line x1="36" y1="344" x2="648" y2="344" stroke="#0B1324" stroke-width="1.5"/>
+  <line x1="48" y1="338" x2="48" y2="352" stroke="#0B1324" stroke-width="1.5"/>
+  <line x1="204" y1="338" x2="204" y2="352" stroke="#0B1324" stroke-width="1.5"/>
+  <line x1="348" y1="338" x2="348" y2="354" stroke="#0B5FFF" stroke-width="2"/>
+  <line x1="532" y1="338" x2="532" y2="354" stroke="#047857" stroke-width="2"/>
+
+  <text x="48" y="378" fill="#475569" font-family="'JetBrains Mono', monospace" font-size="12.5">${axisStart}</text>
+  <text x="204" y="378" fill="#475569" font-family="'JetBrains Mono', monospace" font-size="12.5">${axisMid}</text>
+  <text x="348" y="378" fill="#0B5FFF" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="600">${axisWindow}</text>
+  <text x="532" y="378" fill="#047857" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="600">${axisTender}</text>
+</svg>
+</figure>`;
+}
+
 function homePage(config: AppConfig, locale: LocaleCode, demoStatus = false): string {
   const l = locale;
   const path = href(l, '/');
@@ -459,34 +555,69 @@ function homePage(config: AppConfig, locale: LocaleCode, demoStatus = false): st
       answer: t(l, 'home.faq.items.demoRetention.answer'),
     },
   ];
+  const workflowSteps = [0, 1, 2]
+    .map(
+      (i) => `<li class="workflow-step">
+  <span class="step-num">${t(l, `home.workflow.steps.${i}.num`)}</span>
+  <h3>${t(l, `home.workflow.steps.${i}.title`)}</h3>
+  <p>${t(l, `home.workflow.steps.${i}.body`)}</p>
+</li>`,
+    )
+    .join('\n');
+
   return page(
     l,
     t(l, 'home.title'),
     `
-<header class="hero">
-<p class="hero-eyebrow">${t(l, 'home.heroEyebrow')}<span class="eyebrow-dot">·</span>${t(l, 'home.heroEyebrowTag')}</p>
-<h1>${t(l, 'home.heroTitle')}</h1>
-<p class="hero-subtitle">${t(l, 'home.heroSubtitle')}</p>
-<div class="hero-ctas">
-<a class="btn btn-lg" href="${href(l, '/#alta')}">${t(l, 'home.heroCtas.demo')}</a>
-<a class="btn btn-secondary btn-lg" href="${href(l, '/radar')}">${t(l, 'home.heroCtas.sample')}</a>
-</div>
-<p class="hero-caption">${t(l, 'home.heroCaption')}</p>
-</header>
-
-<section class="section" id="renovaciones">
-<h2>${t(l, 'home.renewalTable.title')}</h2>
-<p>${t(l, 'home.renewalTable.intro')}</p>
-${renewalShell(l, 'renewal-table')}
-<p class="pricing-note">${t(l, 'home.renewalTable.sampleNote')} <a href="${href(l, '/radar')}">${t(l, 'home.renewalTable.openRadar')}</a></p>
+<section class="landing-hero" aria-labelledby="hero-heading">
+  <div class="landing-hero-inner">
+    <div class="hero-copy">
+      <p class="hero-brand">${BRAND_MARK_SVG}<span>${t(l, 'nav.brand')}</span></p>
+      <h1 id="hero-heading">${t(l, 'home.heroTitle')}</h1>
+      <p class="hero-subtitle">${t(l, 'home.heroSubtitle')}</p>
+      <div class="hero-ctas">
+        <a class="btn btn-lg btn-primary-arrow" href="${href(l, '/#alta')}"><span>${t(l, 'home.heroCtas.demo')}</span><span class="arrow" aria-hidden="true">→</span></a>
+        <a class="btn btn-secondary btn-lg" href="${href(l, '/radar')}">${t(l, 'home.heroCtas.sample')}</a>
+      </div>
+    </div>
+    ${heroHorizonSvg(l)}
+  </div>
 </section>
 
-<section class="section section-compact">
-<h2>${t(l, 'home.evidencePromise.title')}</h2>
-<p>${t(l, 'home.evidencePromise.body')}</p>
-<aside class="evidence-card" aria-label="${escapeAttr(t(l, 'home.evidenceCard.aria'))}">
-<div class="evidence-card-head"><span class="title"><span class="live-dot" aria-hidden="true"></span>${t(l, 'home.evidenceCard.title')}</span><span class="stamp">${t(l, 'home.evidenceCard.stamp')}</span></div>
-<article id="demo-sample" class="evidence-body evidence-rail" data-state="loading" aria-live="polite" aria-busy="true"
+<section class="band band-surface" id="renovaciones">
+  <div class="band-inner">
+    <div class="band-head">
+      <h2>${t(l, 'home.renewalTable.title')}</h2>
+      <p class="band-lead">${t(l, 'home.renewalTable.intro')}</p>
+    </div>
+    ${renewalShell(l, 'renewal-table')}
+    <p class="pricing-note">${t(l, 'home.renewalTable.sampleNote')} <a href="${href(l, '/radar')}">${t(l, 'home.renewalTable.openRadar')}</a></p>
+  </div>
+</section>
+
+<section class="band band-canvas band-workflow reveal">
+  <div class="band-inner">
+    <div class="band-head">
+      <p class="kicker">${t(l, 'home.workflow.kicker')}</p>
+      <h2>${t(l, 'home.workflow.title')}</h2>
+      <p class="band-lead">${t(l, 'home.workflow.intro')}</p>
+    </div>
+    <ol class="workflow-steps">
+${workflowSteps}
+    </ol>
+  </div>
+</section>
+
+<section class="band band-obsidian band-evidence reveal">
+  <div class="band-inner split-editorial">
+    <div class="evidence-copy">
+      <p class="kicker kicker-light">${t(l, 'home.evidenceCard.stamp')}</p>
+      <h2>${t(l, 'home.evidencePromise.title')}</h2>
+      <p>${t(l, 'home.evidencePromise.body')}</p>
+    </div>
+    <aside class="evidence-card" aria-label="${escapeAttr(t(l, 'home.evidenceCard.aria'))}">
+      <div class="evidence-card-head"><span class="title"><span class="live-dot" aria-hidden="true"></span>${t(l, 'home.evidenceCard.title')}</span><span class="stamp">${t(l, 'home.evidenceCard.stamp')}</span></div>
+      <article id="demo-sample" class="evidence-body evidence-rail" data-state="loading" aria-live="polite" aria-busy="true"
  data-buyer="${escapeAttr(t(l, 'home.renewalTable.headers.buyer'))}"
  data-value="${escapeAttr(t(l, 'home.renewalTable.headers.value'))}"
  data-published="${escapeAttr(t(l, 'radarPage.oppHeaders.published'))}"
@@ -499,52 +630,102 @@ ${renewalShell(l, 'renewal-table')}
  data-not-reported="${escapeAttr(t(l, 'home.evidenceCard.notReported'))}"
  data-source-stamp="${escapeAttr(t(l, 'home.evidenceCard.sourceStamp'))}"
 ><p>${t(l, 'home.evidenceCard.loading')}</p><p class="source-stamp">${t(l, 'home.evidenceCard.sourceStamp')}</p></article>
-</aside>
+    </aside>
+  </div>
 </section>
 
-<section class="section">
-<h2>${t(l, 'home.builtOn')}</h2>
-<div class="trust-strip">
-  <a class="chip" href="${href(l, '/data/eu')}"><span class="chip-kicker">${t(l, 'home.trustStrip.eu.kicker')}</span>${t(l, 'home.trustStrip.eu.label')}</a>
-  <a class="chip" href="${href(l, '/data/spain')}"><span class="chip-kicker">${t(l, 'home.trustStrip.es.kicker')}</span>${t(l, 'home.trustStrip.es.label')}</a>
-  <a class="chip" href="${href(l, '/data')}"><span class="chip-kicker">${t(l, 'home.trustStrip.dates.kicker')}</span>${t(l, 'home.trustStrip.dates.label')}</a>
-  <a class="chip" href="${href(l, '/status')}"><span class="chip-kicker">${t(l, 'home.trustStrip.status.kicker')}</span>${t(l, 'home.trustStrip.status.label')}</a>
-</div>
+<section class="band band-surface band-sources reveal">
+  <div class="band-inner">
+    <div class="band-head">
+      <h2>${t(l, 'home.builtOn')}</h2>
+    </div>
+    <div class="source-ledger">
+      <a class="ledger-item" href="${href(l, '/data/eu')}"><span class="ledger-kicker">${t(l, 'home.trustStrip.eu.kicker')}</span><span class="ledger-label">${t(l, 'home.trustStrip.eu.label')}</span><span class="ledger-arrow" aria-hidden="true">→</span></a>
+      <a class="ledger-item" href="${href(l, '/data/spain')}"><span class="ledger-kicker">${t(l, 'home.trustStrip.es.kicker')}</span><span class="ledger-label">${t(l, 'home.trustStrip.es.label')}</span><span class="ledger-arrow" aria-hidden="true">→</span></a>
+      <a class="ledger-item" href="${href(l, '/data')}"><span class="ledger-kicker">${t(l, 'home.trustStrip.dates.kicker')}</span><span class="ledger-label">${t(l, 'home.trustStrip.dates.label')}</span><span class="ledger-arrow" aria-hidden="true">→</span></a>
+      <a class="ledger-item" href="${href(l, '/status')}"><span class="ledger-kicker">${t(l, 'home.trustStrip.status.kicker')}</span><span class="ledger-label">${t(l, 'home.trustStrip.status.label')}</span><span class="ledger-arrow" aria-hidden="true">→</span></a>
+    </div>
+    <div class="coverage-inline">
+      <h3>${t(l, 'home.coverage.title')}</h3>
+      <p class="muted">${t(l, 'home.coverage.body')}</p>
+      <p class="muted coverage-links">${t(l, 'home.coverage.dataLinks')}</p>
+    </div>
+  </div>
 </section>
 
-<section class="section">
-<h2>${t(l, 'home.coverage.title')}</h2>
-<p class="muted">${t(l, 'home.coverage.body')}</p>
-<p class="muted">${t(l, 'home.coverage.dataLinks')}</p>
+<section class="band band-canvas band-api reveal">
+  <div class="band-inner split-api">
+    <div class="api-copy">
+      <p class="kicker">${t(l, 'home.apiGateway.kicker')}</p>
+      <h2>${t(l, 'home.apiGateway.title')}</h2>
+      <p class="band-lead">${t(l, 'home.apiGateway.body')}</p>
+      <div class="api-actions">
+        <a class="btn btn-secondary" href="${href(l, '/developers')}">${t(l, 'home.apiGateway.primaryCta')}</a>
+        <a class="btn btn-ghost" href="/docs">${t(l, 'home.apiGateway.secondaryCta')}</a>
+      </div>
+    </div>
+    <div class="api-surface-list">
+      <p class="api-surface-meta">${t(l, 'home.apiGateway.mcpLabel')}</p>
+      <p class="api-surface-sub">${t(l, 'home.apiGateway.endpointsLabel')}</p>
+      <ul class="discovery-ledger">
+        <li><a href="/llms.txt"><code>GET /llms.txt</code></a></li>
+        <li><a href="/openapi.json"><code>GET /openapi.json</code></a></li>
+        <li><a href="/mcp"><code>POST /mcp</code></a></li>
+        <li><a href="/v1/demo"><code>GET /v1/demo</code></a></li>
+        <li><a href="/docs"><code>/docs</code></a></li>
+      </ul>
+    </div>
+  </div>
 </section>
 
-<section class="section cta-section" id="alta">
-<h2>${t(l, 'home.ctaDemo.title')}</h2>
-<p>${t(l, 'home.ctaDemo.body')}</p>
-${signupForm(l, { id: 'demo-request', messageId: 'demo-message', source: 'homepage' })}
-<p id="demo-server-status" class="cta-message" role="status">${demoStatus ? t(l, 'home.ctaDemo.success') : ''}</p>
-<noscript><p>${t(l, 'home.ctaDemo.noscript', vars)}</p></noscript>
+<section class="band band-obsidian cta-section band-cta reveal" id="alta">
+  <div class="band-inner split-cta">
+    <div class="cta-copy">
+      <h2>${t(l, 'home.ctaDemo.title')}</h2>
+      <p>${t(l, 'home.ctaDemo.body')}</p>
+      <p id="demo-server-status" class="cta-message" role="status">${demoStatus ? t(l, 'home.ctaDemo.success') : ''}</p>
+      <noscript><p>${t(l, 'home.ctaDemo.noscript', vars)}</p></noscript>
+    </div>
+    <div class="cta-form-shell">
+      ${signupForm(l, { id: 'demo-request', messageId: 'demo-message', source: 'homepage' })}
+    </div>
+  </div>
 </section>
 
-<section class="section">
-<h2>${t(l, 'home.plansIntro.title')}</h2>
-<p>${t(l, 'home.plansIntro.body')}</p>
-${planGrid(l)}
-<p><a href="${href(l, '/pricing')}">${t(l, 'nav.pricing')}</a> · <a href="${href(l, '/developers')}">${t(l, 'nav.developers')}</a></p>
+<section class="band band-surface band-plans reveal">
+  <div class="band-inner">
+    <div class="band-head">
+      <h2>${t(l, 'home.plansIntro.title')}</h2>
+      <p class="band-lead">${t(l, 'home.plansIntro.body')}</p>
+    </div>
+    ${planGrid(l)}
+    <p class="plans-foot"><a href="${href(l, '/pricing')}">${t(l, 'nav.pricing')}</a> · <a href="${href(l, '/developers')}">${t(l, 'nav.developers')}</a></p>
+  </div>
 </section>
 
-<section class="section">
-<h2>${t(l, 'home.faq.title')}</h2>
-<div class="faq-list">
-  <details class="faq-item" open>
-    <summary>${faqItems[0].question}<span class="chev" aria-hidden="true">▾</span></summary>
-    <p class="answer">${faqItems[0].answer}</p>
-  </details>
-</div>
+<section class="band band-canvas band-faq reveal">
+  <div class="band-inner split-faq">
+    <div class="faq-head">
+      <h2>${t(l, 'home.faq.title')}</h2>
+      <p class="muted"><a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a></p>
+    </div>
+    <div class="faq-list">
+      <details class="faq-item" open>
+        <summary>${faqItems[0].question}<span class="chev" aria-hidden="true">▾</span></summary>
+        <p class="answer">${faqItems[0].answer}</p>
+      </details>
+    </div>
+  </div>
 </section>
 
 ${homeScript(CONTACT_EMAIL)}`,
-    { config, path, description: t(l, 'home.metaDescription'), graph: [faqLd(faqItems)] },
+    {
+      config,
+      path,
+      description: t(l, 'home.metaDescription'),
+      graph: [faqLd(faqItems)],
+      bodyClass: 'page-home',
+    },
   );
 }
 
@@ -1471,6 +1652,7 @@ export function registerWeb(app: FastifyInstance, config: AppConfig): void {
   app.get('/', async (req, reply) => reply.type('text/html; charset=utf-8').send(homePage(config, 'es', demoStatus(req))));
   app.get('/en', async (req, reply) => reply.type('text/html; charset=utf-8').send(homePage(config, 'en', demoStatus(req))));
   app.get('/styles.css', async (_req, reply) => reply.type('text/css; charset=utf-8').send(HUMAN_CSS));
+  app.get('/favicon.ico', async (_req, reply) => reply.code(204).send());
   app.get('/docs', async (_req, reply) => reply.type('text/html; charset=utf-8').send(docsPage(config)));
   app.get('/use-cases', async (_req, reply) =>
     reply.type('text/html; charset=utf-8').send(useCasesIndex(config, 'es')),
