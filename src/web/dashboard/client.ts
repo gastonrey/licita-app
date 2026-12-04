@@ -50,6 +50,7 @@ const state = {
   inspect: initialParams.get('inspect') || '',
   chart_mode: 'paid',
   endpoint_limit: 10,
+  pagers: {},
   booted: false,
   lastSuccessAt: null,
   lastError: '',
@@ -72,6 +73,21 @@ function esc(v) {
 function short(v, n) {
   const s = String(v ?? '');
   return s.length > n ? s.slice(0, n) + '…' : s;
+}
+function urlCell(value, opts) {
+  const o = opts || {};
+  if (value === null || value === undefined || value === '') {
+    return '<span class="muted">' + esc(o.empty || '—') + '</span>';
+  }
+  const full = String(value);
+  const threshold = o.threshold != null ? o.threshold : 44;
+  const isCode = o.code !== false;
+  const tag = isCode ? 'code' : 'span';
+  const wrapClass = 'cell-url-wrap' + (o.compact ? ' is-compact' : '');
+  const expandBtn = full.length > threshold
+    ? '<button type="button" class="cell-expand-btn" data-expand-cell aria-expanded="false" aria-label="Expand full value" title="Show full value">…</button>'
+    : '';
+  return '<span class="' + wrapClass + '"><' + tag + ' class="cell-url-text" title="' + esc(full) + '">' + esc(full) + '</' + tag + '>' + expandBtn + '</span>';
 }
 
 const numberFormat = new Intl.NumberFormat();
@@ -165,6 +181,7 @@ function restoreUrl() {
   state.tab = normalizeView(params.get('view') || params.get('tab'));
   const page = Number(params.get('page'));
   state.page = Number.isInteger(page) && page > 0 ? String(page) : '1';
+  if (state.pagers.recent) state.pagers.recent.page = Number(state.page) || 1;
   state.recent_endpoint = params.get('recent_endpoint') || '';
   state.recent_source = params.get('recent_source') || '';
   state.recent_paid = params.get('recent_paid') || '';
@@ -193,49 +210,133 @@ function renderFilters() {
   $('filter-chips').innerHTML = chips.join('');
 }
 
-function kvTable(rows, label, codeFirst) {
-  if (!rows || rows.length === 0) return '<p class="empty-state">None recorded in this period.</p>';
-  return '<table><thead><tr><th>' + esc(label) + '</th><th class="num">Requests</th></tr></thead><tbody>' +
-    rows.map((r) => {
-      const k = Object.keys(r).find((k2) => k2 !== 'requests') || '';
-      const cell = codeFirst ? '<code>' + esc(r[k]) + '</code>' : esc(r[k]);
-      return '<tr><td>' + cell + '</td><td class="num">' + esc(fmtInt(r.requests)) + '</td></tr>';
-    }).join('') +
-    '</tbody></table>';
+const PAGE_SIZE = 10;
+const PAGE_SIZE_OPTIONS = [10, 25, 50];
+
+function resetPagerPages() {
+  state.page = '1';
+  Object.keys(state.pagers).forEach((k) => {
+    if (state.pagers[k]) state.pagers[k].page = 1;
+  });
 }
 
-const PAGE_SIZE = 10;
-function renderPager(id, page, total) {
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+function getPagerState(id) {
+  const existing = state.pagers[id];
+  const pageSize = existing && PAGE_SIZE_OPTIONS.includes(existing.pageSize) ? existing.pageSize : PAGE_SIZE;
+  const page = id === 'recent'
+    ? Math.max(1, Number(state.page) || 1)
+    : Math.max(1, Number(existing && existing.page) || 1);
+  state.pagers[id] = { page, pageSize };
+  return state.pagers[id];
+}
+
+function setPagerState(id, next) {
+  const cur = getPagerState(id);
+  const pageSize = PAGE_SIZE_OPTIONS.includes(Number(next.pageSize)) ? Number(next.pageSize) : cur.pageSize;
+  const page = Math.max(1, Number(next.page) || 1);
+  state.pagers[id] = { page, pageSize };
+  if (id === 'recent') {
+    state.page = String(page);
+    syncUrl(state.tab);
+  }
+}
+
+function buildPageNumbers(current, pages) {
+  if (pages <= 5) return Array.from({ length: pages }, (_, i) => i + 1);
+  const nums = [1];
+  const lo = Math.max(2, current - 1);
+  const hi = Math.min(pages - 1, current + 1);
+  if (lo > 2) nums.push('…');
+  for (let p = lo; p <= hi; p += 1) nums.push(p);
+  if (hi < pages - 1) nums.push('…');
+  nums.push(pages);
+  return nums;
+}
+
+function renderPager(id, page, total, pageSize, label) {
+  const size = pageSize || PAGE_SIZE;
+  if (!total || total <= PAGE_SIZE_OPTIONS[0]) return '';
+  const pages = Math.max(1, Math.ceil(total / size));
   const current = Math.min(Math.max(1, page), pages);
-  if (pages <= 1) return '';
-  return '<span aria-live="polite">Page ' + current + ' of ' + pages + ' · ' + numberFormat.format(total) + ' rows</span>' +
+  const start = (current - 1) * size + 1;
+  const end = Math.min(total, current * size);
+  const ariaName = label || id;
+  const sizeOpts = PAGE_SIZE_OPTIONS.map((opt) =>
+    '<option value="' + opt + '"' + (opt === size ? ' selected' : '') + '>' + opt + '</option>'
+  ).join('');
+  const navHtml = pages > 1
+    ? '<span class="pager-nav" role="navigation" aria-label="' + esc(ariaName) + ' pages">' +
+      (pages > 2 ? '<button type="button" class="pager-edge-btn" data-page-target="' + esc(id) + '" data-page="1"' + (current <= 1 ? ' disabled' : '') + ' aria-label="First page">«</button>' : '') +
+      '<button type="button" data-page-target="' + esc(id) + '" data-page="' + (current - 1) + '"' + (current <= 1 ? ' disabled' : '') + ' aria-label="Previous page">‹ Prev</button>' +
+      buildPageNumbers(current, pages).map((tok) =>
+        tok === '…'
+          ? '<span class="pager-ellipsis" aria-hidden="true">…</span>'
+          : '<button type="button" class="pager-page-num" data-page-target="' + esc(id) + '" data-page="' + tok + '"' + (tok === current ? ' aria-current="page"' : '') + ' aria-label="Page ' + tok + '">' + tok + '</button>'
+      ).join('') +
+      '<button type="button" data-page-target="' + esc(id) + '" data-page="' + (current + 1) + '"' + (current >= pages ? ' disabled' : '') + ' aria-label="Next page">Next ›</button>' +
+      (pages > 2 ? '<button type="button" class="pager-edge-btn" data-page-target="' + esc(id) + '" data-page="' + pages + '"' + (current >= pages ? ' disabled' : '') + ' aria-label="Last page">»</button>' : '') +
+      '</span>'
+    : '';
+  return '<span class="pagination-summary" aria-live="polite">Showing ' + numberFormat.format(start) + '–' + numberFormat.format(end) + ' of ' + numberFormat.format(total) + ' · Page ' + current + ' of ' + pages + '</span>' +
     '<span class="pagination-controls">' +
-    '<button type="button" data-page-target="' + esc(id) + '" data-page="' + (current - 1) + '"' + (current <= 1 ? ' disabled' : '') + ' aria-label="Previous page">‹</button>' +
-    '<button type="button" data-page-target="' + esc(id) + '" data-page="' + (current + 1) + '"' + (current >= pages ? ' disabled' : '') + ' aria-label="Next page">›</button>' +
+    '<label class="pager-size-label">Rows <select class="pager-size-select" data-page-size-target="' + esc(id) + '" aria-label="Rows per page for ' + esc(ariaName) + '">' + sizeOpts + '</select></label>' +
+    navHtml +
     '</span>';
 }
 
-function bindPager(id, rows, renderRows) {
+function paginateTable(id, rows, renderSlice, label) {
+  const list = Array.isArray(rows) ? rows : [];
+  const ps = getPagerState(id);
+  const pages = Math.max(1, Math.ceil(list.length / ps.pageSize));
+  const current = Math.min(Math.max(1, ps.page), pages);
+  state.pagers[id] = { page: current, pageSize: ps.pageSize };
+  const offset = (current - 1) * ps.pageSize;
+  const slice = list.slice(offset, offset + ps.pageSize);
+  renderSlice(slice, offset, list.length);
+
   const pager = $('pager-' + id);
   if (!pager) return;
-  const page = Math.min(Math.max(1, Number(state.page) || 1), Math.max(1, Math.ceil(rows.length / PAGE_SIZE)));
-  pager.innerHTML = renderPager(id, page, rows.length);
-  pager.querySelectorAll('button[data-page]').forEach((button) => button.addEventListener('click', () => {
-    state.page = String(Number(button.getAttribute('data-page')) || 1);
-    syncUrl(state.tab);
-    renderRows(pageRows(rows, Number(state.page)));
-    bindPager(id, rows, renderRows);
-  }));
+  pager.innerHTML = renderPager(id, current, list.length, ps.pageSize, label);
+  pager.querySelectorAll('button[data-page]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const targetPage = Number(button.getAttribute('data-page')) || 1;
+      setPagerState(id, { page: targetPage, pageSize: ps.pageSize });
+      paginateTable(id, list, renderSlice, label);
+    });
+  });
+  const sizeSel = pager.querySelector('select[data-page-size-target]');
+  if (sizeSel) {
+    sizeSel.addEventListener('change', () => {
+      setPagerState(id, { page: 1, pageSize: Number(sizeSel.value) || PAGE_SIZE });
+      paginateTable(id, list, renderSlice, label);
+    });
+  }
 }
 
-function pageRows(rows, page) {
-  return rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+function renderKvTable(targetId, pagerId, rows, label, codeFirst) {
+  const target = $(targetId);
+  if (!target) return;
+  const list = Array.isArray(rows) ? rows : [];
+  if (list.length === 0) {
+    target.innerHTML = '<p class="empty-state">None recorded in this period.</p>';
+    const pager = $('pager-' + pagerId);
+    if (pager) pager.innerHTML = '';
+    return;
+  }
+  paginateTable(pagerId, list, (slice) => {
+    target.innerHTML = '<table><thead><tr><th>' + esc(label) + '</th><th class="num">Requests</th></tr></thead><tbody>' +
+      slice.map((r) => {
+        const k = Object.keys(r).find((k2) => k2 !== 'requests') || '';
+        const cell = urlCell(r[k], { code: Boolean(codeFirst), compact: true, threshold: 34 });
+        return '<tr><td>' + cell + '</td><td class="num">' + esc(fmtInt(r.requests)) + '</td></tr>';
+      }).join('') +
+      '</tbody></table>';
+  }, label);
 }
 
 function renderTrafficChart(rows) {
   if (!rows.length) return '<p class="empty-state">No traffic recorded in this period.</p>';
-  const width = 720, height = 220, left = 48, right = 16, top = 16, bottom = 32;
+  const width = 1120, height = 220, left = 48, right = 16, top = 16, bottom = 32;
   const plotWidth = width - left - right, plotHeight = height - top - bottom;
   const isSource = state.chart_mode === 'source';
   const primaryVals = rows.map((r) => Number(isSource ? (r.rest_requests ?? r.requests) : r.requests) || 0);
@@ -284,33 +385,38 @@ function renderTrafficChart(rows) {
 }
 
 function renderEndpointBars(rows) {
-  if (!rows.length) return '<p class="empty-state">No endpoint requests recorded in this range.</p>';
-  const sorted = rows.slice().sort((a, b) => Number(b.requests || 0) - Number(a.requests || 0));
+  const host = $('by-endpoint');
+  if (!host) return;
+  const list = Array.isArray(rows) ? rows : [];
+  if (!list.length) {
+    host.innerHTML = '<p class="empty-state">No endpoint requests recorded in this range.</p>';
+    const pager = $('pager-endpoints');
+    if (pager) pager.innerHTML = '';
+    return;
+  }
+  const sorted = list.slice().sort((a, b) => Number(b.requests || 0) - Number(a.requests || 0));
   const total = sorted.reduce((s, r) => s + Number(r.requests || 0), 0);
   const max = Math.max(1, ...sorted.map((r) => Number(r.requests || 0)));
-  const shown = sorted.slice(0, state.endpoint_limit);
-  const rest = sorted.length - shown.length;
-  const bars = shown.map((r) => {
-    const visits = Number(r.requests) || 0;
-    const paid = Number(r.paid_requests) || 0;
-    const rate = visits > 0 ? paid / visits : 0;
-    const widthPct = (visits / max) * 100;
-    const sharePct = total > 0 ? (visits / total) * 100 : 0;
-    const isPaid = paid > 0;
-    const color = isPaid ? 'var(--op-cobalt)' : '#94A3B8';
-    return '<button type="button" class="endpoint-bar" data-endpoint="' + esc(r.endpoint) + '"' + (state.recent_endpoint && r.endpoint.toLowerCase().includes(state.recent_endpoint.toLowerCase()) ? ' aria-pressed="true"' : '') + '>' +
-      '<span class="endpoint-bar-label"><code>' + esc(r.endpoint) + '</code></span>' +
-      '<span class="endpoint-bar-track"><span class="endpoint-bar-fill" style="width:' + widthPct.toFixed(1) + '%;background:' + color + '"></span></span>' +
-      '<span class="endpoint-bar-stats">' +
-      '<span class="endpoint-bar-visits">' + esc(visits.toLocaleString()) + '</span>' +
-      '<span class="endpoint-bar-share">' + sharePct.toFixed(1) + '%</span>' +
-      (isPaid ? '<span class="endpoint-bar-rate">' + (rate * 100).toFixed(0) + '% paid</span>' : '<span class="endpoint-bar-rate endpoint-bar-rate--free">free</span>') +
-      '</span></button>';
-  }).join('');
-  const restNotice = rest > 0
-    ? '<p class="endpoint-bars-rest muted">+ ' + rest + ' more endpoint' + (rest === 1 ? '' : 's') + ' · <button type="button" id="endpoint-bars-show-all" class="btn-sm">Show all</button></p>'
-    : '';
-  return '<div class="endpoint-bars" role="list" aria-label="Top endpoints by visits">' + bars + '</div>' + restNotice;
+  paginateTable('endpoints', sorted, (slice) => {
+    const bars = slice.map((r) => {
+      const visits = Number(r.requests) || 0;
+      const paid = Number(r.paid_requests) || 0;
+      const rate = visits > 0 ? paid / visits : 0;
+      const widthPct = (visits / max) * 100;
+      const sharePct = total > 0 ? (visits / total) * 100 : 0;
+      const isPaid = paid > 0;
+      const color = isPaid ? 'var(--op-cobalt)' : '#94A3B8';
+      return '<button type="button" class="endpoint-bar" data-endpoint="' + esc(r.endpoint) + '" title="' + esc(r.endpoint) + '"' + (state.recent_endpoint && r.endpoint.toLowerCase().includes(state.recent_endpoint.toLowerCase()) ? ' aria-pressed="true"' : '') + '>' +
+        '<span class="endpoint-bar-label"><code title="' + esc(r.endpoint) + '">' + esc(r.endpoint) + '</code></span>' +
+        '<span class="endpoint-bar-track"><span class="endpoint-bar-fill" style="width:' + widthPct.toFixed(1) + '%;background:' + color + '"></span></span>' +
+        '<span class="endpoint-bar-stats">' +
+        '<span class="endpoint-bar-visits">' + esc(visits.toLocaleString()) + '</span>' +
+        '<span class="endpoint-bar-share">' + sharePct.toFixed(1) + '%</span>' +
+        (isPaid ? '<span class="endpoint-bar-rate">' + (rate * 100).toFixed(0) + '% paid</span>' : '<span class="endpoint-bar-rate endpoint-bar-rate--free">free</span>') +
+        '</span></button>';
+    }).join('');
+    host.innerHTML = '<div class="endpoint-bars" role="list" aria-label="Top endpoints by visits">' + bars + '</div>';
+  }, 'Traffic by endpoint');
 }
 
 function failureLabel(error) {
@@ -357,19 +463,29 @@ function renderPaymentHealth(ph) {
     if (msg) msg.textContent = totalFailures + ' payment failure' + (totalFailures === 1 ? '' : 's') + ' detected (' + verifyFailed + ' rejected · ' + paymentRequired + ' no proof · ' + facilitatorUnavailable + ' facilitator down).';
   }
   const failures = ph.recent_failures || [];
-  const rows = failures.map((f, idx) => {
-    const ts = f.ts ? dateFormat.format(new Date(f.ts)) : '—';
-    const sevClass = f.error === 'facilitator_unavailable' || f.error === 'verify_failed' ? 'is-err' : 'is-warn';
-    return '<tr data-inspect="failure:' + idx + '">' +
-      '<td class="num">' + esc(ts) + '</td>' +
-      '<td><code>' + esc((f.method ? f.method + ' ' : '') + (f.endpoint || '')) + '</code></td>' +
-      '<td class="num"><span class="badge ' + sevClass + '">' + esc(f.status ?? '') + '</span></td>' +
-      '<td><span class="badge ' + sevClass + '">' + failureLabel(f.error) + '</span></td>' +
-      '</tr>';
-  }).join('');
-  $('payment-health-failures').innerHTML = rows === ''
-    ? '<p class="empty-state" style="padding:10px 0">No payment failures recorded in this range.</p>'
-    : '<table><thead><tr><th class="num">Time</th><th>Endpoint</th><th class="num">Status</th><th>Reason</th></tr></thead><tbody>' + rows + '</tbody></table>';
+  const failuresEl = $('payment-health-failures');
+  if (failuresEl) {
+    if (failures.length === 0) {
+      failuresEl.innerHTML = '<p class="empty-state" style="padding:10px 16px 16px">No payment failures recorded in this range.</p>';
+      const fp = $('pager-failures');
+      if (fp) fp.innerHTML = '';
+    } else {
+      paginateTable('failures', failures, (slice, offset) => {
+        const rows = slice.map((f, idx) => {
+          const ts = f.ts ? dateFormat.format(new Date(f.ts)) : '—';
+          const sevClass = f.error === 'facilitator_unavailable' || f.error === 'verify_failed' ? 'is-err' : 'is-warn';
+          const ep = (f.method ? f.method + ' ' : '') + (f.endpoint || '');
+          return '<tr data-inspect="failure:' + (offset + idx) + '">' +
+            '<td class="num">' + esc(ts) + '</td>' +
+            '<td>' + urlCell(ep, { code: true, compact: true, threshold: 40 }) + '</td>' +
+            '<td class="num"><span class="badge ' + sevClass + '">' + esc(f.status ?? '') + '</span></td>' +
+            '<td><span class="badge ' + sevClass + '">' + failureLabel(f.error) + '</span></td>' +
+            '</tr>';
+        }).join('');
+        failuresEl.innerHTML = '<table><thead><tr><th class="num">Time</th><th>Endpoint</th><th class="num">Status</th><th>Reason</th></tr></thead><tbody>' + rows + '</tbody></table>';
+      }, 'Recent payment failures');
+    }
+  }
 }
 
 function renderPaymentsVisibility(stats) {
@@ -437,30 +553,27 @@ function renderPaymentAttempts(attempts) {
         const reason = a.kind === 'failure'
           ? '<span class="badge is-err">' + failureLabel(a.error) + '</span>'
           : a.tx_hash
-            ? '<code title="' + esc(a.tx_hash) + '">' + esc(short(a.tx_hash, 12)) + '</code>'
+            ? urlCell(a.tx_hash, { code: true, compact: true, threshold: 18 })
             : '—';
         const payer = a.kind === 'payment' ? a.payer_address : a.client_key;
         return '<tr data-inspect="attempt:' + globalIdx + '">' +
           '<td class="num">' + esc(when) + '</td>' +
           '<td><span class="badge ' + (a.kind === 'payment' ? 'is-ok' : 'is-err') + '">' + esc(a.kind) + '</span></td>' +
-          '<td title="' + esc(endpoint) + '"><code>' + esc(short(endpoint, 38)) + '</code></td>' +
+          '<td>' + urlCell(endpoint, { code: true, threshold: 42 }) + '</td>' +
           '<td>' + esc(provider ?? '—') + '</td>' +
           '<td class="num">' + statusCell + '</td>' +
           '<td>' + reason + '</td>' +
           '<td class="num">' + (a.kind === 'payment' ? esc(money(a.amount_usd)) : '—') + '</td>' +
-          '<td title="' + esc(payer) + '"><code>' + esc(payer ? short(payer, 12) : '—') + '</code></td>' +
+          '<td>' + urlCell(payer, { code: true, compact: true, threshold: 18 }) + '</td>' +
           '<td>' + esc(a.network ?? '—') + '</td>' +
           '</tr>';
       }).join('') +
       '</tbody></table>';
   const table = $('payment-attempts');
   if (table) {
-    const p = Math.min(Math.max(1, Number(state.page) || 1), Math.max(1, Math.ceil(rows.length / PAGE_SIZE)));
-    table.innerHTML = renderAttemptRows(pageRows(rows, p), (p - 1) * PAGE_SIZE);
-    bindPager('attempts', rows, (slice) => {
-      const cur = Math.min(Math.max(1, Number(state.page) || 1), Math.max(1, Math.ceil(rows.length / PAGE_SIZE)));
-      table.innerHTML = renderAttemptRows(slice, (cur - 1) * PAGE_SIZE);
-    });
+    paginateTable('attempts', rows, (slice, offset) => {
+      table.innerHTML = renderAttemptRows(slice, offset);
+    }, 'Payment attempts');
   }
 }
 
@@ -471,23 +584,35 @@ function renderHiddenDatasets(stats) {
   const refsEl = $('web-traffic-referrers');
   if (pathsEl) {
     const paths = (wt && wt.page_views_by_path) || [];
-    pathsEl.innerHTML = !wt
-      ? '<p class="empty-state">Web traffic telemetry: Not available on this build.</p>'
-      : paths.length === 0
-        ? '<p class="empty-state">0 public HTML page views recorded in this range.</p>'
-        : '<table><thead><tr><th>Public path</th><th class="num">Page views</th></tr></thead><tbody>' +
-          paths.map((r) => '<tr><td><code>' + esc(r.path) + '</code></td><td class="num">' + esc(fmtInt(r.requests)) + '</td></tr>').join('') +
+    if (!wt) {
+      pathsEl.innerHTML = '<p class="empty-state">Web traffic telemetry: Not available on this build.</p>';
+      if ($('pager-web-paths')) $('pager-web-paths').innerHTML = '';
+    } else if (paths.length === 0) {
+      pathsEl.innerHTML = '<p class="empty-state">0 public HTML page views recorded in this range.</p>';
+      if ($('pager-web-paths')) $('pager-web-paths').innerHTML = '';
+    } else {
+      paginateTable('web-paths', paths, (slice) => {
+        pathsEl.innerHTML = '<table><thead><tr><th>Public path</th><th class="num">Page views</th></tr></thead><tbody>' +
+          slice.map((r) => '<tr><td>' + urlCell(r.path, { code: true, threshold: 44 }) + '</td><td class="num">' + esc(fmtInt(r.requests)) + '</td></tr>').join('') +
           '</tbody></table>';
+      }, 'Web traffic by path');
+    }
   }
   if (refsEl) {
     const refs = (wt && wt.referrers) || [];
-    refsEl.innerHTML = !wt
-      ? '<p class="empty-state">Referrer hosts: Not available.</p>'
-      : refs.length === 0
-        ? '<p class="empty-state">No referrer hosts captured in this range.</p>'
-        : '<table><thead><tr><th>Referrer host</th><th class="num">Page views</th></tr></thead><tbody>' +
-          refs.map((r) => '<tr><td><code>' + esc(r.referrer) + '</code></td><td class="num">' + esc(fmtInt(r.requests)) + '</td></tr>').join('') +
+    if (!wt) {
+      refsEl.innerHTML = '<p class="empty-state">Referrer hosts: Not available.</p>';
+      if ($('pager-web-referrers')) $('pager-web-referrers').innerHTML = '';
+    } else if (refs.length === 0) {
+      refsEl.innerHTML = '<p class="empty-state">No referrer hosts captured in this range.</p>';
+      if ($('pager-web-referrers')) $('pager-web-referrers').innerHTML = '';
+    } else {
+      paginateTable('web-referrers', refs, (slice) => {
+        refsEl.innerHTML = '<table><thead><tr><th>Referrer host</th><th class="num">Page views</th></tr></thead><tbody>' +
+          slice.map((r) => '<tr><td>' + urlCell(r.referrer, { code: true, threshold: 44 }) + '</td><td class="num">' + esc(fmtInt(r.requests)) + '</td></tr>').join('') +
           '</tbody></table>';
+      }, 'Top referrers');
+    }
   }
 
   // 2. caq_by_channel (Acquisition)
@@ -628,7 +753,7 @@ function render(stats, recent) {
     $('traffic-freshness').textContent = 'Synced ' + timeOnlyFormat.format(new Date()) + ' · ' + daily.length + ' active day' + (daily.length === 1 ? '' : 's');
   }
   $('traffic-by-day').innerHTML = renderTrafficChart(daily);
-  $('by-endpoint').innerHTML = renderEndpointBars(stats.requests_by_endpoint || []);
+  renderEndpointBars(stats.requests_by_endpoint || []);
 
   // Payment health & Revenue blocks
   renderPaymentHealth(stats.payment_health);
@@ -676,9 +801,16 @@ function render(stats, recent) {
     mdKpis.map((p) => '<div class="kpi"><div class="kpi-label">' + p[0] + '</div><div class="kpi-val">' + p[1] + '</div></div>').join('') + '</div>' +
     (mdTopUa.length === 0
       ? '<p class="empty-state" style="padding:8px 0">No MCP handshakes recorded yet.</p>'
-      : '<h3 class="micro-head">Handshake user agents</h3><table><thead><tr><th>User agent</th><th class="num">Handshakes</th></tr></thead><tbody>' +
-        mdTopUa.map((r) => '<tr><td title="' + esc(r.user_agent) + '">' + esc(short(r.user_agent, 42)) + '</td><td class="num">' + esc(fmtInt(r.requests)) + '</td></tr>').join('') +
-        '</tbody></table>');
+      : '<h3 class="micro-head">Handshake user agents</h3><div id="mcp-ua-table" class="table-wrap"></div><div id="pager-mcp-ua" class="pagination" aria-label="MCP handshake user agents pagination"></div>');
+  if (mdTopUa.length > 0) {
+    paginateTable('mcp-ua', mdTopUa, (slice) => {
+      const host = $('mcp-ua-table');
+      if (!host) return;
+      host.innerHTML = '<table><thead><tr><th>User agent</th><th class="num">Handshakes</th></tr></thead><tbody>' +
+        slice.map((r) => '<tr><td>' + urlCell(r.user_agent, { code: false, compact: true, threshold: 42 }) + '</td><td class="num">' + esc(fmtInt(r.requests)) + '</td></tr>').join('') +
+        '</tbody></table>';
+    }, 'Handshake user agents');
+  }
 
   // Recent Activity Ledger
   const recentFiltered = recent.filter((r) => {
@@ -705,14 +837,14 @@ function render(stats, recent) {
         const when = r.ts ? dateFormat.format(new Date(r.ts)) : '—';
         return '<tr data-inspect="recent:' + rawIdx + '">' +
           '<td class="num">' + esc(when) + '</td>' +
-          '<td title="' + esc(r.client_key) + '"><code>' + esc(short(r.client_key, 12)) + '</code></td>' +
-          '<td><code>' + esc(r.endpoint) + '</code></td>' +
+          '<td>' + urlCell(r.client_key, { code: true, compact: true, threshold: 16 }) + '</td>' +
+          '<td>' + urlCell(r.endpoint, { code: true, threshold: 44 }) + '</td>' +
           '<td class="num"><span class="status-badge ' + statusClass(r.status) + '">' + esc(r.status ?? '') + '</span></td>' +
           '<td>' + (r.paid ? '<span class="badge is-ok">paid</span>' : '<span class="muted">free</span>') + '</td>' +
           '<td><span class="badge">' + esc(r.source) + '</span></td>' +
-          '<td title="' + esc(r.user_agent) + '">' + esc(short(r.user_agent, 36)) + '</td>' +
+          '<td>' + urlCell(r.user_agent, { code: false, compact: true, threshold: 36 }) + '</td>' +
           '<td class="num">' + esc(r.latency_ms != null ? r.latency_ms + 'ms' : '—') + '</td>' +
-          '<td class="muted">' + esc(ctxParts.join(' · ') || '—') + '</td>' +
+          '<td class="muted">' + urlCell(ctxParts.join(' · '), { code: false, compact: true, threshold: 36 }) + '</td>' +
           '</tr>';
       }).join('') +
       '</tbody></table>';
@@ -721,28 +853,39 @@ function render(stats, recent) {
     ? '<p class="chart-filter-banner" style="margin:10px 14px 0">Recent activity filtered to <strong>' + esc(state.selected_day) + '</strong> · <a href="#" id="clear-day-filter-recent">clear filter</a></p>'
     : '';
   $('recent-result-count').textContent = numberFormat.format(recentFiltered.length) + ' matching request' + (recentFiltered.length === 1 ? '' : 's');
-  $('recent').innerHTML = dayFilterBanner + renderRecentRows(pageRows(recentFiltered, Number(state.page) || 1));
-  bindPager('recent', recentFiltered, (rows) => { $('recent').innerHTML = dayFilterBanner + renderRecentRows(rows); });
+  paginateTable('recent', recentFiltered, (rows) => {
+    $('recent').innerHTML = dayFilterBanner + renderRecentRows(rows);
+  }, 'Recent activity');
 
   // Usage tables
   const repeatTop = (stats.repeat_clients || {}).top || [];
-  $('repeat-clients').innerHTML = repeatTop.length === 0
-    ? '<p class="empty-state">No repeat paid clients in this range.</p>'
-    : '<table><thead><tr><th>Client key</th><th class="num">Paid requests</th></tr></thead><tbody>' +
-      repeatTop.map((r) => '<tr><td title="' + esc(r.client_key) + '"><code>' + esc(short(r.client_key, 16)) + '</code></td><td class="num">' + esc(fmtInt(r.paid_requests)) + '</td></tr>').join('') +
-      '</tbody></table>';
+  if (repeatTop.length === 0) {
+    $('repeat-clients').innerHTML = '<p class="empty-state">No repeat paid clients in this range.</p>';
+    if ($('pager-repeat-clients')) $('pager-repeat-clients').innerHTML = '';
+  } else {
+    paginateTable('repeat-clients', repeatTop, (slice) => {
+      $('repeat-clients').innerHTML = '<table><thead><tr><th>Client key</th><th class="num">Paid requests</th></tr></thead><tbody>' +
+        slice.map((r) => '<tr><td>' + urlCell(r.client_key, { code: true, compact: true, threshold: 22 }) + '</td><td class="num">' + esc(fmtInt(r.paid_requests)) + '</td></tr>').join('') +
+        '</tbody></table>';
+    }, 'Repeat paid clients');
+  }
 
   const uaTop = (stats.unique_user_agents || {}).top || [];
-  $('user-agents').innerHTML = uaTop.length === 0
-    ? '<p class="empty-state">No user agents recorded.</p>'
-    : '<table><thead><tr><th>User agent</th><th class="num">Requests</th></tr></thead><tbody>' +
-      uaTop.map((r) => '<tr><td title="' + esc(r.user_agent) + '">' + esc(short(r.user_agent, 42)) + '</td><td class="num">' + esc(fmtInt(r.requests)) + '</td></tr>').join('') +
-      '</tbody></table>';
+  if (uaTop.length === 0) {
+    $('user-agents').innerHTML = '<p class="empty-state">No user agents recorded.</p>';
+    if ($('pager-user-agents')) $('pager-user-agents').innerHTML = '';
+  } else {
+    paginateTable('user-agents', uaTop, (slice) => {
+      $('user-agents').innerHTML = '<table><thead><tr><th>User agent</th><th class="num">Requests</th></tr></thead><tbody>' +
+        slice.map((r) => '<tr><td>' + urlCell(r.user_agent, { code: false, threshold: 42 }) + '</td><td class="num">' + esc(fmtInt(r.requests)) + '</td></tr>').join('') +
+        '</tbody></table>';
+    }, 'User agents');
+  }
 
   const topReq = stats.top_requested || {};
-  $('top-cpvs').innerHTML = kvTable(topReq.cpvs, 'CPV', true);
-  $('top-buyers').innerHTML = kvTable(topReq.buyers, 'Buyer', false);
-  $('top-companies').innerHTML = kvTable(topReq.companies, 'Company', false);
+  renderKvTable('top-cpvs', 'top-cpvs', topReq.cpvs, 'CPV', true);
+  renderKvTable('top-buyers', 'top-buyers', topReq.buyers, 'Buyer', false);
+  renderKvTable('top-companies', 'top-companies', topReq.companies, 'Company', false);
 
   // Revenue tables
   const payNet = (stats.payments || {}).by_network_provider || [];
@@ -753,39 +896,57 @@ function render(stats, recent) {
       '</tbody></table>';
 
   const economics = (stats.endpoint_economics || []).filter((r) => Number(r.requests || 0) > 0 || Number(r.paid_requests || 0) > 0);
-  $('endpoint-economics').innerHTML = economics.length === 0
-    ? '<p class="empty-state">No endpoint economic activity yet.</p>'
-    : '<table><thead><tr><th>Endpoint</th><th class="num">Total calls</th><th class="num">Paid calls</th><th class="num">Paid ratio</th><th class="num">Revenue</th><th class="num">Per call</th></tr></thead><tbody>' +
-      economics.map((r) => '<tr data-inspect="endpoint:' + esc(r.endpoint) + '">' +
-        '<td><code>' + esc(r.endpoint) + '</code></td>' +
-        '<td class="num">' + esc(fmtInt(r.requests)) + '</td>' +
-        '<td class="num">' + esc(fmtInt(r.paid_requests)) + '</td>' +
-        '<td class="num">' + esc(pct(r.paid_ratio)) + '</td>' +
-        '<td class="num">' + esc(money(r.revenue_usd)) + '</td>' +
-        '<td class="num">' + esc(money(r.revenue_per_call)) + '</td>' +
-        '</tr>').join('') +
-      '</tbody></table>';
+  if (economics.length === 0) {
+    $('endpoint-economics').innerHTML = '<p class="empty-state">No endpoint economic activity yet.</p>';
+    if ($('pager-economics')) $('pager-economics').innerHTML = '';
+  } else {
+    paginateTable('economics', economics, (slice) => {
+      $('endpoint-economics').innerHTML = '<table><thead><tr><th>Endpoint</th><th class="num">Total calls</th><th class="num">Paid calls</th><th class="num">Paid ratio</th><th class="num">Revenue</th><th class="num">Per call</th></tr></thead><tbody>' +
+        slice.map((r) => '<tr data-inspect="endpoint:' + esc(r.endpoint) + '">' +
+          '<td>' + urlCell(r.endpoint, { code: true, threshold: 48 }) + '</td>' +
+          '<td class="num">' + esc(fmtInt(r.requests)) + '</td>' +
+          '<td class="num">' + esc(fmtInt(r.paid_requests)) + '</td>' +
+          '<td class="num">' + esc(pct(r.paid_ratio)) + '</td>' +
+          '<td class="num">' + esc(money(r.revenue_usd)) + '</td>' +
+          '<td class="num">' + esc(money(r.revenue_per_call)) + '</td>' +
+          '</tr>').join('') +
+        '</tbody></table>';
+    }, 'Endpoint economics');
+  }
 
   // Data Quality gaps
   const zrTop = zr.top || [];
-  $('zero-result').innerHTML =
-    '<p style="margin-bottom:10px">Unanswered queries: <strong class="num">' + esc(fmtInt(zr.count ?? 0)) + '</strong> · Zero-result rate: <strong class="num">' + esc(pct(zr.rate)) + '</strong></p>' +
-    '<h3 class="micro-head">Top queries without results — crawler backlog</h3>' +
-    (zrTop.length === 0
-      ? '<p class="empty-state" style="padding:8px 0">None. Every logged search query returned results in this period.</p>'
-      : '<table><thead><tr><th>Query</th><th class="num">Attempts</th></tr></thead><tbody>' +
-        zrTop.map((r) => '<tr data-inspect="gap:' + esc(r.q) + '"><td><code>' + esc(r.q) + '</code></td><td class="num">' + esc(fmtInt(r.requests)) + '</td></tr>').join('') +
-        '</tbody></table>');
+  const zrHeader = '<div class="ledger-body" style="padding-bottom:8px">' +
+    '<p style="margin-bottom:8px">Unanswered queries: <strong class="num">' + esc(fmtInt(zr.count ?? 0)) + '</strong> · Zero-result rate: <strong class="num">' + esc(pct(zr.rate)) + '</strong></p>' +
+    '<h3 class="micro-head" style="margin-bottom:0">Top queries without results — crawler backlog</h3></div>';
+  if (zrTop.length === 0) {
+    $('zero-result').innerHTML = zrHeader + '<p class="empty-state" style="padding-top:4px">None. Every logged search query returned results in this period.</p>';
+    if ($('pager-zero-result')) $('pager-zero-result').innerHTML = '';
+  } else {
+    paginateTable('zero-result', zrTop, (slice) => {
+      $('zero-result').innerHTML = zrHeader +
+        '<table><thead><tr><th>Query</th><th class="num">Attempts</th></tr></thead><tbody>' +
+        slice.map((r) => '<tr data-inspect="gap:' + esc(r.q) + '"><td>' + urlCell(r.q, { code: true, threshold: 52 }) + '</td><td class="num">' + esc(fmtInt(r.requests)) + '</td></tr>').join('') +
+        '</tbody></table>';
+    }, 'Crawler backlog queries');
+  }
 
   const gaps = stats.zero_result_by_endpoint || [];
-  $('zero-result-by-endpoint').innerHTML = gaps.length === 0
-    ? ''
-    : '<h3 class="micro-head">Zero-result rate by endpoint</h3><table><thead><tr><th>Endpoint</th><th class="num">Zero results</th><th class="num">Total usage</th><th class="num">Miss rate</th></tr></thead><tbody>' +
-      gaps.map((r) => {
-        const miss = Number(r.total_requests) > 0 ? Number(r.zero_result_requests) / Number(r.total_requests) : null;
-        return '<tr data-inspect="endpoint:' + esc(r.endpoint) + '"><td><code>' + esc(r.endpoint) + '</code></td><td class="num">' + esc(fmtInt(r.zero_result_requests)) + '</td><td class="num">' + esc(fmtInt(r.total_requests)) + '</td><td class="num">' + esc(pct(miss)) + '</td></tr>';
-      }).join('') +
-      '</tbody></table>';
+  if (gaps.length === 0) {
+    $('zero-result-by-endpoint').innerHTML = '';
+    if ($('pager-zero-result-ep')) $('pager-zero-result-ep').innerHTML = '';
+  } else {
+    const gapHeader = '<div class="ledger-body" style="padding-bottom:8px;border-top:1px solid var(--op-border-subtle)"><h3 class="micro-head" style="margin-bottom:0">Zero-result rate by endpoint</h3></div>';
+    paginateTable('zero-result-ep', gaps, (slice) => {
+      $('zero-result-by-endpoint').innerHTML = gapHeader +
+        '<table><thead><tr><th>Endpoint</th><th class="num">Zero results</th><th class="num">Total usage</th><th class="num">Miss rate</th></tr></thead><tbody>' +
+        slice.map((r) => {
+          const miss = Number(r.total_requests) > 0 ? Number(r.zero_result_requests) / Number(r.total_requests) : null;
+          return '<tr data-inspect="endpoint:' + esc(r.endpoint) + '"><td>' + urlCell(r.endpoint, { code: true, threshold: 52 }) + '</td><td class="num">' + esc(fmtInt(r.zero_result_requests)) + '</td><td class="num">' + esc(fmtInt(r.total_requests)) + '</td><td class="num">' + esc(pct(miss)) + '</td></tr>';
+        }).join('') +
+        '</tbody></table>';
+    }, 'Zero-result rate by endpoint');
+  }
 
   if (state.inspect) openInspector(state.inspect, false);
 }
@@ -814,21 +975,33 @@ function renderLeads(data) {
     .join('');
 
   const target = $('leads');
-  target.innerHTML = rows.length === 0
-    ? '<p class="empty-state">No demo leads recorded in this range.</p>'
-    : '<table><thead><tr><th>Email</th><th>Source / channel</th><th>Source URL</th><th>Status</th><th class="num">Created</th><th>Converted</th></tr></thead><tbody>' +
-      rows.map((r) => {
+  if (rows.length === 0) {
+    target.innerHTML = '<p class="empty-state">No demo leads recorded in this range.</p>';
+    if ($('pager-leads')) $('pager-leads').innerHTML = '';
+    return;
+  }
+  paginateTable('leads', rows, (slice) => {
+    target.innerHTML = '<table><thead><tr><th>Email</th><th>Source / channel</th><th>Source URL</th><th>Status</th><th class="num">Created</th><th>Converted</th></tr></thead><tbody>' +
+      slice.map((r) => {
         const options = LEAD_STATUSES.map((s) => '<option value="' + s + '"' + (r.status === s ? ' selected' : '') + '>' + s + '</option>').join('');
+        const rawUrl = r.source_url ? String(r.source_url) : '';
+        const srcHtml = leadSourceCell(r.source_url);
+        const srcCell = srcHtml === '—'
+          ? '<span class="muted">—</span>'
+          : '<span class="cell-url-wrap is-compact"><span class="cell-url-text" title="' + esc(rawUrl) + '">' + srcHtml + '</span>' +
+            (rawUrl.length > 42 ? '<button type="button" class="cell-expand-btn" data-expand-cell aria-expanded="false" aria-label="Expand full value" title="Show full value">…</button>' : '') +
+            '</span>';
         return '<tr data-inspect="lead:' + esc(r.id) + '">' +
-          '<td><code>' + esc(r.email) + '</code></td>' +
+          '<td>' + urlCell(r.email, { code: true, compact: true, threshold: 34 }) + '</td>' +
           '<td><span class="badge">' + esc(r.channel) + '</span></td>' +
-          '<td>' + leadSourceCell(r.source_url) + '</td>' +
+          '<td>' + srcCell + '</td>' +
           '<td><select class="lead-status-select" data-lead-status="' + esc(r.id) + '" aria-label="Status for ' + esc(r.email) + '">' + options + '</select></td>' +
           '<td class="num">' + esc(r.created_at ? dateFormat.format(new Date(r.created_at)) : '—') + '</td>' +
           '<td>' + (r.converted || r.status === 'paid' ? '<span class="badge is-ok">yes</span>' : '<span class="muted">no</span>') + '</td>' +
           '</tr>';
       }).join('') +
       '</tbody></table>';
+  }, 'Demo pipeline');
 }
 
 function renderReadiness(data) {
@@ -1165,7 +1338,7 @@ function runCmdkAction(action) {
     $('recent-source').value = '';
     $('recent-paid').value = '';
     $('recent-status').value = '';
-    state.page = '1';
+    resetPagerPages();
     syncUrl(state.tab);
     load();
   } else if (action === 'action:lock') {
@@ -1423,7 +1596,7 @@ function setRangePreset(days) {
   document.querySelectorAll('.range-group .chip').forEach((chip) => {
     chip.setAttribute('aria-pressed', String(chip.dataset.preset === String(days)));
   });
-  state.page = '1';
+  resetPagerPages();
   syncUrl(state.tab);
   load();
 }
@@ -1471,6 +1644,7 @@ $('freshness-pill').addEventListener('click', () => {
 $('open-details').addEventListener('click', () => {
   const open = $('leads').hidden;
   $('leads').hidden = !open;
+  if ($('pager-leads')) $('pager-leads').hidden = !open;
   $('open-details').setAttribute('aria-expanded', String(open));
   $('open-details').textContent = open ? 'Hide emails' : 'Reveal emails';
 });
@@ -1479,7 +1653,7 @@ function clearDateFilters() {
   $('from').value = '';
   $('to').value = '';
   document.querySelectorAll('.range-group .chip').forEach((c) => c.setAttribute('aria-pressed', 'false'));
-  state.page = '1';
+  resetPagerPages();
   syncUrl(state.tab);
   load();
 }
@@ -1491,7 +1665,7 @@ document.querySelectorAll('.range-group .chip').forEach((chip) => {
 });
 ['from', 'to'].forEach((id) => $(id).addEventListener('change', () => {
   document.querySelectorAll('.range-group .chip').forEach((c) => c.setAttribute('aria-pressed', 'false'));
-  state.page = '1';
+  resetPagerPages();
   syncUrl(state.tab);
   load();
 }));
@@ -1512,7 +1686,7 @@ $('chart-mode-source').addEventListener('click', () => {
 ['recent-endpoint', 'recent-source', 'recent-paid', 'recent-status'].forEach((id) => {
   $(id).addEventListener('input', () => {
     state[id.replace('recent-', 'recent_')] = $(id).value;
-    state.page = '1';
+    setPagerState('recent', { page: 1 });
     syncUrl(state.tab);
     if (lastStats) render(lastStats, lastRecent);
   });
@@ -1522,7 +1696,7 @@ $('clear-recent-filters').addEventListener('click', () => {
     $(id).value = '';
     state[id.replace('recent-', 'recent_')] = '';
   });
-  state.page = '1';
+  setPagerState('recent', { page: 1 });
   syncUrl(state.tab);
   if (lastStats) render(lastStats, lastRecent);
 });
@@ -1559,9 +1733,24 @@ document.addEventListener('click', (event) => {
       const input = $(k.replace('recent_', 'recent-'));
       if (input) input.value = '';
     }
-    state.page = '1';
+    resetPagerPages();
     syncUrl(state.tab);
     load();
+    return;
+  }
+
+  const expandBtn = event.target.closest('[data-expand-cell]');
+  if (expandBtn) {
+    event.preventDefault();
+    event.stopPropagation();
+    const wrap = expandBtn.closest('.cell-url-wrap');
+    if (wrap) {
+      const expanded = wrap.classList.toggle('is-expanded');
+      expandBtn.setAttribute('aria-expanded', String(expanded));
+      expandBtn.setAttribute('aria-label', expanded ? 'Collapse full value' : 'Expand full value');
+      expandBtn.title = expanded ? 'Collapse' : 'Show full value';
+      expandBtn.textContent = expanded ? '−' : '…';
+    }
     return;
   }
 
@@ -1577,7 +1766,7 @@ document.addEventListener('click', (event) => {
     const ep = filterEp.getAttribute('data-filter-endpoint') || '';
     state.recent_endpoint = ep;
     $('recent-endpoint').value = ep;
-    state.page = '1';
+    setPagerState('recent', { page: 1 });
     closeInspector();
     selectTab('overview');
     if (lastStats) render(lastStats, lastRecent);
@@ -1601,8 +1790,8 @@ document.addEventListener('click', (event) => {
     return;
   }
 
-  // Do not trigger row inspection when interacting with inline select/link inside a row
-  if (event.target.closest('select, a, input')) return;
+  // Do not trigger row inspection when interacting with inline controls inside a row
+  if (event.target.closest('select, a, input, [data-expand-cell]')) return;
 
   const inspectEl = event.target.closest('[data-inspect]');
   if (inspectEl) {
@@ -1710,7 +1899,7 @@ trafficChart.addEventListener('click', (event) => {
   if (event.target.closest('#clear-day-filter')) {
     event.preventDefault();
     state.selected_day = '';
-    state.page = '1';
+    setPagerState('recent', { page: 1 });
     syncUrl(state.tab);
     if (lastStats) render(lastStats, lastRecent);
     return;
@@ -1720,7 +1909,7 @@ trafficChart.addEventListener('click', (event) => {
   const day = target.getAttribute('data-day');
   if (!day) return;
   state.selected_day = state.selected_day === day ? '' : day;
-  state.page = '1';
+  setPagerState('recent', { page: 1 });
   syncUrl(state.tab);
   if (lastStats) render(lastStats, lastRecent);
 });
@@ -1736,7 +1925,7 @@ trafficChart.addEventListener('keydown', (e) => {
   const day = t.getAttribute('data-day');
   if (!day) return;
   state.selected_day = state.selected_day === day ? '' : day;
-  state.page = '1';
+  setPagerState('recent', { page: 1 });
   syncUrl(state.tab);
   if (lastStats) render(lastStats, lastRecent);
 });
@@ -1745,27 +1934,20 @@ $('recent').addEventListener('click', (event) => {
   if (event.target.closest('#clear-day-filter-recent')) {
     event.preventDefault();
     state.selected_day = '';
-    state.page = '1';
+    setPagerState('recent', { page: 1 });
     syncUrl(state.tab);
     if (lastStats) render(lastStats, lastRecent);
   }
 });
 
 $('by-endpoint').addEventListener('click', (event) => {
-  const showAll = event.target.closest('#endpoint-bars-show-all');
-  if (showAll) {
-    event.preventDefault();
-    state.endpoint_limit = 1000;
-    if (lastStats) $('by-endpoint').innerHTML = renderEndpointBars(lastStats.requests_by_endpoint || []);
-    return;
-  }
   const bar = event.target.closest('.endpoint-bar');
   if (!bar) return;
   const endpoint = bar.getAttribute('data-endpoint');
   if (!endpoint) return;
   state.recent_endpoint = state.recent_endpoint === endpoint ? '' : endpoint;
   $('recent-endpoint').value = state.recent_endpoint;
-  state.page = '1';
+  setPagerState('recent', { page: 1 });
   syncUrl(state.tab);
   if (lastStats) render(lastStats, lastRecent);
 });

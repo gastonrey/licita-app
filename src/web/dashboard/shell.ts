@@ -288,6 +288,7 @@ export function renderDashboardHtml(title = 'Dashboard — Relicita (operator)')
               </div>
             </div>
             <div class="ledger-body-flush" id="by-endpoint" style="flex:1"></div>
+            <div id="pager-endpoints" class="pagination" aria-label="Traffic by endpoint pagination"></div>
             <div class="ledger-foot">
               <span>Ranked by total calls</span>
               <span>Cobalt = monetized · Slate = free</span>
@@ -306,10 +307,11 @@ export function renderDashboardHtml(title = 'Dashboard — Relicita (operator)')
               <a href="/dashboard?view=revenue" class="btn-sm" data-jump-view="revenue">Open Revenue →</a>
             </div>
             <div id="payment-health-tiles" class="payment-health-grid" aria-label="Payment health tiles"></div>
-            <div class="ledger-body">
+            <div class="ledger-body" style="padding-bottom:0">
               <h3 class="micro-head">Recent payment failures</h3>
-              <div id="payment-health-failures" class="table-wrap"></div>
             </div>
+            <div id="payment-health-failures" class="table-wrap"></div>
+            <div id="pager-failures" class="pagination" aria-label="Recent payment failures pagination"></div>
           </div>
 
           <div class="ledger-pane">
@@ -378,7 +380,8 @@ export function renderDashboardHtml(title = 'Dashboard — Relicita (operator)')
                 <span class="ledger-sub">Human HTML page views served by public routes (<code>web_traffic</code>).</span>
               </div>
             </div>
-            <div id="web-traffic-paths" class="table-wrap"></div>
+            <div id="web-traffic-paths" class="table-wrap" style="flex:1"></div>
+            <div id="pager-web-paths" class="pagination" aria-label="Web traffic by path pagination"></div>
           </div>
 
           <div class="ledger-pane">
@@ -389,6 +392,7 @@ export function renderDashboardHtml(title = 'Dashboard — Relicita (operator)')
               </div>
             </div>
             <div id="web-traffic-referrers" class="table-wrap"></div>
+            <div id="pager-web-referrers" class="pagination" aria-label="Top referrers pagination"></div>
             <div class="ledger-body" style="border-top:1px solid var(--op-border-subtle)">
               <h3 class="micro-head">Channel mix (CAQ by channel)</h3>
               <div id="caq-by-channel" class="table-wrap"></div>
@@ -437,6 +441,7 @@ export function renderDashboardHtml(title = 'Dashboard — Relicita (operator)')
           </div>
           <div id="lead-kpis" class="kpis" aria-label="Status: new Status: contacted Status: used Status: paid"></div>
           <div id="leads" class="table-wrap" hidden></div>
+          <div id="pager-leads" class="pagination" aria-label="Demo pipeline pagination" hidden></div>
         </div>
       </section>
 
@@ -473,7 +478,8 @@ export function renderDashboardHtml(title = 'Dashboard — Relicita (operator)')
                 <span class="ledger-sub">Returning wallets / client keys with ≥ 2 paid calls.</span>
               </div>
             </div>
-            <div id="repeat-clients" class="table-wrap"></div>
+            <div id="repeat-clients" class="table-wrap" style="flex:1"></div>
+            <div id="pager-repeat-clients" class="pagination" aria-label="Repeat paid clients pagination"></div>
           </div>
 
           <div class="ledger-pane">
@@ -483,7 +489,8 @@ export function renderDashboardHtml(title = 'Dashboard — Relicita (operator)')
                 <span class="ledger-sub">Top HTTP and MCP client signatures in range.</span>
               </div>
             </div>
-            <div id="user-agents" class="table-wrap"></div>
+            <div id="user-agents" class="table-wrap" style="flex:1"></div>
+            <div id="pager-user-agents" class="pagination" aria-label="User agents pagination"></div>
           </div>
         </div>
 
@@ -491,15 +498,18 @@ export function renderDashboardHtml(title = 'Dashboard — Relicita (operator)')
         <div class="ledger-split-3">
           <div class="ledger-pane">
             <div class="ledger-head"><h2>Top requested CPVs</h2></div>
-            <div id="top-cpvs" class="table-wrap"></div>
+            <div id="top-cpvs" class="table-wrap" style="flex:1"></div>
+            <div id="pager-top-cpvs" class="pagination" aria-label="Top requested CPVs pagination"></div>
           </div>
           <div class="ledger-pane">
             <div class="ledger-head"><h2>Top requested buyers</h2></div>
-            <div id="top-buyers" class="table-wrap"></div>
+            <div id="top-buyers" class="table-wrap" style="flex:1"></div>
+            <div id="pager-top-buyers" class="pagination" aria-label="Top requested buyers pagination"></div>
           </div>
           <div class="ledger-pane">
             <div class="ledger-head"><h2>Top requested companies</h2></div>
-            <div id="top-companies" class="table-wrap"></div>
+            <div id="top-companies" class="table-wrap" style="flex:1"></div>
+            <div id="pager-top-companies" class="pagination" aria-label="Top requested companies pagination"></div>
           </div>
         </div>
       </section>
@@ -557,6 +567,7 @@ export function renderDashboardHtml(title = 'Dashboard — Relicita (operator)')
             </div>
           </div>
           <div id="endpoint-economics" class="table-wrap"></div>
+          <div id="pager-economics" class="pagination" aria-label="Endpoint economics pagination"></div>
         </div>
 
         <!-- Unified Payment Attempts Ledger -->
@@ -611,9 +622,11 @@ export function renderDashboardHtml(title = 'Dashboard — Relicita (operator)')
             </div>
             <button id="clear-gaps-filters" class="btn-sm" type="button">Reset date range</button>
           </div>
-          <div class="ledger-body">
-            <div id="zero-result"></div>
-            <div id="zero-result-by-endpoint" class="table-wrap" style="margin-top:16px"></div>
+          <div class="ledger-body-flush">
+            <div id="zero-result" class="table-wrap"></div>
+            <div id="pager-zero-result" class="pagination" aria-label="Zero-result queries pagination"></div>
+            <div id="zero-result-by-endpoint" class="table-wrap"></div>
+            <div id="pager-zero-result-ep" class="pagination" aria-label="Zero-result by endpoint pagination"></div>
           </div>
         </div>
       </section>
