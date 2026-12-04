@@ -216,6 +216,46 @@ export const en: Locale = {
       docsLink: 'Read the docs',
       sampleLink: 'GET /v1/demo',
     },
+    heroVisual: {
+      aria: 'Procurement renewal horizon diagram showing active contracts entering the 12-month preparation window before tender publication',
+      axisStart: '12 mo ahead',
+      axisMid: '6 mo ahead',
+      axisWindow: 'Focus window',
+      axisTender: 'Notice published',
+      windowLabel: 'TED + PLACSP renewal horizon',
+    },
+    workflow: {
+      kicker: 'Decision workflow',
+      title: 'From signal to bid in three steps',
+      intro:
+        'Skip raw portal noise. Relicita narrows European and Spanish public IT contracts down to the accounts worth preparing today.',
+      steps: [
+        {
+          num: '01',
+          title: 'Spot renewals before the tender drops',
+          body: 'Track active software, IT, and cybersecurity contracts approaching duration expiry, framework ceilings, or historical buyer cadence.',
+        },
+        {
+          num: '02',
+          title: 'Inspect incumbent, value, and exact rule',
+          body: 'Review who holds the contract today, the reported amount, the open window, and the upstream TED or PLACSP notice behind every row.',
+        },
+        {
+          num: '03',
+          title: 'Focus your team — or wire into your agent',
+          body: 'Receive a concise weekly radar for your CPV and region, or query the same structured evidence over REST and MCP.',
+        },
+      ],
+    },
+    apiGateway: {
+      kicker: 'For engineering & AI agents',
+      title: 'REST API and MCP server for your team or agents',
+      body: 'Every tender, company track record, buyer profile, and renewal signal is available as typed JSON with explicit nulls and upstream provenance — ready for internal tools or autonomous workflows.',
+      primaryCta: 'Explore API & MCP',
+      secondaryCta: 'Read API docs',
+      mcpLabel: '11 MCP tools · Streamable HTTP',
+      endpointsLabel: 'Machine discovery surfaces',
+    },
   },
   usecases: {
     title: 'Use cases',

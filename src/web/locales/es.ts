@@ -219,6 +219,46 @@ export const es: Locale = {
       docsLink: 'Leer la documentación',
       sampleLink: 'GET /v1/demo',
     },
+    heroVisual: {
+      aria: 'Diagrama del horizonte de renovaciones públicas que muestra contratos activos entrando en la ventana de preparación de 12 meses antes de la publicación de la licitación',
+      axisStart: '12 meses antes',
+      axisMid: '6 meses antes',
+      axisWindow: 'Ventana clave',
+      axisTender: 'Publicación',
+      windowLabel: 'Horizonte TED + PLACSP',
+    },
+    workflow: {
+      kicker: 'Cómo decides dónde enfocar',
+      title: 'De señal a oferta en tres pasos',
+      intro:
+        'Sin ruido de portales. Relicita filtra los contratos públicos de software e IT en Europa y España para mostrar qué cuentas conviene preparar hoy.',
+      steps: [
+        {
+          num: '01',
+          title: 'Detecta renovaciones antes de la publicación',
+          body: 'Identifica contratos activos de software, IT y ciberseguridad que se acercan al fin de duración, tope de acuerdo marco o cadencia histórica del órgano.',
+        },
+        {
+          num: '02',
+          title: 'Verifica adjudicatario, importe y regla',
+          body: 'Comprueba quién tiene el contrato hoy, el importe publicado, la ventana abierta y el anuncio original en TED o PLACSP detrás de cada fila.',
+        },
+        {
+          num: '03',
+          title: 'Activa a tu equipo o conecta tus agentes',
+          body: 'Recibe un radar semanal por CPV y zona, o consulta la misma evidencia estructurada mediante REST y MCP.',
+        },
+      ],
+    },
+    apiGateway: {
+      kicker: 'Para ingeniería y agentes IA',
+      title: 'API REST y servidor MCP para tu equipo o tus agentes',
+      body: 'Cada licitación, historial de proveedor, perfil de comprador y señal de renovación está disponible en JSON tipado con nulos explícitos y enlace al origen, listo para herramientas internas o flujos automatizados.',
+      primaryCta: 'Explorar API y MCP',
+      secondaryCta: 'Leer documentación',
+      mcpLabel: '11 herramientas MCP · HTTP en streaming',
+      endpointsLabel: 'Superficies de descubrimiento',
+    },
   },
   usecases: {
     title: 'Casos de uso',

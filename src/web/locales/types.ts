@@ -163,6 +163,33 @@ export interface Locale {
       };
     };
     connect: { title: string; body: string; docsLink: string; sampleLink: string };
+    heroVisual: {
+      aria: string;
+      axisStart: string;
+      axisMid: string;
+      axisWindow: string;
+      axisTender: string;
+      windowLabel: string;
+    };
+    workflow: {
+      kicker: string;
+      title: string;
+      intro: string;
+      steps: [
+        { num: string; title: string; body: string },
+        { num: string; title: string; body: string },
+        { num: string; title: string; body: string },
+      ];
+    };
+    apiGateway: {
+      kicker: string;
+      title: string;
+      body: string;
+      primaryCta: string;
+      secondaryCta: string;
+      mcpLabel: string;
+      endpointsLabel: string;
+    };
   };
   usecases: {
     title: string;
