@@ -62,8 +62,8 @@ function relicitaConf(value, labels){
 function relicitaCount(shown, total, labels){
   return relicitaEsc(shown) + ' ' + relicitaEsc(labels.countMid) + ' ' + relicitaEsc(total);
 }
-function relicitaCell(label, html){
-  return '<td data-label="' + relicitaEsc(label) + '">' + html + '</td>';
+function relicitaCell(label, html, cls){
+  return '<td' + (cls ? ' class="' + cls + '"' : '') + ' data-label="' + relicitaEsc(label) + '">' + html + '</td>';
 }
 function relicitaSource(row){
   var name = row.source ? String(row.source).toUpperCase() : '';
@@ -76,7 +76,7 @@ function relicitaSource(row){
 function relicitaRenewalTable(rows, labels, heads){
   var head = '<table class="data-table stack"><caption class="visually-hidden">' + relicitaEsc(heads.caption || '') + '</caption><thead><tr>'
     + ['contract','buyer','holder','value','window','confidence','source','calculation'].map(function(key){
-      return '<th scope="col">' + relicitaEsc(heads[key] || key) + '</th>';
+      return '<th scope="col"' + (key === 'value' ? ' class="num"' : '') + '>' + relicitaEsc(heads[key] || key) + '</th>';
     }).join('') + '</tr></thead><tbody>';
   var body = rows.map(function(row){
     var contract = (row.contract && row.contract.title) || relicitaSignal(row.signal_type, labels);
@@ -88,7 +88,7 @@ function relicitaRenewalTable(rows, labels, heads){
       + relicitaCell(heads.contract, '<span class="row-title">' + relicitaEsc(contract || labels.notReported) + '</span>' + (row.cpv ? '<span class="row-meta">CPV ' + relicitaEsc(row.cpv) + '</span>' : ''))
       + relicitaCell(heads.buyer, relicitaEsc(buyer || labels.notReported))
       + relicitaCell(heads.holder, relicitaEsc(holder || labels.notReported))
-      + relicitaCell(heads.value, amount)
+      + relicitaCell(heads.value, amount, 'num')
       + relicitaCell(heads.window, windowText)
       + relicitaCell(heads.confidence, relicitaEsc(relicitaConf(row.confidence, labels)))
       + relicitaCell(heads.source, relicitaSource(row) || relicitaEsc(labels.notReported))
@@ -100,14 +100,14 @@ function relicitaRenewalTable(rows, labels, heads){
 function relicitaOpportunityTable(rows, labels, heads){
   var cols = ['title','buyer','cpv','value','published','deadline','region','source'];
   var head = '<table class="data-table stack"><thead><tr>' + cols.map(function(key){
-    return '<th scope="col">' + relicitaEsc(heads[key] || key) + '</th>';
+    return '<th scope="col"' + (key === 'value' ? ' class="num"' : '') + '>' + relicitaEsc(heads[key] || key) + '</th>';
   }).join('') + '</tr></thead><tbody>';
   var body = rows.map(function(row){
     return '<tr>'
       + relicitaCell(heads.title, relicitaEsc(row.title || labels.notReported))
       + relicitaCell(heads.buyer, relicitaEsc((row.buyer && row.buyer.name) || labels.notReported))
       + relicitaCell(heads.cpv, relicitaEsc(row.cpv || labels.notReported))
-      + relicitaCell(heads.value, relicitaMoney(row.estimated_value, row.currency, labels.notReported))
+      + relicitaCell(heads.value, relicitaMoney(row.estimated_value, row.currency, labels.notReported), 'num')
       + relicitaCell(heads.published, relicitaDay(row.published_at, labels.notReported))
       + relicitaCell(heads.deadline, row.deadline ? relicitaEsc(new Intl.DateTimeFormat(document.documentElement.lang || 'es', { dateStyle: 'medium' }).format(new Date(row.deadline))) : relicitaEsc(labels.notReported))
       + relicitaCell(heads.region, relicitaEsc(row.region || labels.notReported))
@@ -327,11 +327,17 @@ function bindExtraSignups(){
     f.addEventListener('submit', function(e){
       e.preventDefault();
       var m = f.querySelector('[data-signup-message]');
-      var b = f.querySelector('button');
-      if (m) m.textContent = f.dataset.pending || '';
+      var b = f.querySelector('button[type="submit"]');
+      if (m) { m.dataset.tone = 'pending'; m.textContent = f.dataset.pending || ''; }
+      f.setAttribute('aria-busy', 'true');
+      if (f.email) f.email.removeAttribute('aria-invalid');
       if (b) b.disabled = true;
-      function done(){ if (b) b.disabled = false; }
-      function fail(err){ if (m) m.textContent = err.message; done(); }
+      function done(){ f.removeAttribute('aria-busy'); if (b) b.disabled = false; }
+      function fail(err){
+        if (m) { m.dataset.tone = 'error'; m.textContent = err.message; }
+        if (f.email) f.email.setAttribute('aria-invalid', 'true');
+        done();
+      }
       function registerInterest(){
         var url = '/v1/demo/request?source=' + encodeURIComponent(f.dataset.signupSource || 'signup')
           + '&cpv=' + encodeURIComponent(f.cpv ? f.cpv.value : '')
@@ -339,8 +345,8 @@ function bindExtraSignups(){
           + '&plan=' + encodeURIComponent(f.plan ? f.plan.value : '');
         if (f.interval && f.interval.value) url += '&interval=' + encodeURIComponent(f.interval.value);
         return fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: f.email.value }) })
-          .then(function(r){ if (!r.ok) return r.json().catch(function(){ return {}; }).then(function(body){ throw new Error((body.error && (body.error.hint || body.error.message)) || f.dataset.error || 'Error'); }); return r.json(); })
-          .then(function(){ if (m) m.textContent = f.dataset.success || ''; f.reset(); relicitaApplyPlan(); done(); })
+          .then(function(r){ if (!r.ok) return r.json().catch(function(){ return {}; }).then(function(body){ var msg = r.status === 400 ? (f.dataset.error || 'Error') : ((body.error && (body.error.hint || body.error.message)) || f.dataset.error || 'Error'); throw new Error(msg); }); return r.json(); })
+          .then(function(){ if (m) { m.dataset.tone = 'ok'; m.textContent = f.dataset.success || ''; } f.reset(); relicitaApplyPlan(); done(); })
           .catch(fail);
       }
       if (f.dataset.checkout === '1' && f.plan && f.plan.value && f.plan.value !== 'free') {
@@ -386,9 +392,67 @@ function bootScrollReveal(){
   }, { rootMargin: '0px 0px -6% 0px', threshold: 0.08 });
   targets.forEach(function(el){ io.observe(el); });
 }
+function bootScrollDepth(){
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  if (typeof document.querySelector !== 'function' || typeof window.requestAnimationFrame !== 'function') return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var card = document.querySelector('.evidence-card');
+  if (!card) return;
+  var raf = 0;
+  function update(){
+    raf = 0;
+    if (window.innerWidth < 900) {
+      card.style.removeProperty('--scroll-tilt');
+      card.style.removeProperty('--scroll-scale');
+      return;
+    }
+    var r = card.getBoundingClientRect();
+    var vh = window.innerHeight || 800;
+    var progress = Math.max(0, Math.min(1, (vh - r.top) / (vh * 0.72)));
+    var tilt = ((1 - progress) * 4.5).toFixed(2) + 'deg';
+    var scale = (0.97 + progress * 0.03).toFixed(4);
+    card.style.setProperty('--scroll-tilt', tilt);
+    card.style.setProperty('--scroll-scale', scale);
+  }
+  function schedule(){ if (!raf) raf = window.requestAnimationFrame(update); }
+  update();
+  window.addEventListener('scroll', schedule, { passive: true });
+  window.addEventListener('resize', schedule, { passive: true });
+}
+function bootSmoothFaq(){
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  if (typeof document.querySelectorAll !== 'function') return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  document.querySelectorAll('details.faq-item').forEach(function(el){
+    if (typeof el.animate !== 'function') return;
+    var summary = el.querySelector('summary');
+    if (!summary) return;
+    var anim = null;
+    summary.addEventListener('click', function(e){
+      e.preventDefault();
+      if (anim) anim.cancel();
+      var isOpen = el.open;
+      var startH = el.offsetHeight;
+      if (isOpen) {
+        var endH = summary.offsetHeight;
+        anim = el.animate({ height: [startH + 'px', endH + 'px'] }, { duration: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+        anim.onfinish = function(){ el.open = false; el.style.height = ''; anim = null; };
+        anim.oncancel = function(){ el.style.height = ''; anim = null; };
+      } else {
+        el.open = true;
+        var fullH = el.offsetHeight;
+        anim = el.animate({ height: [startH + 'px', fullH + 'px'] }, { duration: 300, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+        anim.onfinish = function(){ el.style.height = ''; anim = null; };
+        anim.oncancel = function(){ el.style.height = ''; anim = null; };
+      }
+    });
+  });
+}
 relicitaApplyPlan();
 bindExtraSignups();
 bootScrollReveal();
+bootScrollDepth();
+bootSmoothFaq();
 `;
 
 /** Homepage script: labeled /v1/demo sample, free signup, and the renewal table. */

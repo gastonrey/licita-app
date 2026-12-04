@@ -159,7 +159,7 @@ ${nav(locale, opts.path ?? '/', opts.switcher !== false, opts.switchSearch ?? ''
 ${body}
 </main>
 ${footer(locale)}
-<script>(function(){var b=document.getElementById('burger'),n=document.getElementById('primary-nav');if(b&&n){function setOpen(o){n.classList.toggle('open',o);b.setAttribute('aria-expanded',o?'true':'false');b.textContent=o?'✕':'☰';}b.addEventListener('click',function(){setOpen(!n.classList.contains('open'));});document.addEventListener('keydown',function(e){if(e.key==='Escape'&&n.classList.contains('open')){setOpen(false);b.focus();}});}})();</script>
+<script>(function(){var h=document.querySelector('.site-header');if(h){var onScroll=function(){h.classList.toggle('is-scrolled',window.scrollY>12);};onScroll();window.addEventListener('scroll',onScroll,{passive:true});}var b=document.getElementById('burger'),n=document.getElementById('primary-nav');if(b&&n){function setOpen(o){n.classList.toggle('open',o);b.setAttribute('aria-expanded',o?'true':'false');b.textContent=o?'✕':'☰';}b.addEventListener('click',function(){setOpen(!n.classList.contains('open'));});document.addEventListener('keydown',function(e){if(e.key==='Escape'&&n.classList.contains('open')){setOpen(false);b.focus();}});}})();</script>
 </body></html>`;
 }
 
@@ -440,19 +440,27 @@ function signupForm(
  data-pending="${escapeAttr(t(l, 'home.signupExtra.pending'))}"
  data-success="${escapeAttr(t(l, 'home.ctaDemo.success'))}"
  data-error="${escapeAttr(t(l, 'home.signupExtra.error'))}">
+<div class="form-field">
 <label for="${prefix}-email">${t(l, 'home.ctaDemo.emailLabel')}</label>
 <input id="${prefix}-email" name="email" type="email" inputmode="email" autocomplete="email" spellcheck="false" required placeholder="${escapeAttr(t(l, 'home.ctaDemo.emailPlaceholder'))}">
+</div>
+<div class="form-row-split">
+<div class="form-field">
 <label for="${prefix}-cpv">${t(l, 'home.signupExtra.cpvLabel')}</label>
 <select id="${prefix}-cpv" name="cpv">
 <option value="">${t(l, 'home.signupExtra.cpvBoth')}</option>
 <option value="72">${t(l, 'home.signupExtra.cpvIt')}</option>
 <option value="48">${t(l, 'home.signupExtra.cpvSoftware')}</option>
 </select>
+</div>
+<div class="form-field">
 <label for="${prefix}-region">${t(l, 'home.signupExtra.regionLabel')}</label>
 <input id="${prefix}-region" name="region" type="text" autocomplete="off" spellcheck="false" maxlength="5" placeholder="${escapeAttr(t(l, 'home.signupExtra.regionPlaceholder'))}">
+</div>
+</div>
 ${opts.plan ? `<input type="hidden" name="plan" value="${escapeAttr(opts.plan)}">` : '<input type="hidden" name="plan" value="">'}
 <input type="hidden" name="interval" value="${opts.interval ?? 'monthly'}">
-<button class="btn" type="submit">${t(l, buttonKey)}</button>
+<button class="btn btn-lg" type="submit">${t(l, buttonKey)}</button>
 <p id="${opts.messageId}" class="cta-message" role="status" aria-live="polite"${messageAttr}></p>
 </form>`;
 }
@@ -955,6 +963,8 @@ function pricingPage(config: AppConfig, locale: LocaleCode, plan: '' | ChosenPla
 <p>${t(l, 'home.plansIntro.body')}</p>
 ${planGrid(l, plan ? { plan, interval: billingIntervalFor(plan, requestedInterval) } : null)}
 <section class="section cta-section" id="alta">
+<div class="split-cta">
+<div class="cta-copy">
 <h2>${t(l, 'home.ctaDemo.title')}</h2>
 <p>${t(l, 'home.ctaDemo.body')}</p>
 <p id="plan-choice" class="pricing-note"${plan ? '' : ' hidden'}
@@ -962,6 +972,10 @@ ${planGrid(l, plan ? { plan, interval: billingIntervalFor(plan, requestedInterva
  data-radar="${escapeAttr(choiceText(l, 'radar', billingIntervalFor('radar', requestedInterval), planIsCheckout(config, 'radar', billingIntervalFor('radar', requestedInterval))))}"
  data-pro="${escapeAttr(choiceText(l, 'pro', billingIntervalFor('pro', requestedInterval), planIsCheckout(config, 'pro', billingIntervalFor('pro', requestedInterval))))}"
  data-team="${escapeAttr(choiceText(l, 'team', 'monthly', planIsCheckout(config, 'team', 'monthly')))}">${plan ? choiceText(l, plan, billingIntervalFor(plan, requestedInterval), planIsCheckout(config, plan, billingIntervalFor(plan, requestedInterval))) : ''}</p>
+<noscript><p>${t(l, 'home.ctaDemo.noscript', vars)}</p></noscript>
+${plan && planIsCheckout(config, plan, billingIntervalFor(plan, requestedInterval)) ? `<noscript><p>${t(l, 'plans.checkoutNoscript')}</p></noscript>` : ''}
+</div>
+<div class="cta-form-shell">
 ${signupForm(l, {
   id: 'plan-signup',
   messageId: 'plan-message',
@@ -970,8 +984,8 @@ ${signupForm(l, {
   interval: plan ? billingIntervalFor(plan, requestedInterval) : 'monthly',
   checkout: plan ? planIsCheckout(config, plan, billingIntervalFor(plan, requestedInterval)) : false,
 })}
-<noscript><p>${t(l, 'home.ctaDemo.noscript', vars)}</p></noscript>
-${plan && planIsCheckout(config, plan, billingIntervalFor(plan, requestedInterval)) ? `<noscript><p>${t(l, 'plans.checkoutNoscript')}</p></noscript>` : ''}
+</div>
+</div>
 </section>
 <h2>${t(l, 'developersPage.ladderTitle')}</h2>
 <p class="muted">${t(l, 'developersPage.intro')}</p>
@@ -1535,7 +1549,7 @@ function developersPage(config: AppConfig, locale: LocaleCode): string {
     `
 <h1>${t(l, 'developersPage.h1')}</h1>
 <p>${t(l, 'developersPage.intro')}</p>
-<p><a class="btn" href="/docs">${t(l, 'developersPage.docsCta')}</a> <a class="btn btn-secondary" href="/mcp">${t(l, 'developersPage.mcpCta')}</a></p>
+<p class="btn-group"><a class="btn" href="/docs">${t(l, 'developersPage.docsCta')}</a><a class="btn btn-secondary" href="/mcp">${t(l, 'developersPage.mcpCta')}</a></p>
 <p class="muted">${t(l, 'home.developers.body')}</p>
 <h2>${t(l, 'developersPage.ladderTitle')}</h2>
 <p><strong>${t(l, 'home.pricing.cards.research.plan')}</strong> — ${t(l, 'home.pricing.cards.research.desc')} <span class="tag">${t(l, 'home.pricing.cards.research.tag')}</span> ${t(l, 'home.pricing.cards.research.amountN', vars)}</p>
@@ -1569,20 +1583,20 @@ function radarPage(config: AppConfig, locale: LocaleCode): string {
 <p class="hero-subtitle">${t(l, 'radarPage.intro')}</p>
 </header>
 <form id="radar-filters" class="radar-filters" method="get" action="${href(l, '/radar')}" aria-label="${escapeAttr(t(l, 'radarPage.filtersLabel'))}">
-<label>${t(l, 'radarPage.cpvLabel')}
+<label class="filter-field">${t(l, 'radarPage.cpvLabel')}
 <select name="cpv">
 <option value="">${t(l, 'home.signupExtra.cpvBoth')}</option>
 <option value="72">${t(l, 'home.signupExtra.cpvIt')}</option>
 <option value="48">${t(l, 'home.signupExtra.cpvSoftware')}</option>
 </select></label>
-<label>${t(l, 'radarPage.windowLabel')}
+<label class="filter-field">${t(l, 'radarPage.windowLabel')}
 <select name="window_months">
 <option value="12">${t(l, 'radarPage.window12')}</option>
 <option value="6">${t(l, 'radarPage.window6')}</option>
 </select></label>
-<label>${t(l, 'radarPage.buyerLabel')}
+<label class="filter-field">${t(l, 'radarPage.buyerLabel')}
 <input name="buyer" type="search" maxlength="80" placeholder="${escapeAttr(t(l, 'radarPage.buyerPlaceholder'))}"></label>
-<label>${t(l, 'radarPage.regionLabel')}
+<label class="filter-field">${t(l, 'radarPage.regionLabel')}
 <input name="region" type="text" maxlength="5" spellcheck="false" autocomplete="off" placeholder="${escapeAttr(t(l, 'radarPage.regionPlaceholder'))}"></label>
 <button class="btn" type="submit">${t(l, 'radarPage.apply')}</button>
 </form>
@@ -1630,9 +1644,15 @@ function radarPage(config: AppConfig, locale: LocaleCode): string {
 </div>
 <noscript><p>${t(l, 'radarPage.noscript')}</p></noscript>
 <section class="section cta-section" id="alta">
+<div class="split-cta">
+<div class="cta-copy">
 <h2>${t(l, 'home.ctaDemo.title')}</h2>
 <p>${t(l, 'home.ctaDemo.body')}</p>
+</div>
+<div class="cta-form-shell">
 ${signupForm(l, { id: 'radar-signup', messageId: 'radar-message', source: 'radar' })}
+</div>
+</div>
 </section>
 ${radarScript()}`,
     { config, path: href(l, '/radar'), description: t(l, 'radarPage.metaDescription') },
