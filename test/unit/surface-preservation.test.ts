@@ -15,7 +15,7 @@ describe('agent-surface preservation after homepage changes', () => {
     const robots = await app.inject({ method: 'GET', url: '/robots.txt' });
     expect(robots.statusCode).toBe(200);
     expect(robots.headers['content-type']).toMatch(/^text\/plain; charset=utf-8/);
-    expect(robots.body).toBe('User-agent: *\nAllow: /\n\nSitemap: /sitemap.xml\n');
+    expect(robots.body).toBe('User-agent: *\nAllow: /\nDisallow: /dashboard\n\nSitemap: /sitemap.xml\n');
 
     const llms = await app.inject({ method: 'GET', url: '/llms.txt' });
     expect(llms.statusCode).toBe(200);
@@ -53,7 +53,11 @@ describe('agent-surface preservation after homepage changes', () => {
     expect(card.statusCode).toBe(200);
     expect(card.headers['content-type']).toMatch(/^application\/json; charset=utf-8/);
     const cardBody = card.json();
-    expect(cardBody).toMatchObject({ schemaVersion: '2025-12-11', name: 'licita', transports: ['sse'] });
+    expect(cardBody).toMatchObject({
+      schemaVersion: '2025-12-11',
+      name: 'licita',
+      transports: ['streamable-http'],
+    });
     expect(cardBody.tools).toHaveLength(11);
     const tools = cardBody.tools as Array<{ name: string; inputSchema: { type: string } }>;
     expect(tools.map((tool) => tool.name)).toEqual([

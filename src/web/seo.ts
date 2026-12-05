@@ -7,7 +7,7 @@ import { PUBLIC_PLAN_EUR } from '../domain/public-plans.js';
 import { href, t, type LocaleCode } from './i18n.js';
 
 export const SITE_DESCRIPTION =
-  'Relicita tells IT and cybersecurity SMEs which software and cyber public contracts will be re-tendered, who holds them today and when to move. Evidence from TED and PLACSP.';
+  'Relicita shows IT and cyber SMEs which public software contracts will be re-tendered, who holds them, and when to move. TED and PLACSP evidence.';
 
 export const OG_IMAGE_PATH = '/og.png';
 export const OG_IMAGE_WIDTH = 1200;

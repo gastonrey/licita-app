@@ -32,7 +32,7 @@ export const es: Locale = {
   home: {
     title: 'Contratos públicos de software que se relicitan',
     metaDescription:
-      'Relicita indica a tu pyme de software o ciberseguridad qué contratos públicos se van a volver a licitar, quién los tiene hoy y cuándo moverte. Evidencia de TED y PLACSP. Empieza gratis, sin tarjeta.',
+      'Relicita muestra a pymes de software y ciber qué contratos públicos se relicitan, quién los tiene y cuándo actuar. Evidencia TED y PLACSP. Empieza gratis.',
     heroEyebrow: 'Pymes de software y ciberseguridad',
     heroEyebrowTag: 'Evidencia, no una suposición',
     heroTitle: 'Antes de que se publique la licitación, ya sabes cuál va a ser.',
@@ -190,6 +190,26 @@ export const es: Locale = {
     faq: {
       title: 'Preguntas frecuentes',
       items: {
+        whatRelicitaDoes: {
+          question: '¿Qué me ayuda a decidir Relicita?',
+          answer:
+            'Dónde enfocar a continuación: qué contratos públicos de software y ciberseguridad se acercan a una nueva licitación, quién los tiene hoy y cuándo la ventana de preparación sigue abierta — con la evidencia de cada fila.',
+        },
+        renewalSignal: {
+          question: '¿Qué es una señal de renovación?',
+          answer:
+            'Una heurística determinista sobre adjudicaciones históricas y fechas de contrato (fin de duración, tope de acuerdo marco o cadencia del órgano). Es una ventana respaldada por evidencia para prepararte — no la fecha oficial de publicación de la licitación.',
+        },
+        tedVsPlacsp: {
+          question: '¿Qué es TED frente a PLACSP?',
+          answer:
+            '<strong>TED</strong> (Tenders Electronic Daily) es el feed de anuncios de adjudicación de la UE que Relicita indexa por defecto. <strong>PLACSP</strong> es la contratación del sector público español, ingerida cuando esa fuente está activada. Cada fila nombra su fuente y enlaza al origen cuando se conoce la URL del anuncio.',
+        },
+        confidenceHonesty: {
+          question: '¿La confianza es una probabilidad?',
+          answer:
+            'No. La confianza es la fuerza de la evidencia (<code>low</code>, <code>medium</code> o <code>high</code>), nunca una probabilidad calibrada. Los valores desconocidos en la fuente quedan en null / No consta — Relicita no inventa fechas, importes ni adjudicatarios.',
+        },
         accountSubscription: {
           question: '¿Necesito una cuenta o una suscripción?',
           answerCreem:
@@ -375,7 +395,7 @@ export const es: Locale = {
     title: 'Precios',
     metaTitle: 'Radar de renovaciones desde 39 € + IVA al mes',
     metaDescription:
-      'Planes Gratis, Radar (39 € + IVA/mes), Pro (99 € + IVA) y Team (199 € + IVA) para anticipar qué contratos públicos de software y ciberseguridad se vuelven a licitar.',
+      'Planes Gratis, Radar (39 € + IVA/mes), Pro (99 € + IVA) y Team (199 € + IVA) para anticipar qué contratos públicos de software y ciberseguridad se relicitan.',
     intro:
       'Precios por llamada en USD. Versión legible por máquina: <a href="/v1/pricing">/v1/pricing</a>. Modo de pago: <code>{paymentsMode}</code>. <code>POST /v1/research</code> cuesta <code>${researchPrice}</code> por llamada (configurable).',
     priceTable: { endpointHeader: 'Endpoint', priceHeader: 'Precio (USD / llamada)', freeTag: 'gratis' },
@@ -492,7 +512,7 @@ export const es: Locale = {
   },
   jsonLd: {
     description:
-      'Relicita indica a las pymes de software y ciberseguridad qué contratos públicos se van a volver a licitar, quién los tiene hoy y cuándo moverte. Evidencia de TED y PLACSP.',
+      'Relicita muestra a pymes de software y ciber qué contratos públicos se relicitan, quién los tiene y cuándo actuar. Evidencia TED y PLACSP.',
   },
   plans: {
     vat: 'Precios sin IVA. Creem suma el 21 % en el checkout (39 € + IVA = 47,19 €).',
