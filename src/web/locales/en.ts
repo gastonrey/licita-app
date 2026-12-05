@@ -178,7 +178,7 @@ export const en: Locale = {
       title: 'Coverage & methodology',
       body: 'Coverage is strongest in the indexed IT, software and cyber vertical. See <a href="/en/data">source scope and methodology</a> for enabled sources, date ranges and last successful ingestion. Every finding carries a source reference and upstream link where known.',
       dataLinks:
-        '<a href="/en/data/spain">Spain (PLACSP)</a> · <a href="/en/data/eu">EU (TED)</a> · <a href="/en/data">Data overview</a>',
+        '<a href="/en/data/spain">Spain (PLACSP)</a> · <a href="/en/data/eu">EU (TED)</a> · <a href="/en/data">Data overview</a> · <a href="/en/glossary">Glossary</a> · <a href="/en/guides/prioritize-public-it-renewals">How to prioritize IT renewals</a>',
     },
     developers: {
       title: 'For developers',
@@ -631,5 +631,52 @@ export const en: Locale = {
     docsCta: 'Read the docs',
     mcpCta: 'MCP server',
     ladderTitle: 'Pay per call',
+  },
+  glossary: {
+    title: 'Procurement glossary for IT renewals',
+    metaTitle: 'Glossary: CPV, NUTS, renewals',
+    metaDescription:
+      'Plain definitions of CPV 48/72, NUTS regions, framework agreements, and Relicita renewal signal types — with honesty notes, not coverage claims.',
+    intro:
+      'Short definitions professionals and agents reuse when reading Relicita rows. Upstream TED and PLACSP terms win when they differ; Relicita never invents missing values.',
+    body: `
+<h2>CPV 48 — software package and information systems</h2>
+<p>Common Procurement Vocabulary division <strong>48</strong> covers software packages and information systems. Relicita’s IT SME focus often filters award and renewal views with CPV prefixes in this family when the source notice reports them. If CPV is absent upstream, Relicita keeps it null / <strong>Not reported</strong>.</p>
+<h2>CPV 72 — IT services</h2>
+<p>Division <strong>72</strong> covers IT services: consulting, development, support, and related services. Many public software and cyber contracts sit here or under neighbouring IT divisions. Prefix filters on <a href="/en/radar">Radar</a> and the API use the reported CPV string; they do not reclassify notices.</p>
+<h2>NUTS region codes</h2>
+<p><strong>NUTS</strong> (Nomenclature of Territorial Units for Statistics) codes locate buyers and awards geographically (for example ES511). Relicita stores the region when the source provides it. Empty region fields stay empty — they are not inferred from buyer names.</p>
+<h2>Framework agreement</h2>
+<p>A <strong>framework agreement</strong> sets terms (often a ceiling value and duration) under which call-offs can be awarded. Relicita may surface framework-expiry renewal signals when historical awards and dates imply an open re-tender window. Framework amounts in source data are ceiling figures, not proven spend.</p>
+<h2>Renewal signal types</h2>
+<p>Relicita emits three deterministic heuristic types over historical awards:</p>
+<ul>
+<li><code>duration_expiry</code> — contract duration suggests a re-tender window that is still open.</li>
+<li><code>framework_expiry</code> — framework agreement timing implies an approaching or open window.</li>
+<li><code>recurrence</code> — buyer award cadence implies a likely next cycle without claiming a win probability.</li>
+</ul>
+<p>Confidence is evidence strength (<code>low</code> | <code>medium</code> | <code>high</code>), never a calibrated probability. Full method: <a href="/en/methodology">methodology</a>.</p>
+<h2>Next reading</h2>
+<p>Apply these terms in the pillar guide <a href="/en/guides/prioritize-public-it-renewals">How to prioritize public IT renewals</a>, inspect live-shaped samples on <a href="/en/radar">Radar</a>, or open agent missions under <a href="/en/use-cases">Use cases</a>.</p>`,
+  },
+  guidePrioritize: {
+    title: 'How to prioritize public IT renewals',
+    metaTitle: 'Prioritize public IT renewals',
+    metaDescription:
+      'A practical pillar for IT and cyber SMEs: spot renewal windows, inspect incumbents with provenance, and focus the next bid — without inventing coverage counts.',
+    intro:
+      'Public portals bury timing. This guide explains how Relicita helps a professional decide where to focus procurement activity next — using deterministic renewal signals and upstream evidence.',
+    body: `
+<h2>1. Start from the decision, not from every notice</h2>
+<p>The job is to choose which software, IT, or cybersecurity accounts deserve preparation before a re-tender is published. Relicita indexes TED award notices by default and PLACSP when that source is enabled. It does not claim a fixed national coverage percentage or invent missing buyers, amounts, or dates.</p>
+<h2>2. Spot contracts entering a renewal window</h2>
+<p>Use <a href="/en/radar">Radar</a> or <code>GET /v1/renewals</code> to list signals with an open window. Each signal carries a type (<code>duration_expiry</code>, <code>framework_expiry</code>, or <code>recurrence</code>), a confidence label as evidence strength, and a basis object. Definitions live in the <a href="/en/glossary">glossary</a> and <a href="/en/methodology">methodology</a>.</p>
+<h2>3. Inspect the incumbent and the upstream notice</h2>
+<p>For each candidate, read who holds the contract today, the reported value, the window, and <code>meta.provenance</code> (<code>source</code>, <code>source_ref</code>, <code>url</code>). Prefer quoting the TED or PLACSP URL. When a field was absent upstream, keep <strong>Not reported</strong> — do not fill gaps for a pitch deck.</p>
+<h2>4. Rank focus for the team or the agent</h2>
+<p>Prioritize rows where the window is open, confidence is higher because more evidence types support the signal, and the CPV/region match your offer. Wire the same envelopes into agents via <a href="/en/use-cases">use cases</a> and the <a href="/en/developers">developers</a> surface. Free shape checks: <a href="/v1/demo">GET /v1/demo</a>.</p>
+<h2>5. What this guide refuses to claim</h2>
+<p>Relicita does not predict win probability, invent index sizes, or replace legal review of the official notice. Renewal signals are deterministic heuristics over historical public awards. Cite upstream sources when republishing.</p>
+<p class="muted"><a href="/en/glossary">Glossary</a> · <a href="/en/radar">Radar</a> · <a href="/en/use-cases/renewals-forecasting">Renewals forecasting use case</a> · <a href="/en/data">Data overview</a></p>`,
   },
 };

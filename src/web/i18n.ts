@@ -31,6 +31,7 @@ const DEV_SURFACE_PATTERNS: readonly RegExp[] = [
   /^\/v1(\/|$)/,
   /^\/mcp(\/|$)/,
   /^\/llms\.txt(\/|$)/,
+  /^\/llms-full\.txt(\/|$)/,
   /^\/openapi\.json(\/|$)/,
   /^\/styles\.css(\/|$)/,
   /^\/sitemap\.xml(\/|$)/,

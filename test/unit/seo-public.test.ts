@@ -25,6 +25,8 @@ const ES_PATHS = [
   '/data',
   '/data/spain',
   '/data/eu',
+  '/glossary',
+  '/guides/prioritize-public-it-renewals',
   '/methodology',
   '/security',
   '/privacy',
@@ -67,18 +69,18 @@ describe('robots.txt Sitemap', () => {
   it('declares the sitemap on the deployment origin and disallows the operator dashboard', async () => {
     const app = await webApp();
     const res = await app.inject({ method: 'GET', url: '/robots.txt' });
-    expect(res.body).toBe(
-      `User-agent: *\nAllow: /\nDisallow: /dashboard\n\nSitemap: ${BASE}/sitemap.xml\n`,
-    );
+    expect(res.body).toContain('User-agent: *');
     expect(res.body).toContain('Disallow: /dashboard');
     expect(res.body).toContain('Allow: /');
+    expect(res.body).toContain(`Sitemap: ${BASE}/sitemap.xml`);
     await app.close();
   });
 
   it('falls back to a root-relative sitemap when BASE_URL is unset', async () => {
     const app = await webApp('');
     const res = await app.inject({ method: 'GET', url: '/robots.txt' });
-    expect(res.body).toBe('User-agent: *\nAllow: /\nDisallow: /dashboard\n\nSitemap: /sitemap.xml\n');
+    expect(res.body).toContain('Sitemap: /sitemap.xml');
+    expect(res.body).toContain('Disallow: /dashboard');
     expect(res.body).not.toMatch(/eutendersai\.com/);
     await app.close();
   });
@@ -190,7 +192,7 @@ describe('P0 MCP server card transport', () => {
 });
 
 describe('Open Graph image', () => {
-  it('serves a PNG at /og.png and points every public page at it', async () => {
+  it('serves a PNG at /og.png and keeps social card meta on public pages', async () => {
     const app = await webApp();
     const image = await app.inject({ method: 'GET', url: '/og.png' });
     expect(image.statusCode).toBe(200);
@@ -199,11 +201,11 @@ describe('Open Graph image', () => {
 
     const home = await app.inject({ method: 'GET', url: '/' });
     const head = headOf(home.body);
-    expect(head).toContain(`<meta property="og:image" content="${BASE}/og.png">`);
+    expect(head).toMatch(/property="og:image" content="[^"]+\/og(?:-home)?\.png"/);
     expect(head).toContain('<meta property="og:description" content="');
     expect(head).toContain('<meta name="twitter:card" content="summary_large_image">');
     expect(head).toContain('<meta name="twitter:title" content="');
-    expect(head).toContain(`<meta name="twitter:image" content="${BASE}/og.png">`);
+    expect(head).toMatch(/name="twitter:image" content="[^"]+\/og(?:-home)?\.png"/);
     await app.close();
   });
 });
@@ -497,6 +499,171 @@ describe('P1 citation-grade methodology and data pages', () => {
       expect(html).toMatch(/provenance|procedencia|source_ref|TED|PLACSP/i);
       expect(html).not.toMatch(/we index 12 million|1[,.]000[,.]000 tenders indexed/i);
     }
+    await app.close();
+  });
+});
+
+describe('P2 Use cases in primary nav', () => {
+  it('links Use cases from the header on every locale home', async () => {
+    const app = await webApp();
+    const es = (await app.inject({ method: 'GET', url: '/' })).body;
+    const en = (await app.inject({ method: 'GET', url: '/en' })).body;
+    expect(es).toMatch(/id="primary-nav"[^>]*>[\s\S]*href="\/use-cases"/);
+    expect(en).toMatch(/id="primary-nav"[^>]*>[\s\S]*href="\/en\/use-cases"/);
+    await app.close();
+  });
+});
+
+describe('P2 content cluster (glossary + pillar)', () => {
+  it('ships glossary and pillar pages with unique meta, sitemap locs, and internal links', async () => {
+    const app = await webApp();
+    for (const path of [
+      '/glossary',
+      '/en/glossary',
+      '/guides/prioritize-public-it-renewals',
+      '/en/guides/prioritize-public-it-renewals',
+    ]) {
+      const res = await app.inject({ method: 'GET', url: path });
+      expect(res.statusCode, path).toBe(200);
+      expect(titleOf(res.body)).toMatch(/ — Relicita$/);
+      expect(descriptionOf(res.body).length, path).toBeGreaterThan(40);
+      expect(res.body).toMatch(/<h1>/);
+    }
+
+    const glossary = (await app.inject({ method: 'GET', url: '/glossary' })).body;
+    expect(glossary).toMatch(/CPV\s*48|CPV\s*72/i);
+    expect(glossary).toMatch(/NUTS/i);
+    expect(glossary).toMatch(/framework|acuerdo marco/i);
+    expect(glossary).toMatch(/duration_expiry|framework_expiry|recurrence|renovaci/i);
+    expect(glossary).toMatch(/href="\/(en\/)?guides\/prioritize-public-it-renewals"/);
+    expect(glossary).not.toMatch(/1[,.]000[,.]000 tenders|we guarantee coverage/i);
+
+    const pillar = (await app.inject({ method: 'GET', url: '/guides/prioritize-public-it-renewals' })).body;
+    expect(pillar).toMatch(/href="\/radar"|href="\/use-cases/);
+    expect(pillar).toMatch(/href="\/glossary"/);
+    expect(pillar).toMatch(/deterministic|determinista|Not reported|No consta/i);
+    const text = pillar.replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' ');
+    expect(text.split(/\s+/).filter(Boolean).length).toBeGreaterThan(400);
+
+    const sitemap = (await app.inject({ method: 'GET', url: '/sitemap.xml' })).body;
+    expect(sitemap).toContain(`<loc>${BASE}/glossary</loc>`);
+    expect(sitemap).toContain(`<loc>${BASE}/en/glossary</loc>`);
+    expect(sitemap).toContain(`<loc>${BASE}/guides/prioritize-public-it-renewals</loc>`);
+    expect(sitemap).toContain(`<loc>${BASE}/en/guides/prioritize-public-it-renewals</loc>`);
+    expect(sitemap).not.toContain('/llms-full.txt');
+
+    const home = (await app.inject({ method: 'GET', url: '/' })).body;
+    expect(home).toMatch(/href="\/glossary"/);
+    expect(home).toMatch(/href="\/guides\/prioritize-public-it-renewals"/);
+    await app.close();
+  });
+});
+
+describe('P2 per-page OG images', () => {
+  it('serves distinct 1200×630 cards for home, pricing, and radar', async () => {
+    const app = await webApp();
+    const paths = ['/og-home.png', '/og-pricing.png', '/og-radar.png', '/og.png'] as const;
+    const payloads = new Map<string, Buffer>();
+    for (const path of paths) {
+      const res = await app.inject({ method: 'GET', url: path });
+      expect(res.statusCode, path).toBe(200);
+      expect(res.headers['content-type']).toMatch(/^image\/png/);
+      expect(String(res.headers['cache-control'] ?? '')).toMatch(/public/i);
+      expect(res.rawPayload.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+      payloads.set(path, Buffer.from(res.rawPayload));
+    }
+    expect(payloads.get('/og-home.png')!.equals(payloads.get('/og-pricing.png')!)).toBe(false);
+    expect(payloads.get('/og-pricing.png')!.equals(payloads.get('/og-radar.png')!)).toBe(false);
+    expect(payloads.get('/og-home.png')!.equals(payloads.get('/og.png')!)).toBe(false);
+
+    const cases: Array<[string, string]> = [
+      ['/', `${BASE}/og-home.png`],
+      ['/en', `${BASE}/og-home.png`],
+      ['/pricing', `${BASE}/og-pricing.png`],
+      ['/en/pricing', `${BASE}/og-pricing.png`],
+      ['/radar', `${BASE}/og-radar.png`],
+      ['/en/radar', `${BASE}/og-radar.png`],
+      ['/developers', `${BASE}/og.png`],
+    ];
+    for (const [path, image] of cases) {
+      const head = headOf((await app.inject({ method: 'GET', url: path })).body);
+      expect(head, path).toContain(`<meta property="og:image" content="${image}">`);
+      expect(head, path).toContain(`<meta property="og:image:width" content="1200">`);
+      expect(head, path).toContain(`<meta property="og:image:height" content="630">`);
+      expect(head, path).toContain(`<meta name="twitter:image" content="${image}">`);
+      expect(head, path).toMatch(/twitter:image:alt/);
+    }
+    await app.close();
+  });
+});
+
+describe('P2 llms-full.txt additive discovery', () => {
+  it('serves llms-full.txt and links it from Discovery without rewriting the llms.txt contract body', async () => {
+    const app = await webApp();
+    const full = await app.inject({ method: 'GET', url: '/llms-full.txt' });
+    expect(full.statusCode).toBe(200);
+    expect(full.headers['content-type']).toMatch(/^text\/plain/);
+    expect(full.body).toMatch(/\/docs/);
+    expect(full.body).toMatch(/\/use-cases/);
+    expect(full.body).toMatch(/\/data/);
+    expect(full.body).toMatch(/\/methodology/);
+    expect(full.body).toMatch(/\/glossary/);
+    expect(full.body).toMatch(/\/guides\/prioritize-public-it-renewals/);
+
+    const llms = (await app.inject({ method: 'GET', url: '/llms.txt' })).body;
+    expect(llms).toContain('GET /v1/demo is a free labeled sample');
+    expect(llms).toContain('/llms-full.txt');
+    // Core payment needles stay present (contract preservation).
+    expect(llms).toMatch(/PAYMENT-REQUIRED|PAYMENT-SIGNATURE|x402/);
+    await app.close();
+  });
+});
+
+describe('P2 security.txt', () => {
+  it('exposes RFC 9116 security.txt under .well-known with contact and policy', async () => {
+    const app = await webApp();
+    const res = await app.inject({ method: 'GET', url: '/.well-known/security.txt' });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toMatch(/^text\/plain/);
+    expect(res.body).toMatch(/^Contact:\s*mailto:/m);
+    expect(res.body).toMatch(/Policy:\s*.*\/security/m);
+    expect(res.body).toMatch(/^Expires:\s*\d{4}-\d{2}-\d{2}/m);
+    expect(res.body).toMatch(/Preferred-Languages:\s*es,\s*en/m);
+    await app.close();
+  });
+});
+
+describe('P2 AI crawler robots policy comment', () => {
+  it('keeps open-by-default Allow semantics and documents AI crawler intent without Restrict', async () => {
+    const app = await webApp();
+    const body = (await app.inject({ method: 'GET', url: '/robots.txt' })).body;
+    expect(body).toMatch(/AI crawler|GPTBot|Google-Extended|ClaudeBot/i);
+    expect(body).toMatch(/open by default|Allow by default|open-by-default/i);
+    expect(body).toContain('User-agent: *');
+    expect(body).toContain('Allow: /');
+    expect(body).toContain('Disallow: /dashboard');
+    expect(body).toContain(`Sitemap: ${BASE}/sitemap.xml`);
+    expect(body).not.toMatch(/Disallow:\s*\/$/m);
+    expect(body).not.toMatch(/User-agent:\s*GPTBot[\s\S]*Disallow:\s*\//i);
+    await app.close();
+  });
+});
+
+describe('P2 brand entity naming (no domain migration)', () => {
+  it('keeps Organization name Relicita and does not retarget canonicals off the configured host', async () => {
+    const app = await webApp();
+    const home = jsonLd((await app.inject({ method: 'GET', url: '/' })).body);
+    const org = home['@graph'].find((node) => {
+      const type = node['@type'];
+      return type === 'Organization' || (Array.isArray(type) && type.includes('Organization'));
+    });
+    expect(org?.name).toBe('Relicita');
+    expect(String(org?.url)).toBe(`${BASE}/`);
+    // No speculative relicita. TLD migration in code.
+    expect(JSON.stringify(org)).not.toMatch(/relicita\.(com|ai|eu|io)/i);
+    const head = headOf((await app.inject({ method: 'GET', url: '/' })).body);
+    expect(head).toContain(`<link rel="canonical" href="${BASE}/">`);
+    expect(head).not.toMatch(/relicita\.(com|ai|eu|io)/i);
     await app.close();
   });
 });

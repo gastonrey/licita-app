@@ -341,6 +341,20 @@ export interface Locale {
     mcpCta: string;
     ladderTitle: string;
   };
+  glossary: {
+    title: string;
+    metaTitle: string;
+    metaDescription: string;
+    intro: string;
+    body: string;
+  };
+  guidePrioritize: {
+    title: string;
+    metaTitle: string;
+    metaDescription: string;
+    intro: string;
+    body: string;
+  };
 }
 
 export interface PlanCopy {

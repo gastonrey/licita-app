@@ -15,7 +15,13 @@ describe('agent-surface preservation after homepage changes', () => {
     const robots = await app.inject({ method: 'GET', url: '/robots.txt' });
     expect(robots.statusCode).toBe(200);
     expect(robots.headers['content-type']).toMatch(/^text\/plain; charset=utf-8/);
-    expect(robots.body).toBe('User-agent: *\nAllow: /\nDisallow: /dashboard\n\nSitemap: /sitemap.xml\n');
+    expect(robots.body).toContain('User-agent: *');
+    expect(robots.body).toContain('Allow: /');
+    expect(robots.body).toContain('Disallow: /dashboard');
+    expect(robots.body).toContain('Sitemap: /sitemap.xml');
+    // P2: open-by-default AI crawler policy is documented; no invent Restrict.
+    expect(robots.body).toMatch(/AI crawler|GPTBot|Google-Extended|ClaudeBot/i);
+    expect(robots.body).not.toMatch(/User-agent:\s*GPTBot[\s\S]*Disallow:\s*\//i);
 
     const llms = await app.inject({ method: 'GET', url: '/llms.txt' });
     expect(llms.statusCode).toBe(200);

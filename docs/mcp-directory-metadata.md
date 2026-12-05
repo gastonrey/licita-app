@@ -111,3 +111,15 @@ Glama crawls `server.json` and `glama.json` from the repo. Keep both in sync.
 - [ ] Smithery — submitted
 - [x] Glama — submitted ✅ live at https://glama.ai/mcp/servers/gastonrey/licita-app (2026-09-10, uses api.eutendersai.com)
 - [ ] awesome-mcp-servers — PR opened/merged
+
+## Ops note (P2 / SEO-AEO)
+
+Metadata above is ready to paste. Live submissions for mcp.so, Smithery, and
+awesome-mcp-servers are **not** performed from this repo (no directory credentials
+or automated submit wiring). A maintainer with access should:
+
+1. Paste the section for each directory.
+2. Record the live listing URL next to the checkbox.
+3. Tick the box only after the listing is actually live / the PR is opened.
+
+Do not mark pending directories as submitted without evidence.
