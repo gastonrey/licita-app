@@ -155,9 +155,24 @@ describe('sitemap.xml per-locale alternates (R3)', () => {
     expect(res.body).toContain(`<xhtml:link rel="alternate" hreflang="en" href="${BASE}/en" />`);
     // No /es URLs anywhere — locs or alternative hrefs (301'd out of the sitemap).
     expect(res.body).not.toContain(`${BASE}/es`);
-    // /docs is single-locale: a bare loc entry with NO alternates before the close.
-    expect(res.body).toContain(`<url><loc>${BASE}/docs</loc></url>`);
-    expect(res.body).toMatch(new RegExp(`<url><loc>${BASE}/docs</loc></url>\\s*</urlset>`));
+    // /docs is single-locale: a loc (+ lastmod) entry with NO hreflang alternates before the close.
+    expect(res.body).toMatch(
+      new RegExp(`<url><loc>${BASE}/docs</loc>\\s*<lastmod>\\d{4}-\\d{2}-\\d{2}</lastmod>\\s*</url>`),
+    );
+    expect(res.body).toMatch(
+      new RegExp(
+        `<url><loc>${BASE}/docs</loc>\\s*<lastmod>\\d{4}-\\d{2}-\\d{2}</lastmod>\\s*</url>\\s*</urlset>`,
+      ),
+    );
+    expect(res.body).not.toMatch(
+      new RegExp(`<url><loc>${BASE}/docs</loc>[\\s\\S]*?hreflang`),
+    );
+    // Every url carries lastmod (P1 freshness signal).
+    const urls = [...res.body.matchAll(/<url>([\s\S]*?)<\/url>/g)].map((match) => match[1]);
+    expect(urls.length).toBeGreaterThan(0);
+    for (const entry of urls) {
+      expect(entry).toMatch(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/);
+    }
     await app.close();
   });
 

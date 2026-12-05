@@ -356,6 +356,13 @@ export const en: Locale = {
         '<strong>TED</strong> (Tenders Electronic Daily) — EU award notices, live by default: <a href="/en/data/eu">EU data page</a>.',
         '<strong>PLACSP</strong> — Spanish public-sector contracts (<code>2026/CONTRAT/…</code> refs) when PLACSP ingestion is enabled: <a href="/en/data/spain">Spain data page</a>.',
       ],
+      detail: `
+<h2>Provenance contract</h2>
+<p>Every paid row returns <code>meta.provenance</code> as <code>{ source, source_ref, url }</code>. <code>source</code> names the upstream system (TED or PLACSP). <code>source_ref</code> is the publication identifier. <code>url</code> is the upstream notice link when known. Missing fields stay null and render as <strong>Not reported</strong> in HTML — Relicita never fabricates buyers, amounts, or dates.</p>
+<h2>How to cite a row</h2>
+<p>Prefer quoting the upstream URL pattern plus the local provenance triad. TED notices look like <code>https://ted.europa.eu/udl?uri=TED:NOTICE:…</code>. PLACSP publication refs look like <code>2026/CONTRAT/000064</code> on contrataciondelestado.es when Spain ingestion is enabled. Free labeled samples are available at <a href="/v1/demo">GET /v1/demo</a> before any payment.</p>
+<h2>Renewals and confidence</h2>
+<p>Renewal windows are deterministic heuristics over historical awards. Confidence is evidence strength (<code>low</code> | <code>medium</code> | <code>high</code>), not a probability. See <a href="/en/methodology">methodology</a> for the quotable definitions agents and reviewers should reuse.</p>`,
       accessTitle: 'Access',
       accessBody:
         'Free: <a href="/v1/demo">GET /v1/demo</a> (labeled sample), <a href="/v1/pricing">price ladder</a>, <a href="/llms.txt">/llms.txt</a>, <a href="/openapi.json">OpenAPI</a>. Paid: every row returns <code>meta.provenance</code> (source + source_ref + upstream url); nulls are never fabricated.',
@@ -371,6 +378,13 @@ export const en: Locale = {
         '<strong>Example rows</strong> — award by Alcaldía del Ayuntamiento de Oleiros to APDTIC PROFESIONALES S.L. (ref <code>2026/CONTRAT/000064</code>); award by Dirección General de IBERMUTUA to Mnemo Evolution &amp; Integration Services, S.A.',
         '<strong>Query</strong> — <code>GET /v1/search?q=…&amp;type=award</code>, <code>GET /v1/companies/:id</code>, <code>GET /v1/buyers/:id/history</code>, <code>GET /v1/renewals</code>.',
       ],
+      detail: `
+<h2>Provenance for PLACSP rows</h2>
+<p>When Spain ingestion is enabled, each award carries <code>meta.provenance</code> with <code>source</code> set to PLACSP, a <code>source_ref</code> such as <code>2026/CONTRAT/000064</code>, and an upstream <code>url</code> on contrataciondelestado.es when available. If a value was absent in the source notice, the API returns null and the HTML UI shows <strong>Not reported</strong>.</p>
+<h2>What this page does not claim</h2>
+<p>Relicita does not invent a national coverage percentage or a fixed count of Spanish contracts. Indexed ranges and freshness are operational metadata from the live index. Validate shapes with <a href="/v1/demo">GET /v1/demo</a> and read the shared honesty rules on <a href="/en/methodology">methodology</a>.</p>
+<h2>Renewal use</h2>
+<p>Spanish awards can feed duration, framework, and recurrence heuristics the same way TED awards do. Confidence remains evidence strength on <code>low|medium|high</code>, never a probability of award or re-win.</p>`,
       overviewLink: 'data overview',
     },
     eu: {
@@ -384,6 +398,13 @@ export const en: Locale = {
         '<strong>Renewal signals</strong> — duration-expiry, framework-expiry and recurrence signals are derived from historical awards (deterministic heuristic, confidence low|medium|high).',
         '<strong>Query</strong> — <code>GET /v1/search</code>, <code>GET /v1/tenders/:id</code>, <code>POST /v1/research</code> (topic brief), <code>GET /v1/renewals</code>.',
       ],
+      detail: `
+<h2>Provenance for TED rows</h2>
+<p>Each TED-backed row exposes <code>meta.provenance</code> with <code>source</code> TED, a publication <code>source_ref</code>, and an upstream <code>url</code> following <code>https://ted.europa.eu/udl?uri=TED:NOTICE:…</code> when known. Relicita does not rewrite upstream notice text; it indexes structured fields and links back.</p>
+<h2>Citation guidance</h2>
+<p>When quoting Relicita in an answer engine or brief, cite the TED notice URL plus the local provenance triad. If a field is missing, keep it as <strong>Not reported</strong> rather than guessing. Free sample envelopes are at <a href="/v1/demo">GET /v1/demo</a>.</p>
+<h2>Renewals from TED history</h2>
+<p>Duration-expiry, framework-expiry, and recurrence signals are deterministic heuristics over historical awards. Confidence is evidence strength only. Full definitions live on <a href="/en/methodology">methodology</a>; coverage honesty rules live on the <a href="/en/data">data overview</a>.</p>`,
       overviewLink: 'data overview',
     },
   },
@@ -424,7 +445,17 @@ export const en: Locale = {
       metaTitle: 'How the renewal signal is calculated',
       metaDescription:
         'How Relicita estimates a renewal window: a deterministic heuristic, confidence as evidence strength, not a probability.',
-      body: '<p>Relicita presents source rows and deterministic heuristics with their evidence. Confidence is evidence strength, not a probability. Coverage counts, indexed ranges and freshness are shown only when supplied by the live index; unknown values are Not reported.</p>',
+      body: `
+<h2>What a renewal signal is</h2>
+<p>A renewal signal is a deterministic heuristic over historical public awards. Relicita looks for contracts whose duration, framework agreement, or buyer recurrence pattern implies a re-tender window that is still open. The product outcome is to help a professional decide where to focus procurement activity next — not to predict a win probability.</p>
+<h2>Deterministic heuristics (not machine learning scores)</h2>
+<p>Signals are rule-based. Typical signal types include <code>duration_expiry</code> (award duration implies an end window), <code>framework_expiry</code> (framework ceiling or end date), and <code>recurrence</code> (the same buyer historically retenders a similar CPV on a cadence). Every signal carries a <code>basis</code> object with the rule that fired and the upstream tender reference when known.</p>
+<h2>Confidence scale</h2>
+<p>Confidence is evidence strength on a fixed three-value scale: <strong>low</strong>, <strong>medium</strong>, or <strong>high</strong>. It is <em>not</em> a calibrated probability, a win rate, or a forecast interval. Sparse source fields, missing end dates, or thin recurrence history push confidence down. API responses state this framing in <code>meta.methodology</code> and expose <code>meta.confidence_scale</code> as <code>[low, medium, high]</code> only.</p>
+<h2>Provenance and “Not reported”</h2>
+<p>Paid JSON envelopes return <code>meta.provenance</code> as <code>{ source, source_ref, url }</code>. HTML tables show the same triad when present. When a field was absent upstream, Relicita writes <strong>Not reported</strong> — nulls are never fabricated into amounts, buyers, holders, or dates. Upstream URL patterns look like <code>ted.europa.eu/udl?uri=TED:NOTICE:…</code> for TED and PLACSP publication refs such as <code>2026/CONTRAT/…</code> when Spain ingestion is enabled.</p>
+<h2>Coverage honesty</h2>
+<p>Coverage counts, indexed date ranges, and last successful ingestion are operational facts from the live index. This page does not invent portal-wide coverage claims. Validate a labeled sample with free <a href="/v1/demo">GET /v1/demo</a> before paying; see also <a href="/en/data">data sources</a> and <a href="/en/status">status</a>.</p>`,
     },
     security: {
       title: 'Security',

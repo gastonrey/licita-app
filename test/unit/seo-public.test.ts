@@ -253,7 +253,8 @@ describe('JSON-LD', () => {
     expect(home['@graph'].some((node) => types(node).includes('Organization'))).toBe(true);
     expect(home['@graph'].some((node) => types(node).includes('FAQPage'))).toBe(true);
     const org = home['@graph'].find((node) => types(node).includes('Organization'));
-    expect(JSON.stringify(org)).not.toMatch(/email|founder|address|telephone|gaston|gmail|Person/i);
+    // Public sameAs profiles may include the GitHub org path; block personal contact fields only.
+    expect(JSON.stringify(org)).not.toMatch(/"email"|"founder"|"address"|"telephone"|"@type":\s*"Person"|gmail\.com/i);
 
     const developers = jsonLd((await app.inject({ method: 'GET', url: '/developers' })).body);
     expect(developers['@graph'].some((node) => types(node).includes('FAQPage'))).toBe(true);
@@ -321,5 +322,181 @@ describe('public brand versus technical ids', () => {
     const readme = readFileSync('README.md', 'utf8');
     expect(readme).toContain('Relicita');
     expect(readme).not.toMatch(/\bLicita is listed\b/);
+  });
+});
+
+describe('P1 BreadcrumbList + HowTo schema', () => {
+  it('emits BreadcrumbList on nested human routes', async () => {
+    const app = await webApp();
+    const nested = [
+      '/use-cases/renewals-forecasting',
+      '/en/use-cases/tender-intelligence',
+      '/data/spain',
+      '/en/data/eu',
+      '/methodology',
+      '/en/security',
+    ];
+    for (const path of nested) {
+      const graph = jsonLd((await app.inject({ method: 'GET', url: path })).body);
+      const crumb = graph['@graph'].find((node) => node['@type'] === 'BreadcrumbList');
+      expect(crumb, path).toBeDefined();
+      const items = crumb?.itemListElement as Array<{
+        '@type': string;
+        position: number;
+        name: string;
+        item: string;
+      }>;
+      expect(items.length, path).toBeGreaterThanOrEqual(2);
+      expect(items[0]?.position).toBe(1);
+      expect(items.every((entry) => entry['@type'] === 'ListItem')).toBe(true);
+      expect(items.every((entry) => typeof entry.name === 'string' && entry.name.length > 0)).toBe(true);
+      expect(items.every((entry) => typeof entry.item === 'string' && entry.item.includes('http'))).toBe(true);
+    }
+    // Home stays shallow — BreadcrumbList optional, not required.
+    const home = jsonLd((await app.inject({ method: 'GET', url: '/' })).body);
+    expect(home['@graph'].some((node) => node['@type'] === 'BreadcrumbList')).toBe(false);
+    await app.close();
+  });
+
+  it('emits HowTo for the home three-step workflow matching visible copy', async () => {
+    const app = await webApp();
+    for (const path of ['/', '/en']) {
+      const html = (await app.inject({ method: 'GET', url: path })).body;
+      const graph = jsonLd(html);
+      const howTo = graph['@graph'].find((node) => node['@type'] === 'HowTo');
+      expect(howTo, path).toBeDefined();
+      const steps = howTo?.step as Array<{ '@type': string; name: string; text: string; position: number }>;
+      expect(steps.length, path).toBe(3);
+      expect(steps.every((step) => step['@type'] === 'HowToStep')).toBe(true);
+      for (const step of steps) {
+        expect(html).toContain(step.name);
+        expect(step.text.length).toBeGreaterThan(20);
+        expect(step.text).not.toMatch(/<[^>]+>/);
+      }
+    }
+    await app.close();
+  });
+});
+
+describe('P1 Organization logo + sameAs', () => {
+  it('serves a dedicated square logo distinct from /og.png and wires it into Organization', async () => {
+    const app = await webApp();
+    const logo = await app.inject({ method: 'GET', url: '/logo.png' });
+    expect(logo.statusCode).toBe(200);
+    expect(logo.headers['content-type']).toMatch(/^image\/png/);
+    expect(logo.rawPayload.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+
+    const og = await app.inject({ method: 'GET', url: '/og.png' });
+    expect(Buffer.compare(logo.rawPayload, og.rawPayload)).not.toBe(0);
+    expect(logo.rawPayload.length).toBeLessThan(og.rawPayload.length);
+
+    const home = jsonLd((await app.inject({ method: 'GET', url: '/' })).body);
+    const org = home['@graph'].find((node) => {
+      const type = node['@type'];
+      return type === 'Organization' || (Array.isArray(type) && type.includes('Organization'));
+    });
+    expect(org?.logo).toBe(`${BASE}/logo.png`);
+    expect(org?.logo).not.toBe(`${BASE}/og.png`);
+    const sameAs = org?.sameAs as string[];
+    expect(Array.isArray(sameAs)).toBe(true);
+    expect(sameAs).toContain('https://github.com/gastonrey/licita-app');
+    expect(sameAs).toContain('https://glama.ai/mcp/servers/gastonrey/licita-app');
+    expect(JSON.stringify(org)).not.toMatch(/"email"|"founder"|"telephone"|"@type":\s*"Person"|gmail\.com/i);
+    await app.close();
+  });
+});
+
+describe('P1 sitemap lastmod', () => {
+  it('puts a W3C lastmod on every url entry including docs and EN locs', async () => {
+    const app = await webApp();
+    const body = (await app.inject({ method: 'GET', url: '/sitemap.xml' })).body;
+    const urls = [...body.matchAll(/<url>([\s\S]*?)<\/url>/g)].map((match) => match[1]);
+    expect(urls.length).toBeGreaterThan(18);
+    for (const entry of urls) {
+      expect(entry).toMatch(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/);
+      expect(entry).toMatch(/<loc>/);
+    }
+    expect(body).toContain(`<loc>${BASE}/en</loc>`);
+    expect(body).toContain(`<loc>${BASE}/en/pricing</loc>`);
+    expect(body).toContain(`<loc>${BASE}/docs</loc>`);
+    // Machine channels stay out.
+    expect(body).not.toContain('/llms.txt');
+    expect(body).not.toContain('/openapi.json');
+    expect(body).not.toContain(`<loc>${BASE}/mcp</loc>`);
+    await app.close();
+  });
+});
+
+describe('P1 Cache-Control + font CWV hygiene', () => {
+  it('sends Cache-Control on static assets while keeping HTML fresh', async () => {
+    const app = await webApp();
+    for (const path of ['/styles.css', '/og.png', '/logo.png']) {
+      const res = await app.inject({ method: 'GET', url: path });
+      expect(res.statusCode, path).toBe(200);
+      const cache = String(res.headers['cache-control'] ?? '');
+      expect(cache, path).toMatch(/public/i);
+      expect(cache, path).toMatch(/max-age=\d+/i);
+    }
+    const html = await app.inject({ method: 'GET', url: '/' });
+    const htmlCache = String(html.headers['cache-control'] ?? '');
+    expect(htmlCache).not.toMatch(/max-age=[1-9]/i);
+    await app.close();
+  });
+
+  it('loads fonts with font-display optional and avoids triple render-blocking swap', async () => {
+    const app = await webApp();
+    const head = headOf((await app.inject({ method: 'GET', url: '/' })).body);
+    expect(head).toMatch(/fonts\.googleapis\.com/);
+    expect(head).toMatch(/display=optional/);
+    expect(head).not.toMatch(/display=swap/);
+    // Critical display face may be preloaded; mono must not force a third blocking family request.
+    expect(head).toMatch(/rel="preload"[^>]+fonts\.googleapis|family=Bricolage/);
+    await app.close();
+  });
+});
+
+describe('P1 SSR citation-friendly evidence sample', () => {
+  it('includes a static evidence row shape or empty-state sentence without fabricating live values', async () => {
+    const app = await webApp();
+    for (const path of ['/', '/en']) {
+      const html = (await app.inject({ method: 'GET', url: path })).body;
+      expect(html).toMatch(/ssr-evidence|citation-sample|empty-note|No data was invented|No se ha inventado/i);
+      // Crawlers see a concrete provenance URL pattern or an explicit empty-state.
+      const hasShape =
+        /ted\.europa\.eu|contrataciondelestado\.es|source_ref|Not reported|No consta/i.test(html) &&
+        (/<table[\s\S]*ssr-evidence|ssr-evidence[\s\S]*<table|citation-sample/i.test(html) ||
+          /empty-note|no sample row|sin fila de muestra|No data was invented|No se ha inventado/i.test(html));
+      expect(hasShape, path).toBe(true);
+      // Must not invent a fake live monetary claim as a "current index" fact.
+      expect(html).not.toMatch(/€9[,.]999[,.]999/);
+    }
+    await app.close();
+  });
+});
+
+describe('P1 citation-grade methodology and data pages', () => {
+  it('deepens methodology and data pages with quotable definitions and provenance patterns', async () => {
+    const app = await webApp();
+    for (const path of ['/methodology', '/en/methodology']) {
+      const html = (await app.inject({ method: 'GET', url: path })).body;
+      const text = html.replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' ');
+      const words = text.split(/\s+/).filter(Boolean).length;
+      expect(words, path).toBeGreaterThan(250);
+      expect(html).toMatch(/deterministic|determinista/i);
+      expect(html).toMatch(/confidence|confianza/i);
+      expect(html).toMatch(/Not reported|No consta/i);
+      expect(html).toMatch(/low|medium|high|baja|media|alta/i);
+      expect(html).toMatch(/provenance|procedencia|source_ref/i);
+      expect(html).toMatch(/TED|PLACSP/);
+    }
+    for (const path of ['/data', '/en/data', '/data/spain', '/en/data/eu']) {
+      const html = (await app.inject({ method: 'GET', url: path })).body;
+      const text = html.replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' ');
+      const words = text.split(/\s+/).filter(Boolean).length;
+      expect(words, path).toBeGreaterThan(180);
+      expect(html).toMatch(/provenance|procedencia|source_ref|TED|PLACSP/i);
+      expect(html).not.toMatch(/we index 12 million|1[,.]000[,.]000 tenders indexed/i);
+    }
+    await app.close();
   });
 });

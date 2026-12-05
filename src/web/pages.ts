@@ -14,17 +14,24 @@ import { t, href, otherLocale, languageName, type LocaleCode } from './i18n.js';
 import type { TrustPageSlug } from './locales/types.js';
 import { homeScript, radarScript, signupScript } from './preview-script.js';
 import { OG_PNG } from './og-image.js';
+import { LOGO_PNG } from './logo-image.js';
 import {
   OG_IMAGE_HEIGHT,
   OG_IMAGE_PATH,
   OG_IMAGE_WIDTH,
   SITE_DESCRIPTION,
+  SITEMAP_LASTMOD,
+  breadcrumbLd,
   faqLd,
+  howToLd,
   jsonLdScript,
   organizationLd,
   pricingProductLd,
   websiteLd,
 } from './seo.js';
+
+/** Long-lived cache for versioned-by-deploy static assets (CSS + brand images). */
+const STATIC_ASSET_CACHE = 'public, max-age=86400, stale-while-revalidate=604800';
 
 const CSS = `
 :root { color-scheme: light; }
@@ -146,7 +153,8 @@ ${opts.noindex ? '<meta name="robots" content="noindex">' : ''}
 <link rel="stylesheet" href="/styles.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&display=optional">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=optional">
 ${meta}
 ${jsonLd}
 <title>${title} — Relicita</title>
@@ -326,6 +334,44 @@ function footer(locale: LocaleCode): string {
 }
 
 
+/**
+ * Citation-friendly static evidence shape for crawlers / noscript. Values are
+ * explicit "Not reported" — never fabricated live amounts or buyers. Upstream
+ * URL patterns document provenance shape; live rows come from GET /v1/demo.
+ */
+function ssrEvidenceSample(locale: LocaleCode): string {
+  const l = locale;
+  const nr = t(l, 'home.renewalTable.notReported');
+  const empty = t(l, 'home.renewalTable.empty');
+  const h = (key: string) => t(l, `home.renewalTable.headers.${key}`);
+  return `<div class="ssr-evidence citation-sample">
+<p class="empty-note">${empty} <a href="/v1/demo"><code>GET /v1/demo</code></a></p>
+<table class="data-table stack">
+<caption class="visually-hidden">${t(l, 'home.renewalTable.title')}</caption>
+<thead><tr>
+<th scope="col">${h('contract')}</th>
+<th scope="col">${h('buyer')}</th>
+<th scope="col">${h('holder')}</th>
+<th scope="col" class="num">${h('value')}</th>
+<th scope="col">${h('window')}</th>
+<th scope="col">${h('confidence')}</th>
+<th scope="col">${h('source')}</th>
+<th scope="col">${h('calculation')}</th>
+</tr></thead>
+<tbody><tr>
+<td data-label="${escapeAttr(h('contract'))}"><span class="row-title">${nr}</span><span class="row-meta">CPV ${nr}</span></td>
+<td data-label="${escapeAttr(h('buyer'))}">${nr}</td>
+<td data-label="${escapeAttr(h('holder'))}">${nr}</td>
+<td class="num" data-label="${escapeAttr(h('value'))}">${nr}</td>
+<td data-label="${escapeAttr(h('window'))}">${nr}</td>
+<td data-label="${escapeAttr(h('confidence'))}">${nr}</td>
+<td data-label="${escapeAttr(h('source'))}"><span class="source-badge">TED</span> ted.europa.eu/udl?uri=TED:NOTICE:… · <span class="source-badge">PLACSP</span> contrataciondelestado.es · source_ref</td>
+<td data-label="${escapeAttr(h('calculation'))}">${nr}</td>
+</tr></tbody>
+</table>
+</div>`;
+}
+
 // Homepage sample script is byte-identical on both locales (labels live in data-*).
 function renewalShell(locale: LocaleCode, id: string): string {
   const l = locale;
@@ -352,7 +398,7 @@ function renewalShell(locale: LocaleCode, id: string): string {
     data-conf-low="${d('home.renewalTable.confidence.low')}"
     data-conf-medium="${d('home.renewalTable.confidence.medium')}"
     data-conf-high="${d('home.renewalTable.confidence.high')}"
-  ><p>${t(l, 'home.renewalTable.loading')}</p></div>`;
+  >${ssrEvidenceSample(l)}<p hidden>${t(l, 'home.renewalTable.loading')}</p></div>`;
 }
 
 type PlanKey = 'free' | 'radar' | 'pro' | 'team';
@@ -588,6 +634,14 @@ function homePage(config: AppConfig, locale: LocaleCode, demoStatus = false): st
 </li>`,
     )
     .join('\n');
+  const howTo = howToLd(
+    t(l, 'home.workflow.title'),
+    t(l, 'home.workflow.intro'),
+    [0, 1, 2].map((i) => ({
+      name: t(l, `home.workflow.steps.${i}.title`),
+      text: t(l, `home.workflow.steps.${i}.body`),
+    })),
+  );
 
   return page(
     l,
@@ -653,7 +707,7 @@ ${workflowSteps}
  data-retry="${escapeAttr(t(l, 'home.evidenceCard.retry'))}"
  data-not-reported="${escapeAttr(t(l, 'home.evidenceCard.notReported'))}"
  data-source-stamp="${escapeAttr(t(l, 'home.evidenceCard.sourceStamp'))}"
-><p>${t(l, 'home.evidenceCard.loading')}</p><p class="source-stamp">${t(l, 'home.evidenceCard.sourceStamp')}</p></article>
+>${ssrEvidenceSample(l)}<p class="source-stamp">${t(l, 'home.evidenceCard.sourceStamp')}</p></article>
     </aside>
   </div>
 </section>
@@ -751,7 +805,7 @@ ${homeScript(CONTACT_EMAIL)}`,
       config,
       path,
       description: t(l, 'home.metaDescription'),
-      graph: [faqLd(faqItems)],
+      graph: [faqLd(faqItems), howTo],
       bodyClass: 'page-home',
     },
   );
@@ -1392,6 +1446,7 @@ const EXAMPLE_BY_SLUG: Record<string, string> = Object.fromEntries(USECASES.map(
 
 function useCasesIndex(config: AppConfig, locale: LocaleCode): string {
   const l = locale;
+  const path = href(l, '/use-cases');
   return page(
     l,
     t(l, 'usecases.metaTitle'),
@@ -1405,13 +1460,24 @@ ${USECASE_SLUGS.map(
 ).join('\n')}
 <h2>${t(l, 'usecases.freeTitle')}</h2>
 <p>${t(l, 'usecases.freeBody')}</p>`,
-    { config, path: href(l, '/use-cases'), description: t(l, 'usecases.metaDescription') },
+    {
+      config,
+      path,
+      description: t(l, 'usecases.metaDescription'),
+      graph: [
+        breadcrumbLd(config, [
+          { name: t(l, 'nav.home'), path: href(l, '/') },
+          { name: t(l, 'nav.useCases'), path },
+        ]),
+      ],
+    },
   );
 }
 
 function useCasePage(config: AppConfig, locale: LocaleCode, slug: string): string | null {
   if (!USECASE_SLUGS.includes(slug)) return null;
   const l = locale;
+  const path = href(l, `/use-cases/${slug}`);
   return page(
     l,
     t(l, `usecaseDetail.${slug}.metaTitle`),
@@ -1425,7 +1491,18 @@ function useCasePage(config: AppConfig, locale: LocaleCode, slug: string): strin
 <h2>${t(l, 'usecases.detail.honestyTitle')}</h2>
 <p class="muted">${t(l, `usecaseDetail.${slug}.honestNote`)}</p>
 <p class="muted"><a href="${href(l, '/use-cases')}">${t(l, 'usecases.detail.allUseCases')}</a></p>`,
-    { config, path: href(l, `/use-cases/${slug}`), description: t(l, `usecaseDetail.${slug}.metaDescription`) },
+    {
+      config,
+      path,
+      description: t(l, `usecaseDetail.${slug}.metaDescription`),
+      graph: [
+        breadcrumbLd(config, [
+          { name: t(l, 'nav.home'), path: href(l, '/') },
+          { name: t(l, 'nav.useCases'), path: href(l, '/use-cases') },
+          { name: t(l, `usecaseDetail.${slug}.title`), path },
+        ]),
+      ],
+    },
   );
 }
 
@@ -1433,7 +1510,20 @@ function dataPage(config: AppConfig, locale: LocaleCode, kind: 'overview' | 'spa
   const l = locale;
   const base = kind === 'overview' ? 'data.overview' : kind === 'spain' ? 'data.spain' : 'data.eu';
   const path = kind === 'overview' ? '/data' : kind === 'spain' ? '/data/spain' : '/data/eu';
+  const localizedPath = href(l, path);
   const bullets = [0, 1, 2].map((i) => `<li>${t(l, `${base}.bullets.${i}`)}</li>`).join('\n');
+  const detail = t(l, `${base}.detail`);
+  const crumbs =
+    kind === 'overview'
+      ? [
+          { name: t(l, 'nav.home'), path: href(l, '/') },
+          { name: t(l, 'data.overview.h1'), path: localizedPath },
+        ]
+      : [
+          { name: t(l, 'nav.home'), path: href(l, '/') },
+          { name: t(l, 'data.overview.h1'), path: href(l, '/data') },
+          { name: t(l, `${base}.h1`), path: localizedPath },
+        ];
   const tail =
     kind === 'overview'
       ? `<h2>${t(l, 'data.overview.accessTitle')}</h2>
@@ -1448,8 +1538,14 @@ function dataPage(config: AppConfig, locale: LocaleCode, kind: 'overview' | 'spa
 <ul>
 ${bullets}
 </ul>
+${detail}
 ${tail}`,
-    { config, path: href(l, path), description: t(l, `${base}.metaDescription`) },
+    {
+      config,
+      path: localizedPath,
+      description: t(l, `${base}.metaDescription`),
+      graph: [breadcrumbLd(config, crumbs)],
+    },
   );
 }
 
@@ -1457,11 +1553,22 @@ const TRUST_SLUGS: TrustPageSlug[] = ['methodology', 'security', 'privacy', 'ter
 
 function trustPage(config: AppConfig, locale: LocaleCode, slug: TrustPageSlug): string {
   const l = locale;
+  const path = href(l, `/${slug}`);
   return page(
     l,
     t(l, `trust.${slug}.metaTitle`),
     `\n<h1>${t(l, `trust.${slug}.title`)}</h1>${t(l, `trust.${slug}.body`, { email: CONTACT_EMAIL })}<p><a href="${href(l, '/')}">${t(l, 'footer.backToLicita')}</a></p>`,
-    { config, path: href(l, `/${slug}`), description: t(l, `trust.${slug}.metaDescription`) },
+    {
+      config,
+      path,
+      description: t(l, `trust.${slug}.metaDescription`),
+      graph: [
+        breadcrumbLd(config, [
+          { name: t(l, 'nav.home'), path: href(l, '/') },
+          { name: t(l, `trust.${slug}.title`), path },
+        ]),
+      ],
+    },
   );
 }
 
@@ -1503,21 +1610,31 @@ const SITEMAP_PATHS = [
  * bare <loc> entry with no alternates. No /es URLs ever appear. Alternate hrefs
  * are derived from config.baseUrl (root-relative fallback in dev/test).
  */
+function sitemapUrlEntry(loc: string, alternates?: { es: string; en: string; def: string }): string {
+  const links = alternates
+    ? `
+    <xhtml:link rel="alternate" hreflang="es" href="${escapeXml(alternates.es)}" />
+    <xhtml:link rel="alternate" hreflang="en" href="${escapeXml(alternates.en)}" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeXml(alternates.def)}" />`
+    : '';
+  return `  <url><loc>${escapeXml(loc)}</loc>
+    <lastmod>${SITEMAP_LASTMOD}</lastmod>${links}
+  </url>`;
+}
+
 function sitemapXml(config: AppConfig): string {
   const human = SITEMAP_PATHS.filter((p) => p !== '/docs');
+  const def = absoluteUrl(config.baseUrl, '/');
   const entries = human
-    .map((path) => {
+    .flatMap((path) => {
       const es = absoluteUrl(config.baseUrl, path);
       const en = absoluteUrl(config.baseUrl, path === '/' ? '/en' : `/en${path}`);
-      const def = absoluteUrl(config.baseUrl, '/');
-      return `  <url><loc>${escapeXml(es)}</loc>
-    <xhtml:link rel="alternate" hreflang="es" href="${escapeXml(es)}" />
-    <xhtml:link rel="alternate" hreflang="en" href="${escapeXml(en)}" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeXml(def)}" />
-  </url>`;
+      const alternates = { es, en, def };
+      // ES + EN each get their own <loc> (P1 discoverability) with shared hreflang pair.
+      return [sitemapUrlEntry(es, alternates), sitemapUrlEntry(en, alternates)];
     })
     .join('\n');
-  const docs = `  <url><loc>${escapeXml(absoluteUrl(config.baseUrl, '/docs'))}</loc></url>`;
+  const docs = sitemapUrlEntry(absoluteUrl(config.baseUrl, '/docs'));
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
 ${entries}
@@ -1691,7 +1808,9 @@ export function registerWeb(app: FastifyInstance, config: AppConfig): void {
 
   app.get('/', async (req, reply) => reply.type('text/html; charset=utf-8').send(homePage(config, 'es', demoStatus(req))));
   app.get('/en', async (req, reply) => reply.type('text/html; charset=utf-8').send(homePage(config, 'en', demoStatus(req))));
-  app.get('/styles.css', async (_req, reply) => reply.type('text/css; charset=utf-8').send(HUMAN_CSS));
+  app.get('/styles.css', async (_req, reply) =>
+    reply.header('Cache-Control', STATIC_ASSET_CACHE).type('text/css; charset=utf-8').send(HUMAN_CSS),
+  );
   app.get('/favicon.ico', async (_req, reply) => reply.code(204).send());
   app.get('/docs', async (_req, reply) => reply.type('text/html; charset=utf-8').send(docsPage(config)));
   app.get('/use-cases', async (_req, reply) =>
@@ -1741,7 +1860,12 @@ export function registerWeb(app: FastifyInstance, config: AppConfig): void {
       `User-agent: *\nAllow: /\nDisallow: /dashboard\n\nSitemap: ${absoluteUrl(config.baseUrl, '/sitemap.xml')}\n`,
     ),
   );
-  app.get('/og.png', async (_req, reply) => reply.type('image/png').send(OG_PNG));
+  app.get('/og.png', async (_req, reply) =>
+    reply.header('Cache-Control', STATIC_ASSET_CACHE).type('image/png').send(OG_PNG),
+  );
+  app.get('/logo.png', async (_req, reply) =>
+    reply.header('Cache-Control', STATIC_ASSET_CACHE).type('image/png').send(LOGO_PNG),
+  );
   app.get('/sitemap.xml', async (_req, reply) =>
     reply.type('application/xml; charset=utf-8').send(sitemapXml(config)),
   );

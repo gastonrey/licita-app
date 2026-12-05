@@ -359,6 +359,13 @@ export const es: Locale = {
         '<strong>TED</strong> (Tenders Electronic Daily) — anuncios de adjudicación de la UE, en vivo por defecto: <a href="/data/eu">página de datos de la UE</a>.',
         '<strong>PLACSP</strong> — contratos del sector público español (refs <code>2026/CONTRAT/…</code>) cuando la ingesta de PLACSP está activada: <a href="/data/spain">página de datos de España</a>.',
       ],
+      detail: `
+<h2>Contrato de procedencia</h2>
+<p>Cada fila de pago devuelve <code>meta.provenance</code> como <code>{ source, source_ref, url }</code>. <code>source</code> nombra el sistema de origen (TED o PLACSP). <code>source_ref</code> es el identificador de publicación. <code>url</code> es el enlace al anuncio de origen cuando se conoce. Los campos ausentes siguen siendo nulos y se muestran como <strong>No consta</strong> en HTML: Relicita nunca inventa compradores, importes ni fechas.</p>
+<h2>Cómo citar una fila</h2>
+<p>Prefiere citar el patrón de URL de origen más la tríada local de procedencia. Los anuncios TED tienen la forma <code>https://ted.europa.eu/udl?uri=TED:NOTICE:…</code>. Las refs PLACSP tienen la forma <code>2026/CONTRAT/000064</code> en contrataciondelestado.es cuando la ingestión de España está activada. Hay muestras etiquetadas gratis en <a href="/v1/demo">GET /v1/demo</a> antes de cualquier pago.</p>
+<h2>Renovaciones y confianza</h2>
+<p>Las ventanas de renovación son heurísticas deterministas sobre adjudicaciones históricas. La confianza es la fuerza de la evidencia (<code>low</code> | <code>medium</code> | <code>high</code>), no una probabilidad. Consulta la <a href="/methodology">metodología</a> para las definiciones citables que deben reutilizar agentes y revisores.</p>`,
       accessTitle: 'Acceso',
       accessBody:
         'Gratis: <a href="/v1/demo">GET /v1/demo</a> (muestra etiquetada), <a href="/v1/pricing">escalera de precios</a>, <a href="/llms.txt">/llms.txt</a>, <a href="/openapi.json">OpenAPI</a>. De pago: cada fila devuelve <code>meta.provenance</code> (source + source_ref + url del origen); los nulos nunca se inventan.',
@@ -375,6 +382,13 @@ export const es: Locale = {
         '<strong>Ejemplos de filas</strong> — adjudicación de la Alcaldía del Ayuntamiento de Oleiros a APDTIC PROFESIONALES S.L. (ref <code>2026/CONTRAT/000064</code>); adjudicación de la Dirección General de IBERMUTUA a Mnemo Evolution &amp; Integration Services, S.A.',
         '<strong>Consulta</strong> — <code>GET /v1/search?q=…&amp;type=award</code>, <code>GET /v1/companies/:id</code>, <code>GET /v1/buyers/:id/history</code>, <code>GET /v1/renewals</code>.',
       ],
+      detail: `
+<h2>Procedencia de las filas PLACSP</h2>
+<p>Cuando la ingestión de España está activada, cada adjudicación lleva <code>meta.provenance</code> con <code>source</code> PLACSP, un <code>source_ref</code> como <code>2026/CONTRAT/000064</code> y una <code>url</code> de origen en contrataciondelestado.es cuando existe. Si un valor faltaba en el anuncio de origen, la API devuelve null y la UI HTML muestra <strong>No consta</strong>.</p>
+<h2>Lo que esta página no afirma</h2>
+<p>Relicita no inventa un porcentaje de cobertura nacional ni un recuento fijo de contratos españoles. Los rangos indexados y la frescura son metadatos operativos del índice en vivo. Valida las formas con <a href="/v1/demo">GET /v1/demo</a> y lee las reglas de honestidad compartidas en la <a href="/methodology">metodología</a>.</p>
+<h2>Uso en renovaciones</h2>
+<p>Las adjudicaciones españolas pueden alimentar las heurísticas de duración, marco y recurrencia igual que las de TED. La confianza sigue siendo fuerza de la evidencia en <code>low|medium|high</code>, nunca una probabilidad de adjudicación o de volver a ganar.</p>`,
       overviewLink: 'resumen de datos',
     },
     eu: {
@@ -388,6 +402,13 @@ export const es: Locale = {
         '<strong>Señales de renovación</strong> — las señales de vencimiento de duración, vencimiento de marco y recurrencia se derivan de adjudicaciones históricas (heurística determinista, confianza baja|media|alta).',
         '<strong>Consulta</strong> — <code>GET /v1/search</code>, <code>GET /v1/tenders/:id</code>, <code>POST /v1/research</code> (informe de tema), <code>GET /v1/renewals</code>.',
       ],
+      detail: `
+<h2>Procedencia de las filas TED</h2>
+<p>Cada fila respaldada por TED expone <code>meta.provenance</code> con <code>source</code> TED, un <code>source_ref</code> de publicación y una <code>url</code> de origen con la forma <code>https://ted.europa.eu/udl?uri=TED:NOTICE:…</code> cuando se conoce. Relicita no reescribe el texto del anuncio de origen: indexa campos estructurados y enlaza de vuelta.</p>
+<h2>Guía de citación</h2>
+<p>Al citar Relicita en un motor de respuestas o un informe, cita la URL del anuncio TED más la tríada local de procedencia. Si falta un campo, déjalo como <strong>No consta</strong> en lugar de adivinar. Hay sobres de muestra gratis en <a href="/v1/demo">GET /v1/demo</a>.</p>
+<h2>Renovaciones a partir del historial TED</h2>
+<p>Las señales de vencimiento de duración, de marco y de recurrencia son heurísticas deterministas sobre adjudicaciones históricas. La confianza es solo fuerza de la evidencia. Las definiciones completas están en la <a href="/methodology">metodología</a>; las reglas de honestidad de cobertura, en el <a href="/data">resumen de datos</a>.</p>`,
       overviewLink: 'resumen de datos',
     },
   },
@@ -428,7 +449,17 @@ export const es: Locale = {
       metaTitle: 'Metodología de la señal de renovación',
       metaDescription:
         'Cómo Relicita calcula la ventana de renovación: heurística determinista, confianza como fuerza de la evidencia, sin probabilidades.',
-      body: '<p>Relicita presenta filas de fuentes y heurísticas deterministas con su evidencia. La confianza es la fuerza de la evidencia, no una probabilidad. Los recuentos de cobertura, los rangos indexados y la actualización se muestran solo cuando el índice en vivo los proporciona; los valores desconocidos figuran como No consta.</p>',
+      body: `
+<h2>Qué es una señal de renovación</h2>
+<p>Una señal de renovación es una heurística determinista sobre adjudicaciones públicas históricas. Relicita busca contratos cuya duración, acuerdo marco o cadencia de recurrencia del comprador implica una ventana de nueva licitación que sigue abierta. El resultado de producto es ayudar a un profesional a decidir dónde enfocar la siguiente actividad de contratación — no predecir una probabilidad de ganar.</p>
+<h2>Heurísticas deterministas (no puntuaciones de aprendizaje automático)</h2>
+<p>Las señales son reglas. Los tipos habituales incluyen <code>duration_expiry</code> (la duración de la adjudicación implica una ventana de fin), <code>framework_expiry</code> (techo o fin de acuerdo marco) y <code>recurrence</code> (el mismo comprador vuelve a licitar un CPV similar con cierta cadencia). Cada señal lleva un objeto <code>basis</code> con la regla que se activó y la referencia de licitación de origen cuando se conoce.</p>
+<h2>Escala de confianza</h2>
+<p>La confianza es la fuerza de la evidencia en una escala fija de tres valores: <strong>baja</strong> (low), <strong>media</strong> (medium) o <strong>alta</strong> (high). <em>No</em> es una probabilidad calibrada, una tasa de éxito ni un intervalo de previsión. Campos de origen escasos, fechas de fin ausentes o historial de recurrencia fino bajan la confianza. Las respuestas de la API lo declaran en <code>meta.methodology</code> y exponen <code>meta.confidence_scale</code> solo como <code>[low, medium, high]</code>.</p>
+<h2>Procedencia y «No consta»</h2>
+<p>Los sobres JSON de pago devuelven <code>meta.provenance</code> como <code>{ source, source_ref, url }</code>. Las tablas HTML muestran la misma tríada cuando existe. Cuando un campo faltaba en origen, Relicita escribe <strong>No consta</strong>: los nulos nunca se inventan como importes, compradores, titulares o fechas. Los patrones de URL de origen son <code>ted.europa.eu/udl?uri=TED:NOTICE:…</code> para TED y referencias PLACSP como <code>2026/CONTRAT/…</code> cuando la ingestión de España está activada.</p>
+<h2>Honestidad de cobertura</h2>
+<p>Los recuentos de cobertura, los rangos de fechas indexados y la última ingestión correcta son hechos operativos del índice en vivo. Esta página no inventa reivindicaciones de cobertura de todo el portal. Valida una muestra etiquetada con <a href="/v1/demo">GET /v1/demo</a> gratis antes de pagar; ver también <a href="/data">fuentes de datos</a> y <a href="/status">estado</a>.</p>`,
     },
     security: {
       title: 'Seguridad',

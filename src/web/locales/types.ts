@@ -212,11 +212,28 @@ export interface Locale {
       metaDescription: string;
       intro: string;
       bullets: [string, string, string];
+      detail: string;
       accessTitle: string;
       accessBody: string;
     };
-    spain: { h1: string; metaTitle: string; metaDescription: string; intro: string; bullets: [string, string, string]; overviewLink: string };
-    eu: { h1: string; metaTitle: string; metaDescription: string; intro: string; bullets: [string, string, string]; overviewLink: string };
+    spain: {
+      h1: string;
+      metaTitle: string;
+      metaDescription: string;
+      intro: string;
+      bullets: [string, string, string];
+      detail: string;
+      overviewLink: string;
+    };
+    eu: {
+      h1: string;
+      metaTitle: string;
+      metaDescription: string;
+      intro: string;
+      bullets: [string, string, string];
+      detail: string;
+      overviewLink: string;
+    };
   };
   pricing: {
     title: string;

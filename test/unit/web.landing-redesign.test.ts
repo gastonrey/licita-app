@@ -23,7 +23,9 @@ describe('landing page redesign — structure, design system, and a11y contracts
     expect(home.statusCode).toBe(200);
     expect(home.body).toContain('Bricolage+Grotesque');
     expect(home.body).toContain('Plus+Jakarta+Sans');
-    expect(home.body).toContain('JetBrains+Mono');
+    // Mono may stay as a system stack fallback for CWV; display face must still load.
+    expect(home.body).toMatch(/display=optional/);
+    expect(home.body).not.toMatch(/display=swap/);
 
     const cssRes = await get('/styles.css');
     expect(cssRes.statusCode).toBe(200);
