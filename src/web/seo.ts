@@ -13,6 +13,30 @@ export const OG_IMAGE_PATH = '/og.png';
 export const OG_IMAGE_WIDTH = 1200;
 export const OG_IMAGE_HEIGHT = 630;
 
+/** Square Organization logo — distinct from the 1200×630 social card. */
+export const LOGO_IMAGE_PATH = '/logo.png';
+export const LOGO_IMAGE_WIDTH = 512;
+export const LOGO_IMAGE_HEIGHT = 512;
+
+/** Public profiles only — never personal socials of the operator. */
+export const ORGANIZATION_SAME_AS = [
+  'https://github.com/gastonrey/licita-app',
+  'https://glama.ai/mcp/servers/gastonrey/licita-app',
+] as const;
+
+/**
+ * Sitemap lastmod (YYYY-MM-DD). Prefer BUILD_TIME / SOURCE_DATE_EPOCH when a
+ * deploy stamps them; otherwise the process start date. Stable within a process.
+ */
+export const SITEMAP_LASTMOD: string = (() => {
+  const stamped = process.env.BUILD_TIME || process.env.SOURCE_DATE_EPOCH;
+  if (stamped) {
+    const ms = /^\d+$/.test(stamped) ? Number(stamped) * (stamped.length <= 10 ? 1000 : 1) : Date.parse(stamped);
+    if (Number.isFinite(ms)) return new Date(ms).toISOString().slice(0, 10);
+  }
+  return new Date().toISOString().slice(0, 10);
+})();
+
 export function stripHtml(html: string): string {
   return html
     .replace(/<[^>]+>/g, ' ')
@@ -35,8 +59,41 @@ export function organizationLd(config: AppConfig, locale: LocaleCode): Record<st
     '@type': 'Organization',
     name: 'Relicita',
     url: absoluteUrl(config.baseUrl, '/'),
-    logo: absoluteUrl(config.baseUrl, OG_IMAGE_PATH),
+    logo: absoluteUrl(config.baseUrl, LOGO_IMAGE_PATH),
     description: t(locale, 'jsonLd.description'),
+    sameAs: [...ORGANIZATION_SAME_AS],
+  };
+}
+
+export type BreadcrumbCrumb = { name: string; path: string };
+
+/** Nested-route trail for crawlers. Home itself does not emit this. */
+export function breadcrumbLd(config: AppConfig, crumbs: BreadcrumbCrumb[]): Record<string, unknown> {
+  return {
+    '@type': 'BreadcrumbList',
+    itemListElement: crumbs.map((crumb, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: stripHtml(crumb.name),
+      item: absoluteUrl(config.baseUrl, crumb.path),
+    })),
+  };
+}
+
+export type HowToStep = { name: string; text: string };
+
+/** HowTo for the visible three-step decision workflow (HTML stripped). */
+export function howToLd(name: string, description: string, steps: HowToStep[]): Record<string, unknown> {
+  return {
+    '@type': 'HowTo',
+    name: stripHtml(name),
+    description: stripHtml(description),
+    step: steps.map((step, index) => ({
+      '@type': 'HowToStep',
+      position: index + 1,
+      name: stripHtml(step.name),
+      text: stripHtml(step.text),
+    })),
   };
 }
 
