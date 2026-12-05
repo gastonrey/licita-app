@@ -29,7 +29,7 @@ export const en: Locale = {
   home: {
     title: 'Public software contracts before re-tender',
     metaDescription:
-      'Relicita tells IT and cybersecurity SMEs which software and cyber public contracts will be re-tendered, who holds them today and when to move. Evidence from TED and PLACSP. Start free, no card.',
+      'Relicita shows IT and cyber SMEs which public software contracts will be re-tendered, who holds them, and when to move. TED and PLACSP evidence. Start free.',
     heroEyebrow: 'IT and cybersecurity SMEs',
     heroEyebrowTag: 'Evidence, not a guess',
     heroTitle: 'Before the tender is published, you already know which one it will be.',
@@ -187,6 +187,26 @@ export const en: Locale = {
     faq: {
       title: 'FAQ',
       items: {
+        whatRelicitaDoes: {
+          question: 'What does Relicita help me decide?',
+          answer:
+            'Where to focus next: which software and cybersecurity public contracts are approaching re-tender, who holds them today, and when the preparation window is still open — with the evidence behind each row.',
+        },
+        renewalSignal: {
+          question: 'What is a renewal signal?',
+          answer:
+            'A deterministic heuristic over historical awards and contract dates (duration end, framework ceiling, or buyer award cadence). It is an evidence-backed window to prepare — not an official tender publication date.',
+        },
+        tedVsPlacsp: {
+          question: 'What is TED vs PLACSP?',
+          answer:
+            '<strong>TED</strong> (Tenders Electronic Daily) is the EU award-notice feed Relicita indexes by default. <strong>PLACSP</strong> is Spanish public-sector procurement, ingested when that source is enabled. Each row names its source and links upstream when the notice URL is known.',
+        },
+        confidenceHonesty: {
+          question: 'Is confidence a probability?',
+          answer:
+            'No. Confidence is evidence strength (<code>low</code>, <code>medium</code>, or <code>high</code>), never a calibrated probability. Unknown source values stay null / Not reported — Relicita does not invent dates, amounts, or winners.',
+        },
         accountSubscription: {
           question: 'Do I need an account or subscription?',
           answerCreem:
@@ -486,7 +506,7 @@ export const en: Locale = {
   },
   jsonLd: {
     description:
-      'Relicita tells IT and cybersecurity SMEs which software and cyber public contracts will be re-tendered, who holds them today and when to move. Evidence from TED and PLACSP.',
+      'Relicita shows IT and cyber SMEs which public software contracts will be re-tendered, who holds them, and when to move. TED and PLACSP evidence.',
   },
   plans: {
     vat: 'Prices exclude VAT. Creem adds 21% at checkout (€39 + VAT = €47.19).',

@@ -97,7 +97,9 @@ describe('landing page redesign — structure, design system, and a11y contracts
       expect(doc.querySelector('.band-api'), `${c.url} API/MCP gateway band`).not.toBeNull();
       expect(doc.body.textContent).toContain(c.apiHeading);
       expect(doc.querySelector('.band-api a[href="/docs"]')).not.toBeNull();
-      expect(doc.querySelector('.band-api a[href="/mcp"]')).not.toBeNull();
+      // Human discovery links point at HTML surfaces; POST /mcp stays documented in copy.
+      expect(doc.querySelector('.band-api a[href="/mcp"]')).toBeNull();
+      expect(doc.body.textContent).toContain('POST /mcp');
       expect(doc.querySelector('.band-api a[href="/llms.txt"]')).not.toBeNull();
       expect(doc.querySelector('.band-api a[href="/openapi.json"]')).not.toBeNull();
       expect(doc.querySelector('#alta'), `${c.url} signup band`).not.toBeNull();

@@ -64,18 +64,127 @@ function jsonLd(html: string): { '@graph': Array<Record<string, unknown>> } {
 }
 
 describe('robots.txt Sitemap', () => {
-  it('declares the sitemap on the deployment origin', async () => {
+  it('declares the sitemap on the deployment origin and disallows the operator dashboard', async () => {
     const app = await webApp();
     const res = await app.inject({ method: 'GET', url: '/robots.txt' });
-    expect(res.body).toBe(`User-agent: *\nAllow: /\n\nSitemap: ${BASE}/sitemap.xml\n`);
+    expect(res.body).toBe(
+      `User-agent: *\nAllow: /\nDisallow: /dashboard\n\nSitemap: ${BASE}/sitemap.xml\n`,
+    );
+    expect(res.body).toContain('Disallow: /dashboard');
+    expect(res.body).toContain('Allow: /');
     await app.close();
   });
 
   it('falls back to a root-relative sitemap when BASE_URL is unset', async () => {
     const app = await webApp('');
     const res = await app.inject({ method: 'GET', url: '/robots.txt' });
-    expect(res.body).toBe('User-agent: *\nAllow: /\n\nSitemap: /sitemap.xml\n');
+    expect(res.body).toBe('User-agent: *\nAllow: /\nDisallow: /dashboard\n\nSitemap: /sitemap.xml\n');
     expect(res.body).not.toMatch(/eutendersai\.com/);
+    await app.close();
+  });
+});
+
+describe('P0 meta description length', () => {
+  it('keeps home and ES pricing meta descriptions in the ~150–160 SERP range', async () => {
+    const app = await webApp();
+    const cases = [
+      ['/', 150, 160],
+      ['/en', 150, 160],
+      ['/pricing', 150, 160],
+    ] as const;
+    for (const [path, min, max] of cases) {
+      const description = descriptionOf((await app.inject({ method: 'GET', url: path })).body);
+      expect(description.length, `${path} len=${description.length}`).toBeGreaterThanOrEqual(min);
+      expect(description.length, `${path} len=${description.length}`).toBeLessThanOrEqual(max);
+    }
+    // EN pricing was already healthy; keep it unique and within a sane SERP budget.
+    const enPricing = descriptionOf((await app.inject({ method: 'GET', url: '/en/pricing' })).body);
+    expect(enPricing.length).toBeGreaterThan(40);
+    expect(enPricing.length).toBeLessThanOrEqual(160);
+    await app.close();
+  });
+});
+
+describe('P0 homepage FAQPage breadth', () => {
+  it('exposes 4–6 decision/honesty FAQs in visible markup and matching FAQPage schema', async () => {
+    const app = await webApp();
+    for (const path of ['/', '/en']) {
+      const html = (await app.inject({ method: 'GET', url: path })).body;
+      const details = [...html.matchAll(/<details class="faq-item"/g)];
+      expect(details.length, path).toBeGreaterThanOrEqual(4);
+      expect(details.length, path).toBeLessThanOrEqual(6);
+
+      const graph = jsonLd(html);
+      const faq = graph['@graph'].find((node) => {
+        const type = node['@type'];
+        return type === 'FAQPage' || (Array.isArray(type) && type.includes('FAQPage'));
+      });
+      expect(faq, path).toBeDefined();
+      const entities = faq?.mainEntity as Array<{ name: string; acceptedAnswer: { text: string } }>;
+      expect(entities.length, path).toBe(details.length);
+      expect(entities.length, path).toBeGreaterThanOrEqual(4);
+      expect(entities.length, path).toBeLessThanOrEqual(6);
+
+      const blob = JSON.stringify(entities).toLowerCase();
+      expect(blob, path).toMatch(/renewal|renovaci/);
+      expect(blob, path).toMatch(/ted|placsp/);
+      expect(blob, path).toMatch(/confidence|confianza|probabilit|probabilidad/);
+      expect(blob, path).not.toMatch(/gaston|gmail|founder|telephone/i);
+      // Retention may remain, but must not be the only FAQ.
+      expect(entities.some((e) => /180/.test(e.acceptedAnswer.text) || /demo|email/i.test(e.name))).toBe(true);
+    }
+    await app.close();
+  });
+});
+
+describe('P0 human MCP links', () => {
+  it('points footer, developers CTA, and home discovery humans at HTML docs — not raw GET /mcp', async () => {
+    const app = await webApp();
+    for (const path of ['/', '/en', '/developers', '/en/developers']) {
+      const html = (await app.inject({ method: 'GET', url: path })).body;
+      // Footer MCP label must not deep-link humans into the protocol endpoint.
+      expect(html).not.toMatch(/<a href="\/mcp">/);
+      expect(html).not.toMatch(/<a href="\/en\/mcp">/);
+    }
+    const home = (await app.inject({ method: 'GET', url: '/' })).body;
+    expect(home).toMatch(/POST \/mcp/);
+    expect(home).toContain('href="/developers"');
+    expect(home).toContain('href="/docs"');
+
+    const developers = (await app.inject({ method: 'GET', url: '/developers' })).body;
+    expect(developers).toContain('href="/docs"');
+    expect(developers).toContain('href="/developers"');
+
+    const llms = (await app.inject({ method: 'GET', url: '/llms.txt' })).body;
+    expect(llms).toContain('POST /mcp');
+    await app.close();
+  });
+});
+
+describe('P0 MCP server card transport', () => {
+  it('aligns the live card transport label with streamable-HTTP / server.json', async () => {
+    const app = await webApp();
+    const card = (await app.inject({ method: 'GET', url: '/.well-known/mcp/server-card.json' })).json() as {
+      transports: string[];
+      url: string;
+      name: string;
+    };
+    expect(card.name).toBe('licita');
+    expect(card.url).toMatch(/\/mcp$/);
+    expect(card.transports).toContain('streamable-http');
+    expect(card.transports).not.toEqual(['sse']);
+
+    const docs = (await app.inject({ method: 'GET', url: '/docs' })).body;
+    expect(docs.toLowerCase()).toMatch(/streamable-http/);
+    // Docs must not claim the card is an SSE-only surface when the registry says streamable-http.
+    expect(docs).not.toMatch(/identity, SSE\b/);
+    expect(docs).not.toMatch(/identity, SSE URL/);
+
+    const server = JSON.parse(readFileSync('server.json', 'utf8')) as {
+      remotes: Array<{ type: string; url: string }>;
+    };
+    expect(server.remotes[0]?.type).toBe('streamable-http');
+    expect(server.remotes[0]?.url).toMatch(/\/mcp$/);
     await app.close();
   });
 });

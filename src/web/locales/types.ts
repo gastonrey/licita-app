@@ -156,6 +156,10 @@ export interface Locale {
     faq: {
       title: string;
       items: {
+        whatRelicitaDoes: FaqItemDict;
+        renewalSignal: FaqItemDict;
+        tedVsPlacsp: FaqItemDict;
+        confidenceHonesty: FaqItemDict;
         accountSubscription: FaqItemDict & { answerCreem: string };
         creditsAndKeys: FaqItemDict;
         usdcWallet: FaqItemDict;

@@ -43,7 +43,7 @@ Client config snippet for the live instance:
 Relicita is listed in MCP registries and directories for agent and human discovery:
 
 - **MCP registry manifest:** [`server.json`](./server.json) — streamable-HTTP at `https://api.eutendersai.com/mcp`.
-- **Static server card:** `/.well-known/mcp/server-card.json` (identity, SSE URL, all 11 tool schemas).
+- **Static server card:** `/.well-known/mcp/server-card.json` (identity, streamable-HTTP URL, all 11 tool schemas).
 - **Glama:** [glama.json](./glama.json) + [Glama server](https://glama.ai/mcp/servers) (badge).
 - **mcp.so:** [Relicita on mcp.so](https://mcp.so).
 - **x402 Bazaar:** paid 402s carry `extensions.bazaar`, so x402 facilitators catalog Relicita automatically. The Bazaar `serviceName` stays `Licita` so an existing catalog entry keeps the same id.

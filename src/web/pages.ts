@@ -295,7 +295,7 @@ function footer(locale: LocaleCode): string {
       <li><a href="${href(l, '/pricing')}">${t(l, 'footer.pricing')}</a></li>
       <li><a href="${href(l, '/developers')}">${t(l, 'nav.developers')}</a></li>
       <li><a href="${href(l, '/docs')}">${t(l, 'footer.docs')}</a></li>
-      <li><a href="${href(l, '/mcp')}">${t(l, 'footer.mcp')}</a></li>
+      <li><a href="${href(l, '/developers')}">${t(l, 'footer.mcp')}</a></li>
       <li><a href="${href(l, '/data')}">${t(l, 'footer.coverageAndMethodology')}</a></li>
     </ul>
   </div>
@@ -559,6 +559,22 @@ function homePage(config: AppConfig, locale: LocaleCode, demoStatus = false): st
   const vars = { email: CONTACT_EMAIL, year: String(new Date().getFullYear()) };
   const faqItems = [
     {
+      question: t(l, 'home.faq.items.whatRelicitaDoes.question'),
+      answer: t(l, 'home.faq.items.whatRelicitaDoes.answer'),
+    },
+    {
+      question: t(l, 'home.faq.items.renewalSignal.question'),
+      answer: t(l, 'home.faq.items.renewalSignal.answer'),
+    },
+    {
+      question: t(l, 'home.faq.items.tedVsPlacsp.question'),
+      answer: t(l, 'home.faq.items.tedVsPlacsp.answer'),
+    },
+    {
+      question: t(l, 'home.faq.items.confidenceHonesty.question'),
+      answer: t(l, 'home.faq.items.confidenceHonesty.answer'),
+    },
+    {
       question: t(l, 'home.faq.items.demoRetention.question'),
       answer: t(l, 'home.faq.items.demoRetention.answer'),
     },
@@ -678,7 +694,7 @@ ${workflowSteps}
       <ul class="discovery-ledger">
         <li><a href="/llms.txt"><code>GET /llms.txt</code></a></li>
         <li><a href="/openapi.json"><code>GET /openapi.json</code></a></li>
-        <li><a href="/mcp"><code>POST /mcp</code></a></li>
+        <li><a href="/docs"><code>POST /mcp</code></a></li>
         <li><a href="/v1/demo"><code>GET /v1/demo</code></a></li>
         <li><a href="/docs"><code>/docs</code></a></li>
       </ul>
@@ -718,10 +734,14 @@ ${workflowSteps}
       <p class="muted"><a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a></p>
     </div>
     <div class="faq-list">
-      <details class="faq-item" open>
-        <summary>${faqItems[0].question}<span class="chev" aria-hidden="true">▾</span></summary>
-        <p class="answer">${faqItems[0].answer}</p>
-      </details>
+${faqItems
+  .map(
+    (item, index) => `      <details class="faq-item"${index === 0 ? ' open' : ''}>
+        <summary>${item.question}<span class="chev" aria-hidden="true">▾</span></summary>
+        <p class="answer">${item.answer}</p>
+      </details>`,
+  )
+  .join('\n')}
     </div>
   </div>
 </section>
@@ -890,8 +910,8 @@ a per-call proof. Buy credits via <code>billing_purchase_credits</code> and chec
 discovery info via <code>extensions.bazaar</code> on the 402 <code>PAYMENT-REQUIRED</code>, so x402
 facilitators can catalog Relicita in Bazaar search (method, input/output examples, input schema).</li>
 <li><strong>Server card</strong> — static MCP server card at
-<a href="/.well-known/mcp/server-card.json">/.well-known/mcp/server-card.json</a>: identity, SSE
-transport URL and the 11 tools with descriptions and input schemas, for directory crawlers that prefer
+<a href="/.well-known/mcp/server-card.json">/.well-known/mcp/server-card.json</a>: identity,
+streamable-HTTP transport URL and the 11 tools with descriptions and input schemas, for directory crawlers that prefer
 a static card over a live scan.</li>
 <li><strong>How a facilitator catalogs Relicita</strong> — hit <code>GET /v1/pricing</code> (free) for
 the ladder, then any paid call; the 402 requirement carries <code>extensions.bazaar</code> and the
@@ -1061,7 +1081,7 @@ ${lines}
 - Streamable-HTTP at POST /mcp (transport is free; tools priced like their REST equivalents).
   Tools: search_tenders, get_tender, get_company, get_company_awards, get_company_opportunities,
   get_buyer_history, get_renewals, get_pricing, research, billing_get_balance, billing_purchase_credits.
-- Static server card: /.well-known/mcp/server-card.json (identity, SSE URL, tool schemas).
+- Static server card: /.well-known/mcp/server-card.json (identity, streamable-HTTP URL, tool schemas).
 - Every tool accepts optional payment_token — the base64 payment payload (same value a REST client
   sends as PAYMENT-SIGNATURE). Unpaid calls return {"payment_required": true, "price_usd": ...,
   "how_to_pay": {...}} with isError=false (parse as data, then pay + retry with payment_token).
@@ -1452,7 +1472,7 @@ function serverCard(config: AppConfig): Record<string, unknown> {
     description:
       'Relicita — public procurement intelligence for AI agents: EU tenders, renewal signals, company opportunities and buyer activity. Pay per call with USDC via x402. Machine id: licita.',
     url: absoluteUrl(config.apiBaseUrl ?? config.baseUrl, '/mcp'),
-    transports: ['sse'],
+    transports: ['streamable-http'],
     tools: SERVER_CARD_TOOLS,
   };
 }
@@ -1549,7 +1569,7 @@ function developersPage(config: AppConfig, locale: LocaleCode): string {
     `
 <h1>${t(l, 'developersPage.h1')}</h1>
 <p>${t(l, 'developersPage.intro')}</p>
-<p class="btn-group"><a class="btn" href="/docs">${t(l, 'developersPage.docsCta')}</a><a class="btn btn-secondary" href="/mcp">${t(l, 'developersPage.mcpCta')}</a></p>
+<p class="btn-group"><a class="btn" href="/docs">${t(l, 'developersPage.docsCta')}</a><a class="btn btn-secondary" href="/docs">${t(l, 'developersPage.mcpCta')}</a></p>
 <p class="muted">${t(l, 'home.developers.body')}</p>
 <h2>${t(l, 'developersPage.ladderTitle')}</h2>
 <p><strong>${t(l, 'home.pricing.cards.research.plan')}</strong> — ${t(l, 'home.pricing.cards.research.desc')} <span class="tag">${t(l, 'home.pricing.cards.research.tag')}</span> ${t(l, 'home.pricing.cards.research.amountN', vars)}</p>
@@ -1718,7 +1738,7 @@ export function registerWeb(app: FastifyInstance, config: AppConfig): void {
   app.get('/llms.txt', async (_req, reply) => reply.type('text/plain; charset=utf-8').send(llmsTxt(config)));
   app.get('/robots.txt', async (_req, reply) =>
     reply.type('text/plain; charset=utf-8').send(
-      `User-agent: *\nAllow: /\n\nSitemap: ${absoluteUrl(config.baseUrl, '/sitemap.xml')}\n`,
+      `User-agent: *\nAllow: /\nDisallow: /dashboard\n\nSitemap: ${absoluteUrl(config.baseUrl, '/sitemap.xml')}\n`,
     ),
   );
   app.get('/og.png', async (_req, reply) => reply.type('image/png').send(OG_PNG));
