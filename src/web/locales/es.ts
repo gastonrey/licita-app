@@ -181,7 +181,7 @@ export const es: Locale = {
       title: 'Cobertura y metodología',
       body: 'La cobertura es más fuerte en las verticales indexadas de IT, software y ciber. Consulta <a href="/data">el alcance de fuentes y la metodología</a> para ver las fuentes activadas, los rangos de fechas y la última ingesta con éxito. Cada hallazgo lleva una referencia de fuente y un enlace al origen cuando se conoce.',
       dataLinks:
-        '<a href="/data/spain">España (PLACSP)</a> · <a href="/data/eu">UE (TED)</a> · <a href="/data">Resumen de datos</a>',
+        '<a href="/data/spain">España (PLACSP)</a> · <a href="/data/eu">UE (TED)</a> · <a href="/data">Resumen de datos</a> · <a href="/glossary">Glosario</a> · <a href="/guides/prioritize-public-it-renewals">Cómo priorizar renovaciones IT</a>',
     },
     developers: {
       title: 'Para desarrolladores',
@@ -637,5 +637,52 @@ export const es: Locale = {
     docsCta: 'Leer la documentación',
     mcpCta: 'Servidor MCP',
     ladderTitle: 'Pago por llamada',
+  },
+  glossary: {
+    title: 'Glosario de contratación para renovaciones IT',
+    metaTitle: 'Glosario: CPV, NUTS, renovaciones',
+    metaDescription:
+      'Definiciones claras de CPV 48/72, regiones NUTS, acuerdos marco y tipos de señal de renovación de Relicita — con honestidad, sin inventar cobertura.',
+    intro:
+      'Definiciones breves que profesionales y agentes reutilizan al leer filas de Relicita. Priman los términos de TED y PLACSP cuando difieren; Relicita nunca inventa valores ausentes.',
+    body: `
+<h2>CPV 48 — paquetes de software y sistemas de información</h2>
+<p>La división <strong>48</strong> del Vocabulario Común de Contratos Públicos cubre paquetes de software y sistemas de información. El foco pyme IT de Relicita suele filtrar adjudicaciones y renovaciones con prefijos CPV de esta familia cuando el anuncio de origen los informa. Si el CPV falta en origen, Relicita lo deja en null / <strong>No consta</strong>.</p>
+<h2>CPV 72 — servicios de TI</h2>
+<p>La división <strong>72</strong> cubre servicios de TI: consultoría, desarrollo, soporte y afines. Muchos contratos públicos de software y ciber están aquí o en divisiones IT vecinas. Los filtros de prefijo en el <a href="/radar">Radar</a> y la API usan el CPV publicado; no reclasifican anuncios.</p>
+<h2>Códigos de región NUTS</h2>
+<p>Los códigos <strong>NUTS</strong> (Nomenclatura de Unidades Territoriales Estadísticas) ubican compradores y adjudicaciones (por ejemplo ES511). Relicita guarda la región cuando la fuente la aporta. Los campos vacíos siguen vacíos: no se infieren del nombre del órgano.</p>
+<h2>Acuerdo marco</h2>
+<p>Un <strong>acuerdo marco</strong> fija condiciones (a menudo un tope de valor y una duración) bajo las que se pueden adjudicar pedidos. Relicita puede mostrar señales de renovación por caducidad de marco cuando adjudicaciones y fechas históricas implican una ventana abierta. Los importes de marco en origen son techos, no gasto demostrado.</p>
+<h2>Tipos de señal de renovación</h2>
+<p>Relicita emite tres tipos de heurística determinista sobre adjudicaciones históricas:</p>
+<ul>
+<li><code>duration_expiry</code> — la duración del contrato sugiere una ventana de nueva licitación aún abierta.</li>
+<li><code>framework_expiry</code> — el calendario del acuerdo marco implica una ventana próxima o abierta.</li>
+<li><code>recurrence</code> — la cadencia de adjudicaciones del órgano implica un ciclo probable, sin afirmar una probabilidad de ganar.</li>
+</ul>
+<p>La confianza es fuerza de la evidencia (<code>low</code> | <code>medium</code> | <code>high</code>), nunca una probabilidad calibrada. Método completo: <a href="/methodology">metodología</a>.</p>
+<h2>Siguiente lectura</h2>
+<p>Aplica estos términos en la guía pilar <a href="/guides/prioritize-public-it-renewals">Cómo priorizar renovaciones IT públicas</a>, revisa muestras con forma real en el <a href="/radar">Radar</a> o abre misiones de agente en <a href="/use-cases">Casos de uso</a>.</p>`,
+  },
+  guidePrioritize: {
+    title: 'Cómo priorizar renovaciones IT públicas',
+    metaTitle: 'Priorizar renovaciones IT públicas',
+    metaDescription:
+      'Guía pilar para pymes de software y ciber: detectar ventanas de renovación, inspeccionar adjudicatarios con evidencia y enfocar la siguiente oferta — sin inventar coberturas.',
+    intro:
+      'Los portales públicos entierran el momento. Esta guía explica cómo Relicita ayuda a un profesional a decidir dónde enfocar la siguiente actividad de contratación — con señales deterministas de renovación y evidencia de origen.',
+    body: `
+<h2>1. Empieza por la decisión, no por cada anuncio</h2>
+<p>El trabajo es elegir qué cuentas de software, IT o ciberseguridad merecen preparación antes de que se publique una nueva licitación. Relicita indexa anuncios de adjudicación TED por defecto y PLACSP cuando esa fuente está activada. No declara un porcentaje fijo de cobertura nacional ni inventa compradores, importes o fechas ausentes.</p>
+<h2>2. Detecta contratos que entran en ventana de renovación</h2>
+<p>Usa el <a href="/radar">Radar</a> o <code>GET /v1/renewals</code> para listar señales con ventana abierta. Cada señal lleva un tipo (<code>duration_expiry</code>, <code>framework_expiry</code> o <code>recurrence</code>), una etiqueta de confianza como fuerza de evidencia y un objeto basis. Las definiciones están en el <a href="/glossary">glosario</a> y la <a href="/methodology">metodología</a>.</p>
+<h2>3. Inspecciona al adjudicatario y el anuncio de origen</h2>
+<p>En cada candidato, lee quién tiene el contrato hoy, el importe publicado, la ventana y <code>meta.provenance</code> (<code>source</code>, <code>source_ref</code>, <code>url</code>). Prefiere citar la URL TED o PLACSP. Si un campo faltaba en origen, mantén <strong>No consta</strong>: no rellenes huecos para un argumentario comercial.</p>
+<h2>4. Ordena el foco del equipo o del agente</h2>
+<p>Prioriza filas con ventana abierta, mayor confianza porque hay más tipos de evidencia, y CPV/zona alineados con tu oferta. Conecta los mismos sobres a agentes vía <a href="/use-cases">casos de uso</a> y la superficie de <a href="/developers">desarrolladores</a>. Comprobación gratuita de formas: <a href="/v1/demo">GET /v1/demo</a>.</p>
+<h2>5. Lo que esta guía se niega a afirmar</h2>
+<p>Relicita no predice probabilidad de ganar, no inventa tamaños de índice ni sustituye la revisión legal del anuncio oficial. Las señales de renovación son heurísticas deterministas sobre adjudicaciones públicas históricas. Cita las fuentes de origen al republicar.</p>
+<p class="muted"><a href="/glossary">Glosario</a> · <a href="/radar">Radar</a> · <a href="/use-cases/renewals-forecasting">Caso de uso de renovaciones</a> · <a href="/data">Resumen de datos</a></p>`,
   },
 };

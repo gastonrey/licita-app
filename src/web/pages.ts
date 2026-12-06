@@ -16,8 +16,15 @@ import { homeScript, radarScript, signupScript } from './preview-script.js';
 import { OG_PNG } from './og-image.js';
 import { LOGO_PNG } from './logo-image.js';
 import {
+  OG_HOME_PNG,
+  OG_PRICING_PNG,
+  OG_RADAR_PNG,
+  OG_VARIANT_PATHS,
+  ogImageAltForPath,
+  resolveOgImagePath,
+} from './og-variants.js';
+import {
   OG_IMAGE_HEIGHT,
-  OG_IMAGE_PATH,
   OG_IMAGE_WIDTH,
   SITE_DESCRIPTION,
   SITEMAP_LASTMOD,
@@ -87,7 +94,9 @@ function pageMeta(
   }
   const desc = escapeAttr(description ?? SITE_DESCRIPTION);
   const socialTitle = escapeAttr(`${title} — Relicita`);
-  const image = escapeAttr(absoluteUrl(config.baseUrl, OG_IMAGE_PATH));
+  const ogPath = resolveOgImagePath(path);
+  const image = escapeAttr(absoluteUrl(config.baseUrl, ogPath));
+  const imageAlt = escapeAttr(ogImageAltForPath(path));
   lines.push(
     '<meta property="og:type" content="website">',
     '<meta property="og:site_name" content="Relicita">',
@@ -98,11 +107,12 @@ function pageMeta(
     `<meta property="og:image:type" content="image/png">`,
     `<meta property="og:image:width" content="${OG_IMAGE_WIDTH}">`,
     `<meta property="og:image:height" content="${OG_IMAGE_HEIGHT}">`,
-    '<meta property="og:image:alt" content="Relicita">',
+    `<meta property="og:image:alt" content="${imageAlt}">`,
     '<meta name="twitter:card" content="summary_large_image">',
     `<meta name="twitter:title" content="${socialTitle}">`,
     `<meta name="twitter:description" content="${desc}">`,
     `<meta name="twitter:image" content="${image}">`,
+    `<meta name="twitter:image:alt" content="${imageAlt}">`,
     `<meta name="description" content="${desc}">`,
   );
   return lines.join('\n');
@@ -191,7 +201,7 @@ function nav(locale: LocaleCode, path: string, withSwitch: boolean, search = '')
 <header class="site-header">
 <div class="header-bar">
 <a class="site-brand" href="${href(l, '/')}">${BRAND_MARK_SVG}<span>${t(l, 'nav.brand')}</span></a>
-<nav class="site-nav" id="primary-nav" aria-label="${t(l, 'nav.navLabel')}"><a href="${href(l, '/')}">${t(l, 'nav.home')}</a><a href="${href(l, '/radar')}">${t(l, 'nav.radar')}</a><a href="${href(l, '/pricing')}">${t(l, 'nav.pricing')}</a><a href="${href(l, '/data')}">${t(l, 'nav.coverageAndMethodology')}</a><a href="${href(l, '/developers')}">${t(l, 'nav.developers')}</a></nav>
+<nav class="site-nav" id="primary-nav" aria-label="${t(l, 'nav.navLabel')}"><a href="${href(l, '/')}">${t(l, 'nav.home')}</a><a href="${href(l, '/radar')}">${t(l, 'nav.radar')}</a><a href="${href(l, '/use-cases')}">${t(l, 'nav.useCases')}</a><a href="${href(l, '/pricing')}">${t(l, 'nav.pricing')}</a><a href="${href(l, '/data')}">${t(l, 'nav.coverageAndMethodology')}</a><a href="${href(l, '/developers')}">${t(l, 'nav.developers')}</a></nav>
 <button class="burger" id="burger" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="${t(l, 'nav.toggleMenu')}">☰</button>
 <span class="header-cta"><a class="btn btn-sm" href="${href(l, '/#alta')}">${t(l, 'nav.requestDemo')}</a></span>${switcher}
 </div>
@@ -300,6 +310,8 @@ function footer(locale: LocaleCode): string {
       <li><a href="${href(l, '/radar')}">${t(l, 'nav.radar')}</a></li>
       <li><a href="${href(l, '/use-cases')}">${t(l, 'footer.useCases')}</a></li>
       <li><a href="${href(l, '/use-cases/tender-intelligence')}">${t(l, 'footer.tenderIntelligence')}</a></li>
+      <li><a href="${href(l, '/glossary')}">${t(l, 'glossary.title')}</a></li>
+      <li><a href="${href(l, '/guides/prioritize-public-it-renewals')}">${t(l, 'guidePrioritize.metaTitle')}</a></li>
       <li><a href="${href(l, '/pricing')}">${t(l, 'footer.pricing')}</a></li>
       <li><a href="${href(l, '/developers')}">${t(l, 'nav.developers')}</a></li>
       <li><a href="${href(l, '/docs')}">${t(l, 'footer.docs')}</a></li>
@@ -328,7 +340,7 @@ function footer(locale: LocaleCode): string {
 <div class="footer-bottom">
   <span>${t(l, 'footer.copyright', { year })}</span>
   <span>${t(l, 'footer.provenance')}</span>
-  <span class="footer-machine"><a href="${href(l, '/llms.txt')}">llms.txt</a> · <a href="${href(l, '/openapi.json')}">OpenAPI</a> · <a href="${href(l, '/v1/pricing')}">/v1/pricing</a></span>
+  <span class="footer-machine"><a href="${href(l, '/llms.txt')}">llms.txt</a> · <a href="${href(l, '/llms-full.txt')}">llms-full.txt</a> · <a href="${href(l, '/openapi.json')}">OpenAPI</a> · <a href="${href(l, '/v1/pricing')}">/v1/pricing</a></span>
 </div>
 </footer>`;
 }
@@ -1169,15 +1181,17 @@ ${lines}
    PAYMENTS_MODE=dev and NODE_ENV is not production — it is NOT available in production (the path 404s).
 
 ## Discovery
-- /llms.txt (this file), /openapi.json (OpenAPI 3.1), /v1/pricing (machine-readable price ladder +
-  payment flow), /docs (human docs), /pricing (price table), /mcp (MCP endpoint),
-  /.well-known/mcp/server-card.json (MCP server card)
+- /llms.txt (this file), /llms-full.txt (expanded human/citation index; additive), /openapi.json
+  (OpenAPI 3.1), /v1/pricing (machine-readable price ladder + payment flow), /docs (human docs),
+  /pricing (price table), /mcp (MCP endpoint), /.well-known/mcp/server-card.json (MCP server card)
 - Paid 402s carry extensions.bazaar (x402 Bazaar discovery extension) so facilitators catalog Relicita.
   The published Bazaar serviceName stays "Licita" so existing catalog entries keep the same id.
 - Use cases: /use-cases (index) and /use-cases/tender-intelligence, /use-cases/company-research,
   /use-cases/buyer-intelligence, /use-cases/renewals-forecasting — agent missions with the exact
   endpoints, costs and real response shapes.
 - Data: /data (overview), /data/spain (PLACSP Spain), /data/eu (TED EU) — sources, coverage, examples.
+- Content cluster: /glossary (CPV/NUTS/framework/renewal terms), /guides/prioritize-public-it-renewals
+  (decision pillar), /methodology (heuristics + confidence honesty).
 
 ## Response envelope
 - Success: {"data": ..., "meta": {"request_id", "price_usd", "paid", "provenance": [...]}}.
@@ -1196,6 +1210,80 @@ ${lines}
 - Rate limit: 60 requests/min per client; over limit → 429 with retry-after.
 - ToS / attribution: reuse the data per the upstream sources' terms (TED and PLACSP) and attribute
   the source when republishing. See /docs.
+`;
+}
+
+/** Expanded citation/discovery index. Additive to /llms.txt — does not replace it. */
+function llmsFullTxt(config: AppConfig): string {
+  const base = absoluteUrl(config.baseUrl, '/');
+  return `# Relicita — expanded discovery index (llms-full.txt)
+
+Product brand: Relicita. Machine id: licita. Public host remains the configured BASE_URL
+(currently eutendersai.com in production). This file is an additive map for agents and
+answer engines. Prefer /llms.txt for payment, MCP tools, and response-envelope contracts.
+
+## Canonical short onboarding
+- ${absoluteUrl(config.baseUrl, '/llms.txt')}
+
+## Human docs and trust
+- ${absoluteUrl(config.baseUrl, '/docs')} — developer docs (English, single-locale)
+- ${absoluteUrl(config.baseUrl, '/methodology')} — deterministic renewals + confidence honesty
+- ${absoluteUrl(config.baseUrl, '/security')} — security posture (no invented certifications)
+- ${absoluteUrl(config.baseUrl, '/privacy')} · ${absoluteUrl(config.baseUrl, '/terms')} · ${absoluteUrl(config.baseUrl, '/status')}
+- ${absoluteUrl(config.baseUrl, '/.well-known/security.txt')} — RFC 9116 contact + policy
+
+## Decision content cluster
+- ${absoluteUrl(config.baseUrl, '/glossary')} — CPV 48/72, NUTS, framework agreements, renewal signal types
+- ${absoluteUrl(config.baseUrl, '/guides/prioritize-public-it-renewals')} — pillar: prioritize public IT renewals
+- ${absoluteUrl(config.baseUrl, '/radar')} — human renewal radar
+- ${absoluteUrl(config.baseUrl, '/use-cases')} — agent missions index
+- ${absoluteUrl(config.baseUrl, '/use-cases/tender-intelligence')}
+- ${absoluteUrl(config.baseUrl, '/use-cases/company-research')}
+- ${absoluteUrl(config.baseUrl, '/use-cases/buyer-intelligence')}
+- ${absoluteUrl(config.baseUrl, '/use-cases/renewals-forecasting')}
+
+## Data sources (no fabricated coverage counts)
+- ${absoluteUrl(config.baseUrl, '/data')} — overview
+- ${absoluteUrl(config.baseUrl, '/data/eu')} — TED
+- ${absoluteUrl(config.baseUrl, '/data/spain')} — PLACSP when enabled
+
+## Machine contracts
+- ${absoluteUrl(config.baseUrl, '/openapi.json')}
+- ${absoluteUrl(config.baseUrl, '/v1/pricing')}
+- ${absoluteUrl(config.apiBaseUrl ?? config.baseUrl, '/mcp')} — Streamable-HTTP MCP (POST)
+- ${absoluteUrl(config.apiBaseUrl ?? config.baseUrl, '/.well-known/mcp/server-card.json')}
+- ${absoluteUrl(config.baseUrl, '/v1/demo')} — free labeled sample
+
+## Honesty
+Nulls are never fabricated. Renewal confidence is evidence strength (low|medium|high), not a
+probability. Cite upstream TED/PLACSP URLs from meta.provenance when republishing.
+
+Site root: ${base}
+`;
+}
+
+function robotsTxt(config: AppConfig): string {
+  return `# Relicita robots.txt
+# AI crawlers (GPTBot, Google-Extended, ClaudeBot, and similar): open by default.
+# No Restrict / Disallow stanzas for those agents until an explicit product decision.
+# Operator UI stays out of the index via Disallow + page-level noindex.
+
+User-agent: *
+Allow: /
+Disallow: /dashboard
+
+Sitemap: ${absoluteUrl(config.baseUrl, '/sitemap.xml')}
+`;
+}
+
+function securityTxt(config: AppConfig): string {
+  const expires = new Date();
+  expires.setUTCFullYear(expires.getUTCFullYear() + 1);
+  return `Contact: mailto:${CONTACT_EMAIL}
+Policy: ${absoluteUrl(config.baseUrl, '/security')}
+Preferred-Languages: es, en
+Canonical: ${absoluteUrl(config.baseUrl, '/.well-known/security.txt')}
+Expires: ${expires.toISOString()}
 `;
 }
 
@@ -1597,12 +1685,56 @@ const SITEMAP_PATHS = [
   '/data',
   '/data/spain',
   '/data/eu',
+  '/glossary',
+  '/guides/prioritize-public-it-renewals',
   '/pricing',
   '/radar',
   '/developers',
   '/docs',
   ...TRUST_SLUGS.map((slug) => `/${slug}`),
 ];
+
+function glossaryPage(config: AppConfig, locale: LocaleCode): string {
+  const l = locale;
+  const path = href(l, '/glossary');
+  return page(
+    l,
+    t(l, 'glossary.metaTitle'),
+    `\n<h1>${t(l, 'glossary.title')}</h1>\n<p class="muted">${t(l, 'glossary.intro')}</p>${t(l, 'glossary.body')}`,
+    {
+      config,
+      path,
+      description: t(l, 'glossary.metaDescription'),
+      graph: [
+        breadcrumbLd(config, [
+          { name: t(l, 'nav.home'), path: href(l, '/') },
+          { name: t(l, 'glossary.title'), path },
+        ]),
+      ],
+    },
+  );
+}
+
+function guidePrioritizePage(config: AppConfig, locale: LocaleCode): string {
+  const l = locale;
+  const path = href(l, '/guides/prioritize-public-it-renewals');
+  return page(
+    l,
+    t(l, 'guidePrioritize.metaTitle'),
+    `\n<h1>${t(l, 'guidePrioritize.title')}</h1>\n<p class="muted">${t(l, 'guidePrioritize.intro')}</p>${t(l, 'guidePrioritize.body')}`,
+    {
+      config,
+      path,
+      description: t(l, 'guidePrioritize.metaDescription'),
+      graph: [
+        breadcrumbLd(config, [
+          { name: t(l, 'nav.home'), path: href(l, '/') },
+          { name: t(l, 'guidePrioritize.title'), path },
+        ]),
+      ],
+    },
+  );
+}
 
 /**
  * Sitemap (spec DR3 + R3): every human pair contributes its own <url> carrying
@@ -1854,14 +1986,39 @@ export function registerWeb(app: FastifyInstance, config: AppConfig): void {
   app.get('/en/', async (_req, reply) => reply.redirect('/en', 301));
   app.get('/es', async (req, reply) => reply.redirect(req.url.replace(/^\/es(?=\/|$)/, '') || '/', 301));
   app.get('/es/*', async (req, reply) => reply.redirect(req.url.replace(/^\/es(?=\/|$)/, '') || '/', 301));
+  app.get('/glossary', async (_req, reply) =>
+    reply.type('text/html; charset=utf-8').send(glossaryPage(config, 'es')),
+  );
+  app.get('/en/glossary', async (_req, reply) =>
+    reply.type('text/html; charset=utf-8').send(glossaryPage(config, 'en')),
+  );
+  app.get('/guides/prioritize-public-it-renewals', async (_req, reply) =>
+    reply.type('text/html; charset=utf-8').send(guidePrioritizePage(config, 'es')),
+  );
+  app.get('/en/guides/prioritize-public-it-renewals', async (_req, reply) =>
+    reply.type('text/html; charset=utf-8').send(guidePrioritizePage(config, 'en')),
+  );
   app.get('/llms.txt', async (_req, reply) => reply.type('text/plain; charset=utf-8').send(llmsTxt(config)));
+  app.get('/llms-full.txt', async (_req, reply) =>
+    reply.type('text/plain; charset=utf-8').send(llmsFullTxt(config)),
+  );
   app.get('/robots.txt', async (_req, reply) =>
-    reply.type('text/plain; charset=utf-8').send(
-      `User-agent: *\nAllow: /\nDisallow: /dashboard\n\nSitemap: ${absoluteUrl(config.baseUrl, '/sitemap.xml')}\n`,
-    ),
+    reply.type('text/plain; charset=utf-8').send(robotsTxt(config)),
+  );
+  app.get('/.well-known/security.txt', async (_req, reply) =>
+    reply.type('text/plain; charset=utf-8').send(securityTxt(config)),
   );
   app.get('/og.png', async (_req, reply) =>
     reply.header('Cache-Control', STATIC_ASSET_CACHE).type('image/png').send(OG_PNG),
+  );
+  app.get(OG_VARIANT_PATHS.home, async (_req, reply) =>
+    reply.header('Cache-Control', STATIC_ASSET_CACHE).type('image/png').send(OG_HOME_PNG),
+  );
+  app.get(OG_VARIANT_PATHS.pricing, async (_req, reply) =>
+    reply.header('Cache-Control', STATIC_ASSET_CACHE).type('image/png').send(OG_PRICING_PNG),
+  );
+  app.get(OG_VARIANT_PATHS.radar, async (_req, reply) =>
+    reply.header('Cache-Control', STATIC_ASSET_CACHE).type('image/png').send(OG_RADAR_PNG),
   );
   app.get('/logo.png', async (_req, reply) =>
     reply.header('Cache-Control', STATIC_ASSET_CACHE).type('image/png').send(LOGO_PNG),

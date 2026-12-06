@@ -143,6 +143,7 @@ describe('web.locales — resolver href()', () => {
       '/v1/demo',
       '/mcp',
       '/llms.txt',
+      '/llms-full.txt',
       '/openapi.json',
       '/styles.css',
       '/sitemap.xml',
