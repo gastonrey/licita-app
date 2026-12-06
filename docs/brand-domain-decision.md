@@ -1,8 +1,19 @@
-# Brand / domain decision (P2.1) — blocker for the user
+# Brand / domain decision (P2.1)
 
-**Status:** decision required. No DNS or production-host migration was performed in code.
+**Status:** decided / recorded — **2026-12-06** (Europe/Madrid).
 
-## Current state (intentional)
+## Decision
+
+| Choice | Outcome |
+|---|---|
+| Public host | Keep **eutendersai.com** (and `api.eutendersai.com`) as the permanent public host for **EU** (not Spain-only) reach |
+| Product brand | **Relicita** remains the product brand (UI, titles, JSON-LD `Organization.name`) |
+| Domain migration | **No** DNS / 301 migration to a `relicita.` domain |
+| Machine / catalog ids | Unchanged — see table below |
+
+Entity annotation for listings and schema: “Relicita on eutendersai.com”.
+
+## Recorded state (intentional)
 
 | Layer | Value |
 |---|---|
@@ -12,20 +23,24 @@
 | MCP / registry machine ids | `licita`, `io.github.gastonrey/licita-app` |
 | x402 Bazaar `serviceName` | `Licita` (catalog stability) |
 
-Code keeps Relicita naming in human copy and schema. Canonicals and OG URLs continue to follow runtime `BASE_URL` (production: eutendersai.com). Nothing retargets to a speculative `relicita.` TLD.
+Code keeps Relicita naming in human copy and schema. Canonicals and OG URLs continue to follow runtime `BASE_URL` (production: eutendersai.com). Do **not** retarget production DNS, certificates, or canonical hosts to a speculative `relicita.` TLD.
 
-## Decision the user must make
+## Alternatives considered (not chosen)
 
-Choose one preferred public host strategy before any DNS / 301 work:
+1. ~~Acquire and migrate to a `relicita.` domain with a planned 301 map from eutendersai.com~~ — rejected.
+2. ~~Dual-brand period with a later cutover date~~ — not needed; brand + host split is permanent.
 
-1. **Keep eutendersai.com** as the permanent public host and treat Relicita as the brand-only name (entity annotation: “Relicita on eutendersai.com”).
-2. **Acquire and migrate** to a `relicita.` domain with a planned 301 map from eutendersai.com (and update `BASE_URL`, sitemap, Search Console, MCP directory URLs, Glama listing).
-3. **Dual-brand period** with explicit messaging (“Relicita · eutendersai.com”) and a later cutover date.
+## Related ops (out of scope for this decision PR)
 
-Until that choice is recorded and approved, do **not** change production DNS, certificates, or canonical hosts.
+These remain separate operator workstreams; this doc only notes status:
+
+| Workstream | Doc | Status |
+|---|---|---|
+| Google Search Console claim / sitemap | `docs/search-console-checklist.md` | Ops-only checklist; properties not claimed from this PR |
+| MCP directory submissions (mcp.so, Smithery, awesome-mcp-servers) | `docs/mcp-directory-metadata.md` | Metadata ready; Glama already live; remaining submissions are maintainer ops |
 
 ## Safe prep already in repo
 
 - Human titles / OG site_name / Organization name use Relicita.
 - Machine ids and Bazaar serviceName unchanged (discovery contract).
-- This document is the checklist gate for any future host migration PR.
+- This document is the gate: host migration PRs are **not** authorized while this decision stands.
