@@ -82,6 +82,7 @@ Optional with prod defaults (override in `.env` to change):
 | `LOG_LEVEL` | `info` | `debug` for verbose JSON logs |
 | `TRUST_PROXY` | `true` | keep `true` behind a reverse proxy |
 | `RATE_LIMIT_MAX_KEYS` | `10000` | in-memory rate limiter bucket size |
+| `RATE_LIMIT_DENY_IPS` | _(empty)_ | soft denylist of client IPs (comma-separated); immediate 429 |
 | `INGEST_MONTHS` | `24` | harvest window in months |
 | `INGEST_ON_BOOT` | `true` | arms the daily scheduler (first run at `INGEST_CRON_HOUR`) |
 | `INGEST_CRON_HOUR` | `4` | UTC hour of the daily ingest |

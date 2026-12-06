@@ -133,6 +133,7 @@ missing/invalid variable (`src/config.validate.ts`, called from `src/index.ts`).
 | `LOG_LEVEL` | `info` | `error`/`info`/`debug` for structured JSON logs |
 | `TRUST_PROXY` | `false` | `true`/`false`/hop count → Fastify `trustProxy`. Set `true` only behind a reverse proxy |
 | `RATE_LIMIT_MAX_KEYS` | `10000` | Max distinct client keys tracked by the in-memory rate limiter |
+| `RATE_LIMIT_DENY_IPS` | _(empty)_ | Soft denylist of client IPs (comma/whitespace-separated); immediate 429 |
 | `PAYMENTS_MODE` | `dev` | `dev` = built-in HMAC faucet; `x402` = real facilitator seam (see Payments) |
 | `PAY_HMAC_SECRET` | **required in dev mode** | HMAC secret signing dev payment tokens |
 | `OPERATOR_KEY` | **required always** | Header `x-operator-key` required by `GET /v1/stats` |
@@ -441,11 +442,15 @@ runtime route.
 - **Faucet gating.** `POST /v1/dev-faucet` exists only when
   `PAYMENTS_MODE=dev` AND `NODE_ENV != 'production'`; otherwise no route is
   registered at all (generic 404 — the faucet is undiscoverable).
-- **Rate limit:** 60 req/min per client (in-memory token bucket; key = payment
-  proof hash when present, else client IP). The bucket map is bounded
-  (`RATE_LIMIT_MAX_KEYS`, default 10,000; oldest-activity eviction + periodic
-  sweep of expired windows). Over limit → 429 + `retry-after`. Per-instance;
-  not shared across replicas.
+- **Rate limit (P1 classes):** in-memory token buckets per client, keyed by
+  `X-PAYMENT` proof hash, else `x-client-key` (prepaid/trial), else client IP
+  (requires `TRUST_PROXY` so `X-Forwarded-For` / CF-Connecting-IP via Caddy is
+  correct). Classes: `POST /v1/demo/request` **5/min + 20/hour**; `/mcp`
+  **30/min**; free samples `GET /v1/demo` + `GET /v1/radar/preview` **20/min**;
+  paid/operator/discovery **60/min**. Soft denylist via `RATE_LIMIT_DENY_IPS`.
+  Pure 429s skip `request_logs`. Bucket map bounded (`RATE_LIMIT_MAX_KEYS`,
+  default 10,000). Over limit → 429 + `retry-after`. Per-instance; not shared
+  across replicas.
 - **Replay protection** on payment proofs (single-use, unique DB constraint),
   5-minute token expiry, timing-safe HMAC comparison.
 - `GET /v1/stats` requires `x-operator-key: $OPERATOR_KEY` (401 otherwise);

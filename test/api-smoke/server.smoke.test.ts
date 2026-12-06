@@ -286,7 +286,7 @@ describe('buildServer wiring (stubbed payment, fake db)', () => {
 });
 
 describe('rate limiting', () => {
-  it('returns 429 rate_limited envelope after 60 req/min per client', async () => {
+  it('returns 429 rate_limited envelope after 60 req/min on the default class', async () => {
     const f = fakeDb();
     const app2 = await buildServer(config, f.db);
     let last = 0;

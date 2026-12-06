@@ -1,9 +1,11 @@
-// In-memory per-client token bucket rate limiter (SPEC §9: 60 req/min).
-// Pure & injectable clock for unit tests. The bucket map is BOUNDED
-// (maxKeys, default 10_000): on insert when full, the entry with the oldest
-// last-activity timestamp is evicted (an evicted client simply gets a fresh
-// full bucket). A periodic, unref'd sweep drops buckets that have been idle
-// long enough to be fully refilled — they carry no rate-limit memory.
+// In-memory per-client token bucket rate limiter.
+// Route classes and capacities live in ratelimit-policy.ts (P1: demo/MCP/free
+// stricter than the historical flat 60/min default). Pure & injectable clock
+// for unit tests. The bucket map is BOUNDED (maxKeys, default 10_000): on
+// insert when full, the entry with the oldest last-activity timestamp is
+// evicted (an evicted client simply gets a fresh full bucket). A periodic,
+// unref'd sweep drops buckets that have been idle long enough to be fully
+// refilled — they carry no rate-limit memory.
 
 export interface RateLimitResult {
   allowed: boolean;

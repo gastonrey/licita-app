@@ -53,6 +53,8 @@ export interface AppConfig {
   demoAutoReplyEnabled: boolean;
   /** max distinct client keys tracked by the in-memory rate limiter */
   rateLimitMaxKeys: number;
+  /** Soft denylist of client IPs (comma/whitespace-separated env RATE_LIMIT_DENY_IPS). */
+  rateLimitDenyIps: string[];
   ingestMonths: number;
   ingestOnBoot: boolean;
   ingestCronHour: number;
@@ -227,6 +229,10 @@ export function loadConfig(): AppConfig {
     demoAutoReplyEnabled: env('DEMO_AUTOREPLY_ENABLED', 'true') === 'true',
     trustProxy: parseTrustProxy(env('TRUST_PROXY', 'false')),
     rateLimitMaxKeys: parseInt(env('RATE_LIMIT_MAX_KEYS', '10000'), 10),
+    rateLimitDenyIps: env('RATE_LIMIT_DENY_IPS', '')
+      .split(/[,\s]+/)
+      .map((s) => s.trim())
+      .filter(Boolean),
     ingestMonths: parseInt(env('INGEST_MONTHS', '24'), 10),
     ingestOnBoot: env('INGEST_ON_BOOT', 'false') === 'true',
     ingestCronHour: parseInt(env('INGEST_CRON_HOUR', '4'), 10),

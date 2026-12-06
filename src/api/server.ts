@@ -15,7 +15,14 @@ import { createLogger } from '../obs/log.js';
 import { createMetrics } from '../obs/metrics.js';
 import { logRequest, hashIp, strField } from '../obs/requestlog.js';
 import { paymentPreHandler, initPayments } from '../pay/middleware.js';
-import { createRateLimiter } from './ratelimit.js';
+import { createRateLimiter, type RateLimiter } from './ratelimit.js';
+import {
+  DEMO_HOUR_LIMIT,
+  RATE_LIMIT_CLASSES,
+  classifyRateLimit,
+  rateLimitIdentityKey,
+  type RateLimitClass,
+} from './ratelimit-policy.js';
 import { buildOpenApi } from './openapi.js';
 import { errorEnvelope, HttpError, type RouteCtx, validate } from './routes/common.js';
 import { searchHandler, searchValidation } from './routes/search.js';
@@ -50,13 +57,11 @@ import { demoStatsHandler, paymentsStatsHandler, recentStatsHandler, statsAuth, 
 import { renderWeb404 } from '../web/pages.js';
 import { localeFromPath } from '../web/i18n.js';
 
-/** Rate-limit identity: X-PAYMENT-derived (proof hash) when present, else client IP. */
+/** Rate-limit identity: X-PAYMENT → x-client-key (prepaid/trial) → client IP. */
 export function rateLimitKey(req: FastifyRequest): string {
-  const pay = req.headers['x-payment'];
-  if (typeof pay === 'string' && pay.length > 0) {
-    return `pay:${createHash('sha256').update(pay).digest('hex').slice(0, 24)}`;
-  }
-  return `ip:${req.ip}`;
+  return rateLimitIdentityKey(req.headers, req.ip, (material) =>
+    createHash('sha256').update(material).digest('hex').slice(0, 24),
+  );
 }
 
 // Public web page routes served by registerWeb (011_web_traffic.sql: kind='page').
@@ -100,12 +105,28 @@ export async function buildServer(config: AppConfig, db: Db): Promise<FastifyIns
 
   const log = createLogger(config.logLevel);
   const metrics = createMetrics();
-  const limiter = createRateLimiter({ capacity: 60, refillPerMinute: 60, maxKeys: config.rateLimitMaxKeys });
+  const maxKeys = config.rateLimitMaxKeys;
+  const limiters: Record<RateLimitClass, RateLimiter> = {
+    demo: createRateLimiter({ ...RATE_LIMIT_CLASSES.demo, maxKeys }),
+    mcp: createRateLimiter({ ...RATE_LIMIT_CLASSES.mcp, maxKeys }),
+    free: createRateLimiter({ ...RATE_LIMIT_CLASSES.free, maxKeys }),
+    default: createRateLimiter({ ...RATE_LIMIT_CLASSES.default, maxKeys }),
+  };
+  // Second ceiling for public lead capture (email/DB spam across the hour).
+  const demoHourLimiter = createRateLimiter({
+    capacity: DEMO_HOUR_LIMIT.capacity,
+    refillPerMinute: DEMO_HOUR_LIMIT.refillPerMinute,
+    maxKeys,
+  });
+  const denyIps = new Set(config.rateLimitDenyIps);
   const ctx: RouteCtx = { config, db, log, metrics };
 
   const app = Fastify({
     logger: false, // structured JSON logs go through src/obs/log.ts
     genReqId: () => randomUUID(),
+    // TRUST_PROXY must match the reverse-proxy hop count so req.ip comes from
+    // X-Forwarded-For (Caddy should forward CF-Connecting-IP when peers are
+    // Cloudflare). Misconfigured hops → wrong rate-limit keys.
     trustProxy: config.trustProxy,
   });
   app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string' }, (_req, body, done) => {
@@ -129,7 +150,7 @@ export async function buildServer(config: AppConfig, db: Db): Promise<FastifyIns
     }
   });
 
-  // --- rate limiting (per client key, 60 req/min token bucket) ----------------
+  // --- rate limiting (per-class token buckets; P1 stricter free/MCP/demo) ----
   app.addHook('onRequest', (req, reply, done) => {
     // Creem webhook is exempt from the ip-keyed limiter: Creem's rotating
     // egress IPs would otherwise trip the bucket (design SS8). Signature
@@ -138,7 +159,26 @@ export async function buildServer(config: AppConfig, db: Db): Promise<FastifyIns
       done();
       return;
     }
-    const r = limiter.take(rateLimitKey(req));
+
+    const key = rateLimitKey(req);
+    if (denyIps.has(req.ip)) {
+      metrics.inc('rate_limited_total');
+      req.errorCode = 'rate_limited';
+      void reply
+        .code(429)
+        .header('retry-after', '3600')
+        .send(
+          errorEnvelope(
+            'rate_limited',
+            'Rate limit exceeded: client IP is denylisted.',
+            'Contact the operator if you believe this is an error.',
+          ),
+        );
+      return;
+    }
+
+    const cls = classifyRateLimit(req.method, req.url);
+    const r = limiters[cls].take(key);
     if (!r.allowed) {
       metrics.inc('rate_limited_total');
       req.errorCode = 'rate_limited';
@@ -148,17 +188,42 @@ export async function buildServer(config: AppConfig, db: Db): Promise<FastifyIns
         .send(
           errorEnvelope(
             'rate_limited',
-            `Rate limit exceeded: ${r.limit} requests per minute per client.`,
+            `Rate limit exceeded: ${RATE_LIMIT_CLASSES[cls].label} per client.`,
             `Retry after ${r.retryAfterSec}s. Reduce polling; results are also available via pagination.`,
           ),
         );
-      return; // do not call done() — response already sent
+      return;
     }
+
+    if (cls === 'demo') {
+      const hour = demoHourLimiter.take(key);
+      if (!hour.allowed) {
+        metrics.inc('rate_limited_total');
+        req.errorCode = 'rate_limited';
+        void reply
+          .code(429)
+          .header('retry-after', String(hour.retryAfterSec))
+          .send(
+            errorEnvelope(
+              'rate_limited',
+              `Rate limit exceeded: ${DEMO_HOUR_LIMIT.label} per client.`,
+              `Retry after ${hour.retryAfterSec}s. Demo capture is capped to protect inbox and storage.`,
+            ),
+          );
+        return;
+      }
+    }
+
     done();
   });
 
   // --- async, fire-and-forget request logging ----------------------------------
   app.addHook('onResponse', (req, reply, done) => {
+    // Skip pure 429s under flood so request_logs does not amplify DB writes.
+    if (reply.statusCode === 429) {
+      done();
+      return;
+    }
     const query = (req.query ?? {}) as Record<string, unknown>;
     const params = (req.params ?? {}) as Record<string, unknown>;
     const routeUrl = req.routeOptions?.url;
