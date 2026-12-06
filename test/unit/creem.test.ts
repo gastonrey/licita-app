@@ -38,6 +38,7 @@ function creemConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     demoAutoReplyEnabled: false,
     trustProxy: false,
     rateLimitMaxKeys: 100,
+    rateLimitDenyIps: [],
     ingestMonths: 24,
     ingestOnBoot: false,
     ingestCronHour: 4,

@@ -20,6 +20,7 @@ export function makeTestConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     demoAutoReplyEnabled: true,
     trustProxy: false,
     rateLimitMaxKeys: 1000,
+    rateLimitDenyIps: [],
     ingestMonths: 24,
     ingestOnBoot: false,
     ingestCronHour: 4,

@@ -92,9 +92,9 @@ describe('demo request capture', () => {
     expect((response as any).data.by_status).toEqual({ new: 1, contacted: 0, used: 0, paid: 1 });
   });
 
-  it('returns a retry delay on the 61st request in a minute', () => {
-    const limiter = createRateLimiter({ capacity: 60, refillPerMinute: 60, maxKeys: 10 });
-    for (let i = 0; i < 60; i++) expect(limiter.take('demo-ip').allowed).toBe(true);
+  it('returns a retry delay once the demo 5/min bucket is exhausted', () => {
+    const limiter = createRateLimiter({ capacity: 5, refillPerMinute: 5, maxKeys: 10 });
+    for (let i = 0; i < 5; i++) expect(limiter.take('demo-ip').allowed).toBe(true);
     const result = limiter.take('demo-ip');
     expect(result.allowed).toBe(false);
     expect(result.retryAfterSec).toBeGreaterThan(0);
