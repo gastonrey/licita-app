@@ -85,8 +85,21 @@ export interface Locale {
     renewalTable: {
       title: string;
       intro: string;
+      methodologySummary: string;
+      methodologyDetails: string;
       loading: string;
       empty: string;
+      emptyCta: string;
+      lastIngestion: string;
+      lastIngestionUnknown: string;
+      coverageLine: string;
+      historicalLabel: string;
+      historicalTitle: string;
+      historicalBuyer: string;
+      historicalHolder: string;
+      historicalValue: string;
+      historicalWindow: string;
+      historicalNote: string;
       error: string;
       retry: string;
       sampleNote: string;
@@ -115,13 +128,18 @@ export interface Locale {
       cpvSoftware: string;
       cpvBoth: string;
       regionPlaceholder: string;
+      regionAny: string;
       pending: string;
       error: string;
+      emailError: string;
+      regionError: string;
+      networkError: string;
+      rateLimitError: string;
     };
     builtOn: string;
     trustStrip: {
       eu: { kicker: string; label: string };
-      es: { kicker: string; label: string };
+      es: { kicker: string; label: string; labelActive: string; labelSoon: string };
       dates: { kicker: string; label: string };
       openSource: { kicker: string; label: string };
       status: { kicker: string; label: string };
@@ -129,10 +147,12 @@ export interface Locale {
     ctaDemo: {
       title: string;
       body: string;
+      privacyLine: string;
       emailLabel: string;
       emailPlaceholder: string;
       submit: string;
       success: string;
+      successDetail: string;
       noscript: string;
     };
     usecases: {
@@ -174,6 +194,7 @@ export interface Locale {
       axisWindow: string;
       axisTender: string;
       windowLabel: string;
+      frameworkLabel: string;
     };
     workflow: {
       kicker: string;
@@ -194,6 +215,8 @@ export interface Locale {
       mcpLabel: string;
       endpointsLabel: string;
     };
+    apiInline: string;
+    stickyAlta: string;
   };
   usecases: {
     title: string;
@@ -279,7 +302,11 @@ export interface Locale {
   jsonLd: { description: string };
   plans: {
     vat: string;
+    vatLanding: string;
     vatSuffix: string;
+    billingMonthly: string;
+    billingAnnual: string;
+    saveBadge: string;
     free: PlanCopy;
     radar: PlanCopy;
     pro: PlanCopy;

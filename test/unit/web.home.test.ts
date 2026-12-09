@@ -31,7 +31,7 @@ const CONTRACT_NEEDLES = [
   'evidence-rail',
   'skip-link',
   'action="/v1/demo/request"',
-  "fetch('/v1/demo/request?source=homepage'",
+  "fetch('/v1/demo/request?source=homepage",
   'type="email"',
   'autocomplete="email"',
   'inputmode="email"',
@@ -54,7 +54,7 @@ describe('human homepage (Spanish at /, English at /en)', () => {
       {
         url: '/',
         lang: 'es',
-        hero: 'Antes de que se publique la licitación, ya sabes cuál va a ser.',
+        hero: 'Prepara la relicitación antes de que salga el anuncio',
         builtOn: 'Construido sobre fuentes primarias',
         lastIngestion: 'última ingesta con éxito',
         notReported: 'No consta',
@@ -68,7 +68,7 @@ describe('human homepage (Spanish at /, English at /en)', () => {
       {
         url: '/en',
         lang: 'en',
-        hero: 'Before the tender is published, you already know which one it will be.',
+        hero: 'Prepare for re-tender before the notice is published',
         builtOn: 'Built on primary sources',
         lastIngestion: 'last successful ingestion',
         notReported: 'Not reported',
@@ -105,9 +105,9 @@ describe('human homepage (Spanish at /, English at /en)', () => {
       }
       // No cross-locale hero leak.
       if (l.lang === 'es') {
-        expect(res.body).not.toContain('Before the tender is published, you already know which one it will be.');
+        expect(res.body).not.toContain('Prepare for re-tender before the notice is published');
       } else {
-        expect(res.body).not.toContain('Antes de que se publique la licitación, ya sabes cuál va a ser.');
+        expect(res.body).not.toContain('Prepara la relicitación antes de que salga el anuncio');
       }
     }
   });
@@ -140,8 +140,9 @@ describe('human homepage (Spanish at /, English at /en)', () => {
     expect(es.body).toContain('39 €');
     expect(es.body).toContain('99 €');
     expect(es.body).toContain('199 €');
-    expect(es.body).toContain('interval=monthly');
-    expect(es.body).toContain('interval=annual');
+    expect(es.body).toContain('billing-interval-switch');
+    expect(es.body).toContain('data-interval="monthly"');
+    expect(es.body).toContain('data-interval="annual"');
     expect(es.body).not.toContain('plan=team&amp;interval=annual');
     expect(es.body).not.toContain('TODO(owner)');
     expect(es.body).not.toContain('CREEM_PRODUCT_ID_RADAR');
@@ -152,6 +153,7 @@ describe('human homepage (Spanish at /, English at /en)', () => {
     expect(en.body).toContain('€39');
     expect(en.body).toContain('€99');
     expect(en.body).toContain('€199');
+    expect(en.body).toContain('billing-interval-switch');
     expect(en.body).not.toContain('CREEM_PRODUCT_ID_PRO');
     expect(en.body).not.toContain('TODO(owner)');
     expect(en.body).not.toContain('x-client-key');

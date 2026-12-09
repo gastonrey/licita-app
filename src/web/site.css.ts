@@ -326,19 +326,26 @@ body.page-home .site-footer { margin-top: 0; }
 }
 .band-head { max-width: 48rem; margin-bottom: var(--space-8); }
 .band-head h2 { margin: 0 0 var(--space-3); }
-.band-lead { font-size: var(--text-lg); color: var(--color-foreground-mid); line-height: 1.6; }
+.band-lead {
+  font-size: var(--text-lg);
+  color: var(--color-foreground-mid);
+  line-height: 1.6;
+  max-width: 65ch;
+  text-wrap: pretty;
+}
+.coverage-inline p,
+.faq-item .answer {
+  max-width: 65ch;
+  text-wrap: pretty;
+}
 
-/* Progressive blur-to-crisp scroll reveal — visible by default without JS */
+/* Transform-only reveal — never park sections at opacity 0 for captures/print */
 html.js-motion .reveal {
-  opacity: 0;
-  transform: translateY(20px);
-  filter: blur(4px);
-  transition: opacity 620ms var(--ease-out-expo), transform 620ms var(--ease-out-expo), filter 620ms var(--ease-out-expo);
+  transform: translateY(16px);
+  transition: transform 620ms var(--ease-out-expo);
 }
 html.js-motion .reveal.is-visible {
-  opacity: 1;
   transform: none;
-  filter: blur(0);
 }
 html.js-motion .reveal .workflow-step,
 html.js-motion .reveal .ledger-item,
@@ -346,13 +353,9 @@ html.js-motion .reveal .price-card,
 html.js-motion .reveal .evidence-card,
 html.js-motion .reveal .api-surface-list,
 html.js-motion .reveal .cta-form-shell {
-  opacity: 0;
-  transform: translateY(20px) scale(0.985);
-  filter: blur(4px);
+  transform: translateY(16px) scale(0.985);
   transition:
-    opacity 580ms var(--ease-out-expo),
     transform 580ms var(--ease-out-expo),
-    filter 580ms var(--ease-out-expo),
     border-color var(--transition-base),
     box-shadow var(--transition-base);
 }
@@ -362,9 +365,7 @@ html.js-motion .reveal.is-visible .price-card,
 html.js-motion .reveal.is-visible .evidence-card,
 html.js-motion .reveal.is-visible .api-surface-list,
 html.js-motion .reveal.is-visible .cta-form-shell {
-  opacity: 1;
   transform: none;
-  filter: blur(0);
 }
 html.js-motion .reveal.is-visible .workflow-step:nth-child(2) { transition-delay: 90ms; }
 html.js-motion .reveal.is-visible .workflow-step:nth-child(3) { transition-delay: 180ms; }
@@ -473,12 +474,15 @@ html.js-motion .reveal.is-visible .price-card:hover {
   display: none;
   align-items: center;
   justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-width: 44px;
+  min-height: 44px;
   border: 1px solid var(--border-control);
   border-radius: var(--radius-sm);
   background: var(--surface-elevated);
   color: var(--color-foreground);
+  font: inherit;
   font-size: 1rem;
   line-height: 1;
   cursor: pointer;
@@ -515,15 +519,7 @@ html.js-motion .reveal.is-visible .price-card:hover {
   overflow: hidden;
 }
 .landing-hero::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(to right, rgba(11, 19, 36, 0.032) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(11, 19, 36, 0.032) 1px, transparent 1px);
-  background-size: 72px 72px;
-  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.65) 0%, rgba(0, 0, 0, 0.08) 100%);
-  pointer-events: none;
+  content: none;
 }
 .landing-hero-inner {
   position: relative;
@@ -693,6 +689,12 @@ html.js-motion .reveal.is-visible .price-card:hover {
   border-radius: 50%;
   background: #34D399;
   animation: livePulse 2.8s ease-in-out infinite;
+}
+.live-dot--neutral,
+[data-live="empty"] .live-dot,
+[data-live="error"] .live-dot {
+  background: #94A3B8;
+  animation: none;
 }
 .evidence-card-head .stamp {
   font: 600 0.7rem var(--font-mono);
@@ -1227,7 +1229,111 @@ label {
 }
 .price-card.featured {
   border-color: var(--accent-cobalt);
-  box-shadow: inset 0 3px 0 0 var(--accent-cobalt), var(--shadow-md);
+  box-shadow: var(--shadow-md);
+  background: linear-gradient(180deg, rgba(11, 95, 255, 0.04), transparent 42%);
+}
+.billing-interval-switch {
+  display: inline-flex;
+  gap: 0.35rem;
+  padding: 0.35rem;
+  margin: 0 0 var(--space-6);
+  background: var(--surface-canvas);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+}
+.billing-interval-switch .billing-opt {
+  min-height: 44px;
+  padding: 0.55rem 1rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-foreground-mid);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.billing-interval-switch .billing-opt[aria-pressed="true"] {
+  background: var(--accent-cobalt);
+  color: #fff;
+}
+.billing-interval-switch .save-badge {
+  margin-left: 0.35rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.92;
+}
+.field-error {
+  margin: 0.35rem 0 0;
+  font-size: var(--text-sm);
+  color: #B91C1C;
+}
+.sticky-alta-cta {
+  display: none;
+}
+.hero-audience {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--accent-cobalt-deep);
+}
+.hero-caption {
+  margin: var(--space-4) 0 0;
+  max-width: 36rem;
+  font-size: var(--text-sm);
+  color: var(--color-foreground-mid);
+  text-wrap: pretty;
+}
+.hero-visual-legend {
+  display: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+  color: var(--color-foreground-mid);
+}
+.api-inline {
+  margin-top: var(--space-6);
+  font-size: var(--text-base);
+}
+.api-inline a {
+  font-weight: 600;
+}
+.historical-example {
+  margin: var(--space-5) 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-default);
+  background: var(--surface-elevated);
+}
+.historical-example figcaption {
+  font-weight: 600;
+  margin-bottom: var(--space-3);
+}
+.historical-note,
+.coverage-line,
+.ingestion-meta {
+  font-size: var(--text-sm);
+  color: var(--color-foreground-mid);
+}
+.empty-cta { margin-top: var(--space-4); }
+.methodology-details {
+  margin-top: var(--space-3);
+  max-width: 65ch;
+}
+.methodology-details summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.nav-alta { display: none; }
+.site-footer .footer-col h3 {
+  font-size: var(--text-sm);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin: 0 0 var(--space-3);
+}
+.ledger-item,
+.source-ledger a {
+  min-height: 44px;
 }
 .price-card h3.plan {
   font: 600 0.75rem var(--font-mono);
@@ -1279,7 +1385,7 @@ main .plan-intervals a {
   align-items: center;
   justify-content: center;
   text-align: center;
-  min-height: 2.375rem;
+  min-height: 44px;
   font: 600 0.8125rem/1.2 var(--font-body);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -1578,6 +1684,7 @@ td.num, th.num { font-variant-numeric: tabular-nums; text-align: right; font-fam
   line-height: 1.6;
   max-width: 24rem;
 }
+.footer-col h3,
 .footer-col h4 {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
@@ -1758,5 +1865,49 @@ td.num, th.num { font-variant-numeric: tabular-nums; text-align: right; font-fam
     grid-template-columns: 1fr;
     gap: var(--space-4);
   }
+}
+
+@media (max-width: 720px) {
+  .nav-alta {
+    display: block;
+    font-weight: 700;
+  }
+  .sticky-alta-cta {
+    display: block;
+    position: sticky;
+    bottom: 0;
+    z-index: 40;
+    margin: 0;
+    padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    background: rgba(248, 251, 255, 0.94);
+    border-top: 1px solid var(--border-hairline);
+    backdrop-filter: blur(8px);
+  }
+  .sticky-alta-cta .btn {
+    display: flex;
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+  }
+  .hero-svg-label { display: none; }
+  .hero-visual-legend { display: grid; gap: 0.35rem; }
+  .hero-visual svg { max-height: 220px; }
+}
+
+@media print {
+  html.js-motion .reveal,
+  html.js-motion .reveal .workflow-step,
+  html.js-motion .reveal .ledger-item,
+  html.js-motion .reveal .price-card,
+  html.js-motion .reveal .evidence-card,
+  html.js-motion .reveal .api-surface-list,
+  html.js-motion .reveal .cta-form-shell {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+  .sticky-alta-cta,
+  .burger,
+  .site-header { position: static; }
 }
 `;

@@ -59,26 +59,26 @@ describe('landing page redesign — structure, design system, and a11y contracts
       expect(hero!.querySelectorAll('.hero-ctas a').length).toBe(2);
       expect(hero!.querySelector('.hero-visual svg'), `${url} hero dominant SVG visual`).not.toBeNull();
 
-      // Strict negative assertions: no overlay pills/badges/stickers or caption clutter inside hero.
-      expect(hero!.querySelector('.hero-eyebrow'), `${url} no hero-eyebrow pill`).toBeNull();
-      expect(hero!.querySelector('.hero-caption'), `${url} no extra hero-caption`).toBeNull();
+      // Audience + caption are intentional; no overlay pills/badges on hero media.
+      expect(hero!.querySelector('.hero-audience'), `${url} audience line`).not.toBeNull();
+      expect(hero!.querySelector('.hero-caption'), `${url} hero caption`).not.toBeNull();
       expect(hero!.querySelector('.badge, .chip, .tag'), `${url} no overlay badges/chips in hero`).toBeNull();
       dom.window.close();
     }
   });
 
-  it('presents one job per section in both locales: renewal horizon, 3-step workflow, obsidian evidence band, sources + API/MCP gateway, signup, plans, FAQ', async () => {
+  it('presents one job per section in both locales: renewal horizon, 3-step workflow, evidence, plans, signup, FAQ, API one-liner', async () => {
     const cases = [
       {
         url: '/',
         workflowHeading: 'De señal a oferta en tres pasos',
-        apiHeading: 'API REST y servidor MCP para tu equipo o tus agentes',
+        apiInline: '¿Integras con agentes? REST + MCP →',
         steps: ['01', '02', '03'],
       },
       {
         url: '/en',
         workflowHeading: 'From signal to bid in three steps',
-        apiHeading: 'REST API and MCP server for your team or agents',
+        apiInline: 'Integrate with agents? REST + MCP →',
         steps: ['01', '02', '03'],
       },
     ] as const;
@@ -94,16 +94,11 @@ describe('landing page redesign — structure, design system, and a11y contracts
       const stepNums = [...doc.querySelectorAll('.workflow-step .step-num')].map((el) => el.textContent?.trim());
       expect(stepNums).toEqual(c.steps);
 
-      expect(doc.querySelector('.band-evidence #demo-sample'), `${c.url} obsidian evidence band`).not.toBeNull();
+      expect(doc.querySelector('.band-evidence'), `${c.url} evidence band`).not.toBeNull();
       expect(doc.querySelector('.source-ledger'), `${c.url} hairline source ledger (no chip clutter)`).not.toBeNull();
-      expect(doc.querySelector('.band-api'), `${c.url} API/MCP gateway band`).not.toBeNull();
-      expect(doc.body.textContent).toContain(c.apiHeading);
-      expect(doc.querySelector('.band-api a[href="/docs"]')).not.toBeNull();
-      // Human discovery links point at HTML surfaces; POST /mcp stays documented in copy.
-      expect(doc.querySelector('.band-api a[href="/mcp"]')).toBeNull();
-      expect(doc.body.textContent).toContain('POST /mcp');
-      expect(doc.querySelector('.band-api a[href="/llms.txt"]')).not.toBeNull();
-      expect(doc.querySelector('.band-api a[href="/openapi.json"]')).not.toBeNull();
+      expect(doc.querySelector('.band-api'), `${c.url} no full API band`).toBeNull();
+      expect(doc.body.textContent).toContain(c.apiInline);
+      expect(doc.querySelector('.api-inline a[href$="/developers"]')).not.toBeNull();
       expect(doc.querySelector('#alta'), `${c.url} signup band`).not.toBeNull();
       expect(doc.querySelector('#planes'), `${c.url} plans band`).not.toBeNull();
       expect(doc.querySelector('.faq-list'), `${c.url} faq band`).not.toBeNull();
@@ -139,7 +134,7 @@ describe('landing page redesign — structure, design system, and a11y contracts
     expect(home.body).toContain('rel="icon"');
     expect(home.body).toContain("e.key==='Escape'");
     expect(home.body).toContain("aria-invalid");
-    expect(home.body).toContain("m.dataset.tone='error'");
+    expect(home.body).toMatch(/dataset\.tone\s*=\s*['"]error['"]/);
 
     const css = (await get('/styles.css')).body;
     expect(css).toContain('clip-path: inset(50%)');
