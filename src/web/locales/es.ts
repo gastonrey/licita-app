@@ -583,6 +583,7 @@ export const es: Locale = {
     billingMonthly: 'Mensual',
     billingAnnual: 'Anual',
     saveBadge: '2 meses gratis',
+    periodAnnual: 'al año',
     free: {
       name: 'Gratis',
       price: '0 €',

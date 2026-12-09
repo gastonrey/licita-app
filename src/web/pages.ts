@@ -481,6 +481,26 @@ function billingSwitch(locale: LocaleCode, current: CreemInterval = 'monthly'): 
 </div>`;
 }
 
+function publicPlanAmounts(locale: LocaleCode, key: 'free' | 'radar' | 'pro' | 'team'): {
+  monthly: string;
+  annual: string;
+} {
+  if (key === 'free') return { monthly: formatPublicEur(PUBLIC_PLAN_EUR.free, locale), annual: '' };
+  if (key === 'radar') {
+    return {
+      monthly: formatPublicEur(PUBLIC_PLAN_EUR.radarMonthly, locale),
+      annual: formatPublicEur(PUBLIC_PLAN_EUR.radarAnnual, locale),
+    };
+  }
+  if (key === 'pro') {
+    return {
+      monthly: formatPublicEur(PUBLIC_PLAN_EUR.proMonthly, locale),
+      annual: formatPublicEur(PUBLIC_PLAN_EUR.proAnnual, locale),
+    };
+  }
+  return { monthly: formatPublicEur(PUBLIC_PLAN_EUR.teamMonthly, locale), annual: '' };
+}
+
 function planGrid(
   locale: LocaleCode,
   current: { plan: string; interval: CreemInterval } | null = null,
@@ -490,6 +510,7 @@ function planGrid(
   const keys = ['free', 'radar', 'pro', 'team'] as const;
   const interval = current?.interval ?? 'monthly';
   const switcher = opts.landing ? `${billingSwitch(l, interval)}\n` : '';
+  const periodAnnual = t(l, 'plans.periodAnnual');
   return `${switcher}<div class="pricing-grid" id="planes" data-billing="${interval}">
 ${keys
   .map((key) => {
@@ -501,9 +522,21 @@ ${keys
         : escapeAttr(`${href(l, '/pricing')}?plan=${key}&interval=${planInterval}#alta`);
     const chooser = !opts.landing && (key === 'radar' || key === 'pro') ? intervalChooser(l, key, current) : '';
     const vat = opts.landing || key === 'free' ? '' : `<span class="u">${t(l, 'plans.vatSuffix')}</span>`;
-    return `<article class="price-card${featured}" data-plan="${key}">
+    const amounts = publicPlanAmounts(l, key);
+    const showAnnual = opts.landing && planInterval === 'annual' && amounts.annual;
+    const price = opts.landing
+      ? showAnnual
+        ? amounts.annual
+        : amounts.monthly
+      : t(l, `plans.${key}.price`);
+    const periodMonthly = t(l, `plans.${key}.period`);
+    const period = showAnnual ? periodAnnual : periodMonthly;
+    const priceAttrs = opts.landing
+      ? ` data-price-monthly="${escapeAttr(amounts.monthly)}" data-price-annual="${escapeAttr(amounts.annual)}" data-period-monthly="${escapeAttr(periodMonthly)}" data-period-annual="${escapeAttr(amounts.annual ? periodAnnual : '')}"`
+      : '';
+    return `<article class="price-card${featured}" data-plan="${key}"${priceAttrs}>
 <h3 class="plan">${t(l, `plans.${key}.name`)}</h3>
-<div class="amount"><span class="n">${t(l, `plans.${key}.price`)}</span>${vat}<span class="u">${t(l, `plans.${key}.period`)}</span></div>
+<div class="amount"><span class="n">${price}</span>${vat}<span class="u" data-period>${period}</span></div>
 <p class="desc">${t(l, `plans.${key}.desc`)}</p>
 ${chooser}
 <a class="btn${key === 'free' || key === 'radar' ? '' : ' btn-secondary'}" href="${target}" data-plan-cta="${key}">${t(l, `plans.${key}.cta`)}</a>

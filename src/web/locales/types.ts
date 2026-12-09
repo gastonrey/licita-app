@@ -307,6 +307,7 @@ export interface Locale {
     billingMonthly: string;
     billingAnnual: string;
     saveBadge: string;
+    periodAnnual: string;
     free: PlanCopy;
     radar: PlanCopy;
     pro: PlanCopy;

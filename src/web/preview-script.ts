@@ -554,15 +554,28 @@ if(sample&&!sample.hidden)bootDemoSample(sample);
   var sw=document.querySelector('.billing-interval-switch');
   var grid=document.getElementById('planes');
   if(!sw||!grid)return;
-  sw.addEventListener('click',function(e){
-    var btn=e.target.closest('[data-interval]');
-    if(!btn)return;
-    var interval=btn.getAttribute('data-interval');
-    if(!interval)return;
+  function applyBilling(interval){
     sw.dataset.interval=interval;
     grid.dataset.billing=interval;
     sw.querySelectorAll('[data-interval]').forEach(function(el){
       el.setAttribute('aria-pressed', el.getAttribute('data-interval')===interval?'true':'false');
+    });
+    grid.querySelectorAll('.price-card[data-plan]').forEach(function(card){
+      var plan=card.getAttribute('data-plan');
+      var annual=card.getAttribute('data-price-annual')||'';
+      var useAnnual=interval==='annual' && annual && plan!=='free' && plan!=='team';
+      var amount=card.querySelector('.amount .n');
+      var period=card.querySelector('.amount .u[data-period]');
+      if(amount){
+        amount.textContent=useAnnual
+          ? annual
+          : (card.getAttribute('data-price-monthly')||amount.textContent);
+      }
+      if(period){
+        period.textContent=useAnnual
+          ? (card.getAttribute('data-period-annual')||period.textContent)
+          : (card.getAttribute('data-period-monthly')||period.textContent);
+      }
     });
     grid.querySelectorAll('a[data-plan-cta]').forEach(function(a){
       var plan=a.getAttribute('data-plan-cta');
@@ -572,6 +585,13 @@ if(sample&&!sample.hidden)bootDemoSample(sample);
       url.searchParams.set('interval', plan==='team'?'monthly':interval);
       a.setAttribute('href', url.pathname+url.search+url.hash);
     });
+  }
+  sw.addEventListener('click',function(e){
+    var btn=e.target.closest('[data-interval]');
+    if(!btn)return;
+    var interval=btn.getAttribute('data-interval');
+    if(!interval)return;
+    applyBilling(interval);
   });
 })();
 if(document.getElementById('renewal-table'))bootRenewalTable(document.getElementById('renewal-table'));</script>`;
