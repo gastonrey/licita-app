@@ -84,7 +84,7 @@ describe('forms, inputs, selects, buttons, and radar control row — UX/UI contr
       expect(signup, `${url} signup form`).not.toBeNull();
       expect(signup!.querySelector('.form-field input[type="email"]'), `${url} email field`).not.toBeNull();
       expect(signup!.querySelector('.form-row-split select[name="cpv"]'), `${url} split CPV select`).not.toBeNull();
-      expect(signup!.querySelector('.form-row-split input[name="region"]'), `${url} split region input`).not.toBeNull();
+      expect(signup!.querySelector('.form-row-split select[name="region"]'), `${url} split region select`).not.toBeNull();
       expect(doc.querySelector('#alta .cta-form-shell'), `${url} cta-form-shell`).not.toBeNull();
       dom.window.close();
     }

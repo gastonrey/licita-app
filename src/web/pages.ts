@@ -164,7 +164,7 @@ ${opts.noindex ? '<meta name="robots" content="noindex">' : ''}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&display=optional">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=optional">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=optional">
 ${meta}
 ${jsonLd}
 <title>${title} — Relicita</title>
@@ -173,11 +173,11 @@ ${jsonLd}
 </head>
 <body${bodyAttr}>
 ${nav(locale, opts.path ?? '/', opts.switcher !== false, opts.switchSearch ?? '')}
-<main id="main-content">
+<main id="main-content" tabindex="-1">
 ${body}
 </main>
 ${footer(locale)}
-<script>(function(){var h=document.querySelector('.site-header');if(h){var onScroll=function(){h.classList.toggle('is-scrolled',window.scrollY>12);};onScroll();window.addEventListener('scroll',onScroll,{passive:true});}var b=document.getElementById('burger'),n=document.getElementById('primary-nav');if(b&&n){function setOpen(o){n.classList.toggle('open',o);b.setAttribute('aria-expanded',o?'true':'false');b.textContent=o?'✕':'☰';}b.addEventListener('click',function(){setOpen(!n.classList.contains('open'));});document.addEventListener('keydown',function(e){if(e.key==='Escape'&&n.classList.contains('open')){setOpen(false);b.focus();}});}})();</script>
+<script>(function(){var h=document.querySelector('.site-header');if(h){var onScroll=function(){h.classList.toggle('is-scrolled',window.scrollY>12);};onScroll();window.addEventListener('scroll',onScroll,{passive:true});}var b=document.getElementById('burger'),n=document.getElementById('primary-nav');if(b&&n){function setOpen(o){n.classList.toggle('open',o);b.setAttribute('aria-expanded',o?'true':'false');b.textContent=o?'✕':'☰';}b.addEventListener('click',function(){setOpen(!n.classList.contains('open'));});document.addEventListener('keydown',function(e){if(e.key==='Escape'&&n.classList.contains('open')){setOpen(false);b.focus();}});}document.querySelectorAll('a.lang-switch').forEach(function(a){a.addEventListener('click',function(e){if(!location.hash)return;e.preventDefault();var href=a.getAttribute('href')||'/';var hash=location.hash;location.href=href.split('#')[0]+hash;});});if(location.hash==='#alta'){var email=document.getElementById('demo-request-email')||document.querySelector('#alta input[type=email]');if(email)setTimeout(function(){email.focus();},0);}document.querySelectorAll('a[href*="#alta"]').forEach(function(a){a.addEventListener('click',function(){setTimeout(function(){var email=document.getElementById('demo-request-email')||document.querySelector('#alta input[type=email]');if(email)email.focus();},0);});});})();</script>
 </body></html>`;
 }
 
@@ -197,11 +197,15 @@ function nav(locale: LocaleCode, path: string, withSwitch: boolean, search = '')
   const switcher = withSwitch
     ? `\n<a class="lang-switch" lang="${target}" hreflang="${target}" href="${switchHref}">${languageName(target)}</a>`
     : '';
+  const homePath = href(l, '/');
+  const normalized = path.split('?')[0] || '/';
+  const onHome = normalized === '/' || normalized === '/en' || normalized === homePath;
+  const homeCurrent = onHome ? ' aria-current="page"' : '';
   return `<a class="skip-link" href="#main-content">${t(l, 'nav.skipToContent')}</a>
 <header class="site-header">
 <div class="header-bar">
-<a class="site-brand" href="${href(l, '/')}">${BRAND_MARK_SVG}<span>${t(l, 'nav.brand')}</span></a>
-<nav class="site-nav" id="primary-nav" aria-label="${t(l, 'nav.navLabel')}"><a href="${href(l, '/')}">${t(l, 'nav.home')}</a><a href="${href(l, '/radar')}">${t(l, 'nav.radar')}</a><a href="${href(l, '/use-cases')}">${t(l, 'nav.useCases')}</a><a href="${href(l, '/pricing')}">${t(l, 'nav.pricing')}</a><a href="${href(l, '/data')}">${t(l, 'nav.coverageAndMethodology')}</a><a href="${href(l, '/developers')}">${t(l, 'nav.developers')}</a></nav>
+<a class="site-brand" href="${homePath}">${BRAND_MARK_SVG}<span>${t(l, 'nav.brand')}</span></a>
+<nav class="site-nav" id="primary-nav" aria-label="${t(l, 'nav.navLabel')}"><a href="${homePath}"${homeCurrent}>${t(l, 'nav.home')}</a><a href="${href(l, '/radar')}">${t(l, 'nav.radar')}</a><a href="${href(l, '/use-cases')}">${t(l, 'nav.useCases')}</a><a href="${href(l, '/pricing')}">${t(l, 'nav.pricing')}</a><a href="${href(l, '/data')}">${t(l, 'nav.coverageAndMethodology')}</a><a href="${href(l, '/developers')}">${t(l, 'nav.developers')}</a><a class="nav-alta" href="${href(l, '/#alta')}">${t(l, 'nav.requestDemo')}</a></nav>
 <button class="burger" id="burger" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="${t(l, 'nav.toggleMenu')}">☰</button>
 <span class="header-cta"><a class="btn btn-sm" href="${href(l, '/#alta')}">${t(l, 'nav.requestDemo')}</a></span>${switcher}
 </div>
@@ -291,8 +295,8 @@ const MCP_TOOLS = [
   'billing_purchase_credits',
 ];
 
-// Demand-capture CTA: lightweight mailto, no signup/DB/RGPD.
-const CONTACT_EMAIL = 'eutendersai@gmail.com';
+// Demand-capture CTA: role inbox on the public host (eutendersai.com).
+const CONTACT_EMAIL = 'hola@eutendersai.com';
 
 /** Footer Alfa (paper) — shared across every public page. */
 function footer(locale: LocaleCode): string {
@@ -305,7 +309,7 @@ function footer(locale: LocaleCode): string {
     <p class="footer-desc">${t(l, 'footer.desc')}</p>
   </div>
   <div class="footer-col">
-    <h4>${t(l, 'footer.product')}</h4>
+    <h3>${t(l, 'footer.product')}</h3>
     <ul>
       <li><a href="${href(l, '/radar')}">${t(l, 'nav.radar')}</a></li>
       <li><a href="${href(l, '/use-cases')}">${t(l, 'footer.useCases')}</a></li>
@@ -320,7 +324,7 @@ function footer(locale: LocaleCode): string {
     </ul>
   </div>
   <div class="footer-col">
-    <h4>${t(l, 'footer.company')}</h4>
+    <h3>${t(l, 'footer.company')}</h3>
     <ul>
       <li><a href="${href(l, '/methodology')}">${t(l, 'footer.methodology')}</a></li>
       <li><a href="${href(l, '/security')}">${t(l, 'footer.security')}</a></li>
@@ -330,7 +334,7 @@ function footer(locale: LocaleCode): string {
     </ul>
   </div>
   <div class="footer-col">
-    <h4>${t(l, 'footer.contact')}</h4>
+    <h3>${t(l, 'footer.contact')}</h3>
     <ul>
       <li><a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a></li>
       <li><a href="https://github.com/gastonrey/licita-app">${t(l, 'footer.github')}</a></li>
@@ -346,51 +350,64 @@ function footer(locale: LocaleCode): string {
 }
 
 
+/** Real TED award used only as a labeled historical anatomy example (not a live signal). */
+const HISTORICAL_TED = {
+  notice: '618052-2024',
+  url: 'https://ted.europa.eu/udl?uri=TED:NOTICE:618052-2024:TEXT:ES:HTML',
+} as const;
+
 /**
- * Citation-friendly static evidence shape for crawlers / noscript. Values are
- * explicit "Not reported" — never fabricated live amounts or buyers. Upstream
- * URL patterns document provenance shape; live rows come from GET /v1/demo.
+ * Citation-friendly static empty state for crawlers / noscript. Never paints a
+ * fabricated "No consta" data row — that looked like a broken live sample.
  */
-function ssrEvidenceSample(locale: LocaleCode): string {
+function ssrEvidenceSample(locale: LocaleCode, placspEnabled: boolean): string {
   const l = locale;
-  const nr = t(l, 'home.renewalTable.notReported');
-  const empty = t(l, 'home.renewalTable.empty');
-  const h = (key: string) => t(l, `home.renewalTable.headers.${key}`);
-  return `<div class="ssr-evidence citation-sample">
-<p class="empty-note">${empty} <a href="/v1/demo"><code>GET /v1/demo</code></a></p>
-<table class="data-table stack">
-<caption class="visually-hidden">${t(l, 'home.renewalTable.title')}</caption>
-<thead><tr>
-<th scope="col">${h('contract')}</th>
-<th scope="col">${h('buyer')}</th>
-<th scope="col">${h('holder')}</th>
-<th scope="col" class="num">${h('value')}</th>
-<th scope="col">${h('window')}</th>
-<th scope="col">${h('confidence')}</th>
-<th scope="col">${h('source')}</th>
-<th scope="col">${h('calculation')}</th>
-</tr></thead>
-<tbody><tr>
-<td data-label="${escapeAttr(h('contract'))}"><span class="row-title">${nr}</span><span class="row-meta">CPV ${nr}</span></td>
-<td data-label="${escapeAttr(h('buyer'))}">${nr}</td>
-<td data-label="${escapeAttr(h('holder'))}">${nr}</td>
-<td class="num" data-label="${escapeAttr(h('value'))}">${nr}</td>
-<td data-label="${escapeAttr(h('window'))}">${nr}</td>
-<td data-label="${escapeAttr(h('confidence'))}">${nr}</td>
-<td data-label="${escapeAttr(h('source'))}"><span class="source-badge">TED</span> ted.europa.eu/udl?uri=TED:NOTICE:… · <span class="source-badge">PLACSP</span> contrataciondelestado.es · source_ref</td>
-<td data-label="${escapeAttr(h('calculation'))}">${nr}</td>
-</tr></tbody>
-</table>
+  return `<div class="ssr-evidence citation-sample empty-state-rich" data-live="empty">
+${renewalEmptyState(l, placspEnabled)}
 </div>`;
 }
 
+function renewalEmptyState(locale: LocaleCode, placspEnabled: boolean): string {
+  const l = locale;
+  const placsp = placspEnabled ? t(l, 'home.trustStrip.es.labelActive') : t(l, 'home.trustStrip.es.labelSoon');
+  const h = (key: string) => t(l, `home.renewalTable.headers.${key}`);
+  return `<p class="empty-note">${t(l, 'home.renewalTable.empty')}</p>
+<p class="ingestion-meta" data-live="empty"><span class="live-dot live-dot--neutral" aria-hidden="true"></span>${t(l, 'home.renewalTable.lastIngestionUnknown')}</p>
+<p class="coverage-line">${t(l, 'home.renewalTable.coverageLine', { placsp })}</p>
+<figure class="historical-example">
+  <figcaption>${t(l, 'home.renewalTable.historicalLabel')}</figcaption>
+  <table class="data-table stack historical-row">
+    <caption class="visually-hidden">${t(l, 'home.renewalTable.historicalTitle')}</caption>
+    <thead><tr>
+      <th scope="col">${h('contract')}</th>
+      <th scope="col">${h('buyer')}</th>
+      <th scope="col">${h('holder')}</th>
+      <th scope="col" class="num">${h('value')}</th>
+      <th scope="col">${h('window')}</th>
+      <th scope="col">${h('source')}</th>
+    </tr></thead>
+    <tbody><tr>
+      <td data-label="${escapeAttr(h('contract'))}"><span class="row-title">${t(l, 'home.renewalTable.historicalTitle')}</span><span class="row-meta">CPV 72000000</span></td>
+      <td data-label="${escapeAttr(h('buyer'))}">${t(l, 'home.renewalTable.historicalBuyer')}</td>
+      <td data-label="${escapeAttr(h('holder'))}">${t(l, 'home.renewalTable.historicalHolder')}</td>
+      <td class="num" data-label="${escapeAttr(h('value'))}">${t(l, 'home.renewalTable.historicalValue')}</td>
+      <td data-label="${escapeAttr(h('window'))}">${t(l, 'home.renewalTable.historicalWindow')}</td>
+      <td data-label="${escapeAttr(h('source'))}"><span class="source-badge">TED</span> <a href="${HISTORICAL_TED.url}" rel="noreferrer">TED:NOTICE:${HISTORICAL_TED.notice}</a></td>
+    </tr></tbody>
+  </table>
+  <p class="historical-note">${t(l, 'home.renewalTable.historicalNote')}</p>
+</figure>
+<p class="empty-cta"><a class="btn" href="${href(l, '/#alta')}">${t(l, 'home.renewalTable.emptyCta')}</a></p>`;
+}
+
 // Homepage sample script is byte-identical on both locales (labels live in data-*).
-function renewalShell(locale: LocaleCode, id: string): string {
+function renewalShell(locale: LocaleCode, id: string, placspEnabled: boolean): string {
   const l = locale;
   const d = (key: string) => escapeAttr(t(l, key));
   return `<div id="${id}" class="table-slot" data-state="loading" aria-live="polite" aria-busy="true"
     data-loading="${d('home.renewalTable.loading')}"
     data-empty="${d('home.renewalTable.empty')}"
+    data-empty-html="${escapeAttr(renewalEmptyState(l, placspEnabled))}"
     data-error="${d('home.renewalTable.error')}"
     data-retry="${d('home.renewalTable.retry')}"
     data-not-reported="${d('home.renewalTable.notReported')}"
@@ -410,7 +427,7 @@ function renewalShell(locale: LocaleCode, id: string): string {
     data-conf-low="${d('home.renewalTable.confidence.low')}"
     data-conf-medium="${d('home.renewalTable.confidence.medium')}"
     data-conf-high="${d('home.renewalTable.confidence.high')}"
-  >${ssrEvidenceSample(l)}<p hidden>${t(l, 'home.renewalTable.loading')}</p></div>`;
+  >${ssrEvidenceSample(l, placspEnabled)}<p hidden>${t(l, 'home.renewalTable.loading')}</p></div>`;
 }
 
 type PlanKey = 'free' | 'radar' | 'pro' | 'team';
@@ -438,6 +455,7 @@ function intervalChooser(
   plan: 'radar' | 'pro',
   current: { plan: string; interval: CreemInterval } | null,
 ): string {
+  // Kept for /pricing detail cards that still deep-link a specific plan interval.
   const label = `${t(locale, 'plans.intervalLabel')} ${t(locale, `plans.${plan}.name`)}`;
   const copy = {
     radar: { monthly: 'plans.monthlyRadar', annual: 'plans.annualRadar' },
@@ -453,29 +471,104 @@ function intervalChooser(
   return `<div class="plan-intervals" role="group" aria-label="${escapeAttr(label)}">${links}</div>`;
 }
 
-function planGrid(locale: LocaleCode, current: { plan: string; interval: CreemInterval } | null = null): string {
+function billingSwitch(locale: LocaleCode, current: CreemInterval = 'monthly'): string {
+  const l = locale;
+  const monthlyCurrent = current === 'monthly' ? ' aria-pressed="true"' : ' aria-pressed="false"';
+  const annualCurrent = current === 'annual' ? ' aria-pressed="true"' : ' aria-pressed="false"';
+  return `<div class="billing-interval-switch" role="group" aria-label="${escapeAttr(t(l, 'plans.intervalLabel'))}" data-interval="${current}">
+<button type="button" class="billing-opt" data-interval="monthly"${monthlyCurrent}>${t(l, 'plans.billingMonthly')}</button>
+<button type="button" class="billing-opt" data-interval="annual"${annualCurrent}>${t(l, 'plans.billingAnnual')} <span class="save-badge">${t(l, 'plans.saveBadge')}</span></button>
+</div>`;
+}
+
+function publicPlanAmounts(locale: LocaleCode, key: 'free' | 'radar' | 'pro' | 'team'): {
+  monthly: string;
+  annual: string;
+} {
+  if (key === 'free') return { monthly: formatPublicEur(PUBLIC_PLAN_EUR.free, locale), annual: '' };
+  if (key === 'radar') {
+    return {
+      monthly: formatPublicEur(PUBLIC_PLAN_EUR.radarMonthly, locale),
+      annual: formatPublicEur(PUBLIC_PLAN_EUR.radarAnnual, locale),
+    };
+  }
+  if (key === 'pro') {
+    return {
+      monthly: formatPublicEur(PUBLIC_PLAN_EUR.proMonthly, locale),
+      annual: formatPublicEur(PUBLIC_PLAN_EUR.proAnnual, locale),
+    };
+  }
+  return { monthly: formatPublicEur(PUBLIC_PLAN_EUR.teamMonthly, locale), annual: '' };
+}
+
+function planGrid(
+  locale: LocaleCode,
+  current: { plan: string; interval: CreemInterval } | null = null,
+  opts: { landing?: boolean } = {},
+): string {
   const l = locale;
   const keys = ['free', 'radar', 'pro', 'team'] as const;
-  return `<div class="pricing-grid" id="planes">
+  const interval = current?.interval ?? 'monthly';
+  const switcher = opts.landing ? `${billingSwitch(l, interval)}\n` : '';
+  const periodAnnual = t(l, 'plans.periodAnnual');
+  return `${switcher}<div class="pricing-grid" id="planes" data-billing="${interval}">
 ${keys
   .map((key) => {
     const featured = key === 'radar' ? ' featured' : '';
-    const interval = billingIntervalFor(key, current?.plan === key ? current.interval : 'monthly');
-    const target = key === 'free' ? href(l, '/#alta') : escapeAttr(`${href(l, '/pricing')}?plan=${key}&interval=${interval}#alta`);
-    const chooser = key === 'radar' || key === 'pro' ? intervalChooser(l, key, current) : '';
-    const vat = key === 'free' ? '' : `<span class="u">${t(l, 'plans.vatSuffix')}</span>`;
-    return `<article class="price-card${featured}">
+    const planInterval = billingIntervalFor(key, current?.plan === key ? current.interval : interval);
+    const target =
+      key === 'free'
+        ? href(l, '/#alta')
+        : escapeAttr(`${href(l, '/pricing')}?plan=${key}&interval=${planInterval}#alta`);
+    const chooser = !opts.landing && (key === 'radar' || key === 'pro') ? intervalChooser(l, key, current) : '';
+    const vat = opts.landing || key === 'free' ? '' : `<span class="u">${t(l, 'plans.vatSuffix')}</span>`;
+    const amounts = publicPlanAmounts(l, key);
+    const showAnnual = opts.landing && planInterval === 'annual' && amounts.annual;
+    const price = opts.landing
+      ? showAnnual
+        ? amounts.annual
+        : amounts.monthly
+      : t(l, `plans.${key}.price`);
+    const periodMonthly = t(l, `plans.${key}.period`);
+    const period = showAnnual ? periodAnnual : periodMonthly;
+    const priceAttrs = opts.landing
+      ? ` data-price-monthly="${escapeAttr(amounts.monthly)}" data-price-annual="${escapeAttr(amounts.annual)}" data-period-monthly="${escapeAttr(periodMonthly)}" data-period-annual="${escapeAttr(amounts.annual ? periodAnnual : '')}"`
+      : '';
+    return `<article class="price-card${featured}" data-plan="${key}"${priceAttrs}>
 <h3 class="plan">${t(l, `plans.${key}.name`)}</h3>
-<div class="amount"><span class="n">${t(l, `plans.${key}.price`)}</span>${vat}<span class="u">${t(l, `plans.${key}.period`)}</span></div>
+<div class="amount"><span class="n">${price}</span>${vat}<span class="u" data-period>${period}</span></div>
 <p class="desc">${t(l, `plans.${key}.desc`)}</p>
 ${chooser}
-<a class="btn${key === 'free' || key === 'radar' ? '' : ' btn-secondary'}" href="${target}">${t(l, `plans.${key}.cta`)}</a>
+<a class="btn${key === 'free' || key === 'radar' ? '' : ' btn-secondary'}" href="${target}" data-plan-cta="${key}">${t(l, `plans.${key}.cta`)}</a>
 </article>`;
   })
   .join('\n')}
 </div>
-<p class="pricing-note">${t(l, 'plans.vat')}</p>`;
+<p class="pricing-note">${t(l, opts.landing ? 'plans.vatLanding' : 'plans.vat')}</p>`;
 }
+
+const REGION_OPTIONS: ReadonlyArray<{ code: string; es: string; en: string }> = [
+  { code: '', es: 'Toda España / UE', en: 'All Spain / EU' },
+  { code: 'ES11', es: 'Galicia', en: 'Galicia' },
+  { code: 'ES12', es: 'Asturias', en: 'Asturias' },
+  { code: 'ES13', es: 'Cantabria', en: 'Cantabria' },
+  { code: 'ES21', es: 'País Vasco', en: 'Basque Country' },
+  { code: 'ES22', es: 'Navarra', en: 'Navarre' },
+  { code: 'ES23', es: 'La Rioja', en: 'La Rioja' },
+  { code: 'ES24', es: 'Aragón', en: 'Aragon' },
+  { code: 'ES30', es: 'Madrid', en: 'Madrid' },
+  { code: 'ES41', es: 'Castilla y León', en: 'Castile and León' },
+  { code: 'ES42', es: 'Castilla-La Mancha', en: 'Castile-La Mancha' },
+  { code: 'ES43', es: 'Extremadura', en: 'Extremadura' },
+  { code: 'ES51', es: 'Cataluña', en: 'Catalonia' },
+  { code: 'ES52', es: 'Comunitat Valenciana', en: 'Valencian Community' },
+  { code: 'ES53', es: 'Illes Balears', en: 'Balearic Islands' },
+  { code: 'ES61', es: 'Andalucía', en: 'Andalusia' },
+  { code: 'ES62', es: 'Murcia', en: 'Murcia' },
+  { code: 'ES63', es: 'Ceuta', en: 'Ceuta' },
+  { code: 'ES64', es: 'Melilla', en: 'Melilla' },
+  { code: 'ES70', es: 'Canarias', en: 'Canary Islands' },
+];
 
 function signupForm(
   locale: LocaleCode,
@@ -494,13 +587,23 @@ function signupForm(
   const messageAttr = opts.source === 'homepage' ? '' : ' data-signup-message="1"';
   const checkoutAttr = opts.checkout ? ' data-checkout="1"' : '';
   const buttonKey = opts.checkout ? 'plans.payCta' : opts.plan ? 'plans.interestCta' : 'home.ctaDemo.submit';
+  const regionOptions = REGION_OPTIONS.map((opt) => {
+    const text = opt.code ? (l === 'en' ? opt.en : opt.es) : t(l, 'home.signupExtra.regionAny');
+    return `<option value="${escapeAttr(opt.code)}">${text}</option>`;
+  }).join('');
   return `<form id="${opts.id}" class="cta-form signup-form" method="post" action="/v1/demo/request"${extra}${checkoutAttr}
  data-pending="${escapeAttr(t(l, 'home.signupExtra.pending'))}"
- data-success="${escapeAttr(t(l, 'home.ctaDemo.success'))}"
- data-error="${escapeAttr(t(l, 'home.signupExtra.error'))}">
+ data-success="${escapeAttr(t(l, 'home.ctaDemo.successDetail', { email: '{email}', cpv: '{cpv}', date: '{date}' }))}"
+ data-success-fallback="${escapeAttr(t(l, 'home.ctaDemo.success'))}"
+ data-error="${escapeAttr(t(l, 'home.signupExtra.error'))}"
+ data-email-error="${escapeAttr(t(l, 'home.signupExtra.emailError'))}"
+ data-region-error="${escapeAttr(t(l, 'home.signupExtra.regionError'))}"
+ data-network-error="${escapeAttr(t(l, 'home.signupExtra.networkError'))}"
+ data-rate-limit-error="${escapeAttr(t(l, 'home.signupExtra.rateLimitError'))}">
 <div class="form-field">
 <label for="${prefix}-email">${t(l, 'home.ctaDemo.emailLabel')}</label>
-<input id="${prefix}-email" name="email" type="email" inputmode="email" autocomplete="email" spellcheck="false" required placeholder="${escapeAttr(t(l, 'home.ctaDemo.emailPlaceholder'))}">
+<input id="${prefix}-email" name="email" type="email" inputmode="email" autocomplete="email" spellcheck="false" required placeholder="${escapeAttr(t(l, 'home.ctaDemo.emailPlaceholder'))}" aria-describedby="${prefix}-email-error" pattern="[^@\\s]+@[^@\\s]+\\.[^@\\s]+">
+<p id="${prefix}-email-error" class="field-error" hidden></p>
 </div>
 <div class="form-row-split">
 <div class="form-field">
@@ -513,7 +616,10 @@ function signupForm(
 </div>
 <div class="form-field">
 <label for="${prefix}-region">${t(l, 'home.signupExtra.regionLabel')}</label>
-<input id="${prefix}-region" name="region" type="text" autocomplete="off" spellcheck="false" maxlength="5" placeholder="${escapeAttr(t(l, 'home.signupExtra.regionPlaceholder'))}">
+<select id="${prefix}-region" name="region" aria-describedby="${prefix}-region-error">
+${regionOptions}
+</select>
+<p id="${prefix}-region-error" class="field-error" hidden></p>
 </div>
 </div>
 ${opts.plan ? `<input type="hidden" name="plan" value="${escapeAttr(opts.plan)}">` : '<input type="hidden" name="plan" value="">'}
@@ -531,6 +637,7 @@ function heroHorizonSvg(locale: LocaleCode): string {
   const axisWindow = escapeXml(t(l, 'home.heroVisual.axisWindow'));
   const axisTender = escapeXml(t(l, 'home.heroVisual.axisTender'));
   const windowLabel = escapeXml(t(l, 'home.heroVisual.windowLabel'));
+  const frameworkLabel = escapeXml(t(l, 'home.heroVisual.frameworkLabel'));
   return `<figure class="hero-visual">
 <svg viewBox="0 0 680 430" role="img" aria-label="${aria}" fill="none" xmlns="http://www.w3.org/2000/svg">
   <defs>
@@ -587,14 +694,14 @@ function heroHorizonSvg(locale: LocaleCode): string {
 
   <!-- Crisp vector coordinate annotations in completely clear sky (zero arc/line/curve collision) -->
   <line x1="378" y1="172" x2="378" y2="108" stroke="#0B5FFF" stroke-opacity="0.45" stroke-width="1"/>
-  <text x="386" y="84" fill="#0B1324" font-family="'JetBrains Mono', monospace" font-size="13.5" font-weight="600">CPV 72 · TED</text>
-  <text x="386" y="102" fill="#475569" font-family="'JetBrains Mono', monospace" font-size="12">framework_expiry</text>
+  <text class="hero-svg-label" x="386" y="84" fill="#0B1324" font-family="'JetBrains Mono', monospace" font-size="13.5" font-weight="600">CPV 72 · TED</text>
+  <text class="hero-svg-label" x="386" y="102" fill="#475569" font-family="'JetBrains Mono', monospace" font-size="12">${frameworkLabel}</text>
 
   <polyline points="424,244 550,244 570,196" stroke="#0B5FFF" stroke-opacity="0.42" stroke-width="1" stroke-dasharray="3 3" fill="none"/>
-  <text x="576" y="188" fill="#0B1324" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="600">CPV 48</text>
-  <text x="576" y="205" fill="#475569" font-family="'JetBrains Mono', monospace" font-size="12">PLACSP</text>
+  <text class="hero-svg-label" x="576" y="188" fill="#0B1324" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="600">CPV 48</text>
+  <text class="hero-svg-label" x="576" y="205" fill="#475569" font-family="'JetBrains Mono', monospace" font-size="12">PLACSP</text>
 
-  <text x="48" y="38" fill="#475569" font-family="'JetBrains Mono', monospace" font-size="12.5" font-weight="600" letter-spacing="0.08em">${windowLabel}</text>
+  <text class="hero-svg-label" x="48" y="38" fill="#475569" font-family="'JetBrains Mono', monospace" font-size="12.5" font-weight="600" letter-spacing="0.08em">${windowLabel}</text>
 
   <!-- Horizontal baseline horizon axis -->
   <line x1="36" y1="344" x2="648" y2="344" stroke="#0B1324" stroke-width="1.5"/>
@@ -603,11 +710,16 @@ function heroHorizonSvg(locale: LocaleCode): string {
   <line x1="348" y1="338" x2="348" y2="354" stroke="#0B5FFF" stroke-width="2"/>
   <line x1="532" y1="338" x2="532" y2="354" stroke="#047857" stroke-width="2"/>
 
-  <text x="48" y="378" fill="#475569" font-family="'JetBrains Mono', monospace" font-size="12.5">${axisStart}</text>
-  <text x="204" y="378" fill="#475569" font-family="'JetBrains Mono', monospace" font-size="12.5">${axisMid}</text>
-  <text x="348" y="378" fill="#0B5FFF" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="600">${axisWindow}</text>
-  <text x="532" y="378" fill="#047857" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="600">${axisTender}</text>
+  <text class="hero-svg-axis" x="48" y="378" fill="#475569" font-family="'JetBrains Mono', monospace" font-size="12.5">${axisStart}</text>
+  <text class="hero-svg-axis" x="204" y="378" fill="#475569" font-family="'JetBrains Mono', monospace" font-size="12.5">${axisMid}</text>
+  <text class="hero-svg-axis" x="348" y="378" fill="#0B5FFF" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="600">${axisWindow}</text>
+  <text class="hero-svg-axis" x="532" y="378" fill="#047857" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="600">${axisTender}</text>
 </svg>
+<ul class="hero-visual-legend" aria-hidden="true">
+  <li><strong>CPV 72 · TED</strong> — ${escapeXml(t(l, 'home.heroVisual.frameworkLabel'))}</li>
+  <li><strong>CPV 48</strong> — PLACSP</li>
+  <li>${escapeXml(t(l, 'home.heroVisual.axisWindow'))} → ${escapeXml(t(l, 'home.heroVisual.axisTender'))}</li>
+</ul>
 </figure>`;
 }
 
@@ -655,6 +767,11 @@ function homePage(config: AppConfig, locale: LocaleCode, demoStatus = false): st
     })),
   );
 
+  const placspEnabled = config.placsp.enabled;
+  const placspLabel = placspEnabled
+    ? t(l, 'home.trustStrip.es.labelActive')
+    : t(l, 'home.trustStrip.es.labelSoon');
+
   return page(
     l,
     t(l, 'home.title'),
@@ -663,24 +780,31 @@ function homePage(config: AppConfig, locale: LocaleCode, demoStatus = false): st
   <div class="landing-hero-inner">
     <div class="hero-copy">
       <p class="hero-brand">${BRAND_MARK_SVG}<span>${t(l, 'nav.brand')}</span></p>
+      <p class="hero-audience">${t(l, 'home.heroEyebrow')}</p>
       <h1 id="hero-heading">${t(l, 'home.heroTitle')}</h1>
       <p class="hero-subtitle">${t(l, 'home.heroSubtitle')}</p>
       <div class="hero-ctas">
         <a class="btn btn-lg btn-primary-arrow" href="${href(l, '/#alta')}"><span>${t(l, 'home.heroCtas.demo')}</span><span class="arrow" aria-hidden="true">→</span></a>
         <a class="btn btn-secondary btn-lg" href="${href(l, '/radar')}">${t(l, 'home.heroCtas.sample')}</a>
       </div>
+      <p class="hero-caption">${t(l, 'home.heroCaption')}</p>
     </div>
     ${heroHorizonSvg(l)}
   </div>
 </section>
+<p class="sticky-alta-cta"><a class="btn" href="${href(l, '/#alta')}">${t(l, 'home.stickyAlta')}</a></p>
 
 <section class="band band-surface" id="renovaciones">
   <div class="band-inner">
     <div class="band-head">
       <h2>${t(l, 'home.renewalTable.title')}</h2>
       <p class="band-lead">${t(l, 'home.renewalTable.intro')}</p>
+      <details class="methodology-details">
+        <summary>${t(l, 'home.renewalTable.methodologySummary')}</summary>
+        <p>${t(l, 'home.renewalTable.methodologyDetails')}</p>
+      </details>
     </div>
-    ${renewalShell(l, 'renewal-table')}
+    ${renewalShell(l, 'renewal-table', placspEnabled)}
     <p class="pricing-note">${t(l, 'home.renewalTable.sampleNote')} <a href="${href(l, '/radar')}">${t(l, 'home.renewalTable.openRadar')}</a></p>
   </div>
 </section>
@@ -688,7 +812,6 @@ function homePage(config: AppConfig, locale: LocaleCode, demoStatus = false): st
 <section class="band band-canvas band-workflow reveal">
   <div class="band-inner">
     <div class="band-head">
-      <p class="kicker">${t(l, 'home.workflow.kicker')}</p>
       <h2>${t(l, 'home.workflow.title')}</h2>
       <p class="band-lead">${t(l, 'home.workflow.intro')}</p>
     </div>
@@ -699,15 +822,12 @@ ${workflowSteps}
 </section>
 
 <section class="band band-obsidian band-evidence reveal">
-  <div class="band-inner split-editorial">
+  <div class="band-inner">
     <div class="evidence-copy">
-      <p class="kicker kicker-light">${t(l, 'home.evidenceCard.stamp')}</p>
       <h2>${t(l, 'home.evidencePromise.title')}</h2>
       <p>${t(l, 'home.evidencePromise.body')}</p>
     </div>
-    <aside class="evidence-card" aria-label="${escapeAttr(t(l, 'home.evidenceCard.aria'))}">
-      <div class="evidence-card-head"><span class="title"><span class="live-dot" aria-hidden="true"></span>${t(l, 'home.evidenceCard.title')}</span><span class="stamp">${t(l, 'home.evidenceCard.stamp')}</span></div>
-      <article id="demo-sample" class="evidence-body evidence-rail" data-state="loading" aria-live="polite" aria-busy="true"
+    <article id="demo-sample" class="evidence-body evidence-rail visually-hidden" hidden data-state="idle" aria-live="polite" aria-busy="false"
  data-buyer="${escapeAttr(t(l, 'home.renewalTable.headers.buyer'))}"
  data-value="${escapeAttr(t(l, 'home.renewalTable.headers.value'))}"
  data-published="${escapeAttr(t(l, 'radarPage.oppHeaders.published'))}"
@@ -719,8 +839,8 @@ ${workflowSteps}
  data-retry="${escapeAttr(t(l, 'home.evidenceCard.retry'))}"
  data-not-reported="${escapeAttr(t(l, 'home.evidenceCard.notReported'))}"
  data-source-stamp="${escapeAttr(t(l, 'home.evidenceCard.sourceStamp'))}"
->${ssrEvidenceSample(l)}<p class="source-stamp">${t(l, 'home.evidenceCard.sourceStamp')}</p></article>
-    </aside>
+ data-live="empty"
+></article>
   </div>
 </section>
 
@@ -731,7 +851,7 @@ ${workflowSteps}
     </div>
     <div class="source-ledger">
       <a class="ledger-item" href="${href(l, '/data/eu')}"><span class="ledger-kicker">${t(l, 'home.trustStrip.eu.kicker')}</span><span class="ledger-label">${t(l, 'home.trustStrip.eu.label')}</span><span class="ledger-arrow" aria-hidden="true">→</span></a>
-      <a class="ledger-item" href="${href(l, '/data/spain')}"><span class="ledger-kicker">${t(l, 'home.trustStrip.es.kicker')}</span><span class="ledger-label">${t(l, 'home.trustStrip.es.label')}</span><span class="ledger-arrow" aria-hidden="true">→</span></a>
+      <a class="ledger-item" href="${href(l, '/data/spain')}"><span class="ledger-kicker">${t(l, 'home.trustStrip.es.kicker')}</span><span class="ledger-label">${t(l, 'home.trustStrip.es.label')} — ${placspLabel}</span><span class="ledger-arrow" aria-hidden="true">→</span></a>
       <a class="ledger-item" href="${href(l, '/data')}"><span class="ledger-kicker">${t(l, 'home.trustStrip.dates.kicker')}</span><span class="ledger-label">${t(l, 'home.trustStrip.dates.label')}</span><span class="ledger-arrow" aria-hidden="true">→</span></a>
       <a class="ledger-item" href="${href(l, '/status')}"><span class="ledger-kicker">${t(l, 'home.trustStrip.status.kicker')}</span><span class="ledger-label">${t(l, 'home.trustStrip.status.label')}</span><span class="ledger-arrow" aria-hidden="true">→</span></a>
     </div>
@@ -743,28 +863,15 @@ ${workflowSteps}
   </div>
 </section>
 
-<section class="band band-canvas band-api reveal">
-  <div class="band-inner split-api">
-    <div class="api-copy">
-      <p class="kicker">${t(l, 'home.apiGateway.kicker')}</p>
-      <h2>${t(l, 'home.apiGateway.title')}</h2>
-      <p class="band-lead">${t(l, 'home.apiGateway.body')}</p>
-      <div class="api-actions">
-        <a class="btn btn-secondary" href="${href(l, '/developers')}">${t(l, 'home.apiGateway.primaryCta')}</a>
-        <a class="btn btn-ghost" href="/docs">${t(l, 'home.apiGateway.secondaryCta')}</a>
-      </div>
+<section class="band band-surface band-plans reveal">
+  <div class="band-inner">
+    <div class="band-head">
+      <h2>${t(l, 'home.plansIntro.title')}</h2>
+      <p class="band-lead">${t(l, 'home.plansIntro.body')}</p>
     </div>
-    <div class="api-surface-list">
-      <p class="api-surface-meta">${t(l, 'home.apiGateway.mcpLabel')}</p>
-      <p class="api-surface-sub">${t(l, 'home.apiGateway.endpointsLabel')}</p>
-      <ul class="discovery-ledger">
-        <li><a href="/llms.txt"><code>GET /llms.txt</code></a></li>
-        <li><a href="/openapi.json"><code>GET /openapi.json</code></a></li>
-        <li><a href="/docs"><code>POST /mcp</code></a></li>
-        <li><a href="/v1/demo"><code>GET /v1/demo</code></a></li>
-        <li><a href="/docs"><code>/docs</code></a></li>
-      </ul>
-    </div>
+    ${planGrid(l, null, { landing: true })}
+    <p class="plans-foot"><a href="${href(l, '/pricing')}">${t(l, 'nav.pricing')}</a> · <a href="${href(l, '/developers')}">${t(l, 'nav.developers')}</a></p>
+    <p class="api-inline"><a href="${href(l, '/developers')}">${t(l, 'home.apiInline')}</a> · <a href="/docs">${t(l, 'home.apiGateway.secondaryCta')}</a> · <code>POST /mcp</code></p>
   </div>
 </section>
 
@@ -773,23 +880,13 @@ ${workflowSteps}
     <div class="cta-copy">
       <h2>${t(l, 'home.ctaDemo.title')}</h2>
       <p>${t(l, 'home.ctaDemo.body')}</p>
+      <p class="privacy-line muted">${t(l, 'home.ctaDemo.privacyLine')}</p>
       <p id="demo-server-status" class="cta-message" role="status">${demoStatus ? t(l, 'home.ctaDemo.success') : ''}</p>
       <noscript><p>${t(l, 'home.ctaDemo.noscript', vars)}</p></noscript>
     </div>
     <div class="cta-form-shell">
       ${signupForm(l, { id: 'demo-request', messageId: 'demo-message', source: 'homepage' })}
     </div>
-  </div>
-</section>
-
-<section class="band band-surface band-plans reveal">
-  <div class="band-inner">
-    <div class="band-head">
-      <h2>${t(l, 'home.plansIntro.title')}</h2>
-      <p class="band-lead">${t(l, 'home.plansIntro.body')}</p>
-    </div>
-    ${planGrid(l)}
-    <p class="plans-foot"><a href="${href(l, '/pricing')}">${t(l, 'nav.pricing')}</a> · <a href="${href(l, '/developers')}">${t(l, 'nav.developers')}</a></p>
   </div>
 </section>
 
@@ -812,7 +909,7 @@ ${faqItems
   </div>
 </section>
 
-${homeScript(CONTACT_EMAIL)}`,
+${homeScript()}`,
     {
       config,
       path,

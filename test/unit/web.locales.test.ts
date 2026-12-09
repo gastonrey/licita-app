@@ -60,7 +60,7 @@ describe('web.locales — dictionary parity es <-> en', () => {
   it('en dict keeps byte-fidelity of the protected text needles (spec N1)', () => {
     expect(t('en', 'nav.home')).toBe('Home');
     expect(t('en', 'nav.requestDemo')).toBe('Start free');
-    expect(t('en', 'home.heroTitle')).toBe('Before the tender is published, you already know which one it will be.');
+    expect(t('en', 'home.heroTitle')).toBe('Prepare for re-tender before the notice is published');
     expect(t('en', 'home.builtOn')).toBe('Built on primary sources');
     expect(t('en', 'home.trustStrip.dates.label')).toBe('Not reported when unknown');
     expect(t('en', 'usecases.title')).toBe('Use cases');
@@ -73,7 +73,7 @@ describe('web.locales — dictionary parity es <-> en', () => {
       'Provenance: every data row exposes <code>meta.provenance</code>',
     );
     // Retention copy: exactly 180 days, never "for 30 days".
-    expect(t('en', 'home.ctaDemo.body')).toContain('180 days');
+    expect(t('en', 'home.ctaDemo.privacyLine')).toContain('180 days');
     expect(t('en', 'home.faq.items.demoRetention.answer')).toContain('<strong>180 days</strong>');
     expect(t('en', 'trust.privacy.body', { email: 'eutendersai@gmail.com' })).toContain('180 days');
     // Creem needle set lives in the dictionary (monthly card + FAQ answers).
@@ -318,7 +318,7 @@ describe('web.locales — route-level integration (Part 2)', () => {
     };
     const esScript = grabScript((await app.inject({ method: 'GET', url: '/' })).body);
     const enScript = grabScript((await app.inject({ method: 'GET', url: '/en' })).body);
-    expect(esScript).toContain("fetch('/v1/demo/request?source=homepage'");
+    expect(esScript).toContain("fetch('/v1/demo/request?source=homepage");
     expect(enScript).toBe(esScript);
     await app.close();
     await db.end();

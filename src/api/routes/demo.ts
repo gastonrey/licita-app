@@ -12,7 +12,45 @@ import { openWindowSql, renewalHorizonIso, SIGNAL_ORDER_SQL } from './renewals.j
 import { z } from 'zod';
 import { notifyLeadAck, notifyNewLead } from '../../obs/notify.js';
 
-export const demoRequestSchema = z.object({ email: z.string().trim().toLowerCase().email('invalid email') });
+/** Autonomous-community NUTS prefixes accepted on the public signup form. */
+const DEMO_REGION_CODES = [
+  'ES11',
+  'ES12',
+  'ES13',
+  'ES21',
+  'ES22',
+  'ES23',
+  'ES24',
+  'ES30',
+  'ES41',
+  'ES42',
+  'ES43',
+  'ES51',
+  'ES52',
+  'ES53',
+  'ES61',
+  'ES62',
+  'ES63',
+  'ES64',
+  'ES70',
+] as const;
+
+const optionalRegion = z.preprocess((value) => {
+  if (typeof value !== 'string') return value;
+  const trimmed = value.trim();
+  return trimmed === '' ? undefined : trimmed.toUpperCase();
+}, z.enum(DEMO_REGION_CODES).optional());
+
+export const demoRequestSchema = z.object({
+  email: z.string().trim().toLowerCase().email('invalid email'),
+  region: optionalRegion,
+  cpv: z
+    .preprocess(
+      (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+      z.string().regex(/^(48|72)$/, 'cpv must be 48 or 72').optional(),
+    )
+    .optional(),
+});
 export const demoRequestValidation = validate(demoRequestSchema, 'body');
 
 /** Lead lifecycle states (mirrors the migrations/008 CHECK domain). */

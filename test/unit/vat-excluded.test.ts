@@ -31,7 +31,13 @@ describe('VAT is excluded from paid plan prices', () => {
   });
 
   it('places + IVA next to paid plan prices in Spanish and leaves the free plan unmarked', async () => {
-    for (const url of ['/', '/pricing', '/terms', '/developers']) {
+    const home = await html('/');
+    expect(home.statusCode).toBe(200);
+    expect(home.body).toContain('Precios sin IVA');
+    // Landing keeps a single VAT note — no per-card + IVA and no checkout math.
+    expect(home.body).not.toContain('<span class="u">+ IVA</span>');
+
+    for (const url of ['/pricing', '/terms', '/developers']) {
       const res = await html(url);
       expect(res.statusCode, url).toBe(200);
       expect(res.body, url).toContain('+ IVA');
@@ -49,7 +55,12 @@ describe('VAT is excluded from paid plan prices', () => {
   });
 
   it('places + VAT next to paid plan prices in English', async () => {
-    for (const url of ['/en', '/en/pricing', '/en/terms', '/en/developers', '/docs']) {
+    const home = await html('/en');
+    expect(home.statusCode).toBe(200);
+    expect(home.body).toContain('Prices exclude VAT');
+    expect(home.body).not.toContain('<span class="u">+ VAT</span>');
+
+    for (const url of ['/en/pricing', '/en/terms', '/en/developers', '/docs']) {
       const res = await html(url);
       expect(res.statusCode, url).toBe(200);
       expect(res.body, url).toContain('+ VAT');

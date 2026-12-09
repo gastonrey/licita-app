@@ -211,7 +211,13 @@ function bootRenewalTable(root){
     }).then(function(body){
       var block = body.data && body.data.renewals;
       var rows = (block && block.rows) || [];
-      if (!rows.length) { relicitaFill(root, relicitaEmpty(labels.empty), 'empty'); return; }
+      if (!rows.length) {
+        var emptyHtml = root.dataset.emptyHtml;
+        relicitaFill(root, emptyHtml || relicitaEmpty(labels.empty), 'empty');
+        root.setAttribute('data-live', 'empty');
+        return;
+      }
+      root.setAttribute('data-live', 'ready');
       var count = '<p class="table-count">' + relicitaCount(block.shown, block.total, labels) + '</p>';
       relicitaFill(root, count + relicitaRenewalTable(rows, labels, heads), 'ready');
     }).catch(function(){
@@ -455,11 +461,139 @@ bootScrollDepth();
 bootSmoothFaq();
 `;
 
-/** Homepage script: labeled /v1/demo sample, free signup, and the renewal table. */
-export function homeScript(contactEmail: string): string {
+/** Homepage script: renewal table, free signup, billing switch. */
+export function homeScript(): string {
   return `<script>const sample=document.getElementById('demo-sample');${PREVIEW_JS}
-bootDemoSample(sample);
-document.getElementById('demo-request').addEventListener('submit',async(e)=>{e.preventDefault();const f=e.currentTarget,m=document.getElementById('demo-message'),b=f.querySelector('button');m.dataset.tone='pending';m.textContent=f.dataset.pending||'Saving…';f.setAttribute('aria-busy','true');if(f.email)f.email.removeAttribute('aria-invalid');b.disabled=true;try{const r=await fetch('/v1/demo/request?source=homepage'+'&cpv='+encodeURIComponent(f.cpv?f.cpv.value:'')+'&region='+encodeURIComponent(f.region?f.region.value:'')+'&plan='+encodeURIComponent(f.plan?f.plan.value:''),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:f.email.value})});if(!r.ok){const body=await r.json().catch(()=>({}));const msg=r.status===400?(f.dataset.error||'Check your email and try again.'):(body.error?.hint||body.error?.message||f.dataset.error||'Check your email and try again.');throw new Error(msg)}m.dataset.tone='ok';m.textContent=f.dataset.success||'Signup received. We will follow up by email; no meeting was booked.';f.reset()}catch(err){m.dataset.tone='error';if(f.email)f.email.setAttribute('aria-invalid','true');m.textContent=err.message+' (${contactEmail})'}finally{f.removeAttribute('aria-busy');b.disabled=false}});
+if(sample&&!sample.hidden)bootDemoSample(sample);
+(function(){
+  var form=document.getElementById('demo-request');
+  if(!form)return;
+  var msg=document.getElementById('demo-message');
+  var shell=form.closest('.cta-form-shell')||form.parentElement;
+  function clearFieldErrors(){
+    ['email','region'].forEach(function(name){
+      var input=form[name];
+      if(!input)return;
+      input.removeAttribute('aria-invalid');
+      var err=document.getElementById(input.id+'-error');
+      if(err){err.hidden=true;err.textContent='';}
+    });
+  }
+  function setFieldError(name, text){
+    var input=form[name];
+    if(!input)return;
+    input.setAttribute('aria-invalid','true');
+    var err=document.getElementById(input.id+'-error');
+    if(err){err.hidden=false;err.textContent=text;}
+  }
+  function nextMondayLabel(){
+    var d=new Date();
+    var day=d.getDay();
+    var add=day===1?7:(8-day)%7||7;
+    d.setDate(d.getDate()+add);
+    try{return new Intl.DateTimeFormat(document.documentElement.lang||'es',{dateStyle:'medium'}).format(d);}catch(e){return d.toISOString().slice(0,10);}
+  }
+  function cpvLabel(){
+    var v=form.cpv&&form.cpv.value;
+    if(v==='72'||v==='48')return v;
+    return '48/72';
+  }
+  form.addEventListener('submit',async function(e){
+    e.preventDefault();
+    var b=form.querySelector('button[type=submit]');
+    clearFieldErrors();
+    if(msg){msg.dataset.tone='pending';msg.textContent=form.dataset.pending||'Saving…';}
+    form.setAttribute('aria-busy','true');
+    if(b)b.disabled=true;
+    var email=(form.email&&form.email.value||'').trim();
+    if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){
+      setFieldError('email', form.dataset.emailError||form.dataset.error||'Invalid email');
+      if(msg){msg.dataset.tone='error';msg.textContent=form.dataset.emailError||form.dataset.error||'';}
+      form.removeAttribute('aria-busy');
+      if(b)b.disabled=false;
+      return;
+    }
+    try{
+      var payload={email:email,region:form.region?form.region.value:'',cpv:form.cpv?form.cpv.value:''};
+      var r=await fetch('/v1/demo/request?source=homepage&plan='+encodeURIComponent(form.plan?form.plan.value:''),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});
+      if(!r.ok){
+        var body=await r.json().catch(function(){return {};});
+        var fieldMsg='';
+        if(r.status===429) fieldMsg=form.dataset.rateLimitError||'Too many requests';
+        else if(r.status===400){
+          var hint=(body.error&&(body.error.hint||body.error.message))||'';
+          if(/region/i.test(hint)) { setFieldError('region', form.dataset.regionError||hint); fieldMsg=form.dataset.regionError||hint; }
+          else { setFieldError('email', form.dataset.emailError||hint||form.dataset.error||''); fieldMsg=form.dataset.emailError||hint||form.dataset.error||''; }
+        } else fieldMsg=(body.error&&(body.error.hint||body.error.message))||form.dataset.error||'Error';
+        throw new Error(fieldMsg);
+      }
+      var detail=(form.dataset.success||'')
+        .replace('{email}', email)
+        .replace('{cpv}', cpvLabel())
+        .replace('{date}', nextMondayLabel());
+      if(shell){
+        shell.innerHTML='<div class="signup-success" role="status"><p class="cta-message" data-tone="ok">'+relicitaEsc(detail)+'</p></div>';
+      } else if(msg){
+        msg.dataset.tone='ok';
+        msg.textContent=detail;
+        form.querySelectorAll('input,select,button').forEach(function(el){el.disabled=true;});
+      }
+    }catch(err){
+      var text=err&&err.message?String(err.message):'';
+      if(/Failed to fetch|NetworkError|network/i.test(text)||err instanceof TypeError){
+        text=form.dataset.networkError||text;
+      }
+      if(msg){msg.dataset.tone='error';msg.textContent=text;}
+    }finally{
+      form.removeAttribute('aria-busy');
+      if(b)b.disabled=false;
+    }
+  });
+})();
+(function(){
+  var sw=document.querySelector('.billing-interval-switch');
+  var grid=document.getElementById('planes');
+  if(!sw||!grid)return;
+  function applyBilling(interval){
+    sw.dataset.interval=interval;
+    grid.dataset.billing=interval;
+    sw.querySelectorAll('[data-interval]').forEach(function(el){
+      el.setAttribute('aria-pressed', el.getAttribute('data-interval')===interval?'true':'false');
+    });
+    grid.querySelectorAll('.price-card[data-plan]').forEach(function(card){
+      var plan=card.getAttribute('data-plan');
+      var annual=card.getAttribute('data-price-annual')||'';
+      var useAnnual=interval==='annual' && annual && plan!=='free' && plan!=='team';
+      var amount=card.querySelector('.amount .n');
+      var period=card.querySelector('.amount .u[data-period]');
+      if(amount){
+        amount.textContent=useAnnual
+          ? annual
+          : (card.getAttribute('data-price-monthly')||amount.textContent);
+      }
+      if(period){
+        period.textContent=useAnnual
+          ? (card.getAttribute('data-period-annual')||period.textContent)
+          : (card.getAttribute('data-period-monthly')||period.textContent);
+      }
+    });
+    grid.querySelectorAll('a[data-plan-cta]').forEach(function(a){
+      var plan=a.getAttribute('data-plan-cta');
+      if(!plan||plan==='free')return;
+      var url=new URL(a.getAttribute('href'), location.origin);
+      url.searchParams.set('plan', plan);
+      url.searchParams.set('interval', plan==='team'?'monthly':interval);
+      a.setAttribute('href', url.pathname+url.search+url.hash);
+    });
+  }
+  sw.addEventListener('click',function(e){
+    var btn=e.target.closest('[data-interval]');
+    if(!btn)return;
+    var interval=btn.getAttribute('data-interval');
+    if(!interval)return;
+    applyBilling(interval);
+  });
+})();
 if(document.getElementById('renewal-table'))bootRenewalTable(document.getElementById('renewal-table'));</script>`;
 }
 
