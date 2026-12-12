@@ -20,7 +20,7 @@ import type { Db } from '../db/client.js';
 import { createLogger, type Logger } from '../obs/log.js';
 import { createPaymentProvider } from './provider.js';
 import { KEY_PREFIX, hashKey, hashKeyLog } from './keys.js';
-import type { RequestPayment } from '../api/routes/common.js';
+import type { RefundableCharge, RequestPayment } from '../api/routes/common.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -106,6 +106,12 @@ export interface CreditDebitResult {
   kind?: 'quota_exhausted' | 'key_expired';
   message?: string;
   hint?: string;
+  /** Unique proof of the debit written to `payments` (refund idempotency key). */
+  proof?: string;
+  /** Amount debited, in cents, for the compensating refund. */
+  amountCents?: number;
+  /** credit_accounts key (credit/creem rails) — the trial rail refunds by clientId. */
+  balanceKey?: string;
 }
 
 /**
@@ -227,7 +233,14 @@ export async function tryCreditDebit(
               [r.id, endpointKey, proof],
             );
             await client.query('COMMIT');
-            return { ok: true, clientKey: hashKeyLog(clientKey), provider: 'trial', clientId: r.id };
+            return {
+              ok: true,
+              clientKey: hashKeyLog(clientKey),
+              provider: 'trial',
+              clientId: r.id,
+              proof,
+              amountCents: costCents,
+            };
           }
         }
       }
@@ -271,7 +284,98 @@ if (creemClientId === null) {
       clientKey,
       provider: creemClientId !== null ? 'creem' : 'credit',
       ...(creemClientId !== null ? { clientId: creemClientId } : {}),
+      proof,
+      amountCents: costCents,
+      balanceKey: clientKey,
     };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/** Build the refund descriptor for a successful reversible debit. Shared by the
+ *  REST middleware and the MCP tool handler so both refund identically. */
+export function buildRefundableCharge(
+  endpoint: string,
+  debit: CreditDebitResult,
+): RefundableCharge | undefined {
+  if (debit.provider === undefined || debit.proof === undefined || debit.amountCents === undefined) {
+    return undefined;
+  }
+  if (debit.provider !== 'credit' && debit.provider !== 'trial' && debit.provider !== 'creem') {
+    return undefined;
+  }
+  return {
+    endpoint,
+    proof: debit.proof,
+    provider: debit.provider,
+    amountCents: debit.amountCents,
+    ...(debit.balanceKey !== undefined ? { balanceKey: debit.balanceKey } : {}),
+    ...(debit.clientId !== undefined ? { clientId: debit.clientId } : {}),
+  };
+}
+
+/** Spread-friendly wrapper for `req.payment = { ..., ...refundFields(...) }`. */
+function refundFields(endpoint: string, debit: CreditDebitResult): { debit?: RefundableCharge } {
+  const charge = buildRefundableCharge(endpoint, debit);
+  return charge ? { debit: charge } : {};
+}
+
+/**
+ * Compensating refund for a charge we failed to deliver (5xx). Exactly once:
+ * the audit row's `proof` is `refund:<original proof>` under the same UNIQUE
+ * index, so a second attempt rolls back without touching the balance. The row
+ * uses status 'refunded', which every revenue query ignores.
+ *
+ * Returns true when this call performed the refund, false when it was already
+ * refunded (or the rail is not reversible).
+ */
+export async function refundCharge(db: Db, charge: RefundableCharge): Promise<boolean> {
+  if (charge.provider !== 'credit' && charge.provider !== 'trial' && charge.provider !== 'creem') {
+    return false;
+  }
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    try {
+      await client.query(
+        `INSERT INTO payments (client_id, endpoint, amount_usd, provider, proof, status)
+         VALUES ($1, $2, $3, $4, $5, 'refunded')`,
+        [
+          charge.clientId ?? null,
+          charge.endpoint,
+          // Trial calls are free and consume ONE quota unit; their original
+          // payments row is 0.00, so the refund row matches it.
+          charge.provider === 'trial' ? 0 : charge.amountCents / 100,
+          charge.provider,
+          `refund:${charge.proof}`,
+        ],
+      );
+    } catch (err) {
+      await client.query('ROLLBACK');
+      const code = (err as { code?: string }).code;
+      if (code === '23505' || /duplicate|unique/i.test(String((err as Error).message))) {
+        return false;
+      }
+      throw err;
+    }
+    if (charge.provider === 'trial') {
+      // tryCreditDebit decrements calls_remaining by 1 per accepted call (the
+      // price only gates affordability), so the refund adds exactly one unit.
+      await client.query(`UPDATE api_clients SET calls_remaining = calls_remaining + 1 WHERE id = $1`, [
+        charge.clientId,
+      ]);
+    } else if (charge.balanceKey !== undefined) {
+      await client.query(
+        `UPDATE credit_accounts SET balance_cents = balance_cents + $1, updated_at = now() WHERE client_key = $2`,
+        [charge.amountCents, charge.balanceKey],
+      );
+    }
+    await client.query('COMMIT');
+    return true;
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
@@ -325,6 +429,10 @@ export function paymentPreHandler(endpointKey: string): preHandlerHookHandler {
     const rt = getRuntime();
     const provider = rt.provider;
     const price = provider.price(endpointKey);
+    // Recorded on EVERY request through the gate (migration 014): the log needs
+    // to answer "was this a paid endpoint?" even when the call never paid, so
+    // price_usd cannot be derived from req.payment (undefined on a 402).
+    req.endpointPrice = price;
     if (price === '0.00') {
       req.payment = { paid: true, priceUsd: '0.00' };
       return;
@@ -348,7 +456,13 @@ export function paymentPreHandler(endpointKey: string): preHandlerHookHandler {
           client_key: debit.clientKey,
           provider: 'credit',
         });
-        req.payment = { paid: true, priceUsd: price, clientKey: debit.clientKey };
+        req.payment = {
+          paid: true,
+          priceUsd: price,
+          clientKey: debit.clientKey,
+          ...(debit.provider ? { provider: debit.provider } : {}),
+          ...refundFields(endpointKey, debit),
+        };
         return;
       }
     }
@@ -370,7 +484,13 @@ export function paymentPreHandler(endpointKey: string): preHandlerHookHandler {
           client_key: debit.clientKey,
           provider: debit.provider ?? 'trial',
         });
-        req.payment = { paid: true, priceUsd: price, clientKey: debit.clientKey };
+        req.payment = {
+          paid: true,
+          priceUsd: price,
+          clientKey: debit.clientKey,
+          ...(debit.provider ? { provider: debit.provider } : {}),
+          ...refundFields(endpointKey, debit),
+        };
         return;
       }
       if (debit.errorCode === 'trial_exhausted' && debit.kind && debit.message) {
@@ -463,6 +583,7 @@ export function paymentPreHandler(endpointKey: string): preHandlerHookHandler {
       paid: true,
       priceUsd: verification.amount ?? price,
       ...(verification.clientKey ? { clientKey: verification.clientKey } : {}),
+      provider: rt.provider.name,
     };
   };
 }

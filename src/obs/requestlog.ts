@@ -37,11 +37,21 @@ export interface RequestLogEntry {
   kind?: RequestKind;
   /** HTTP Referer header for page views (truncated to 200 chars via strField). */
   referer?: string | null;
+  /** USD amount the payment gate charged for this request. '0.00' means the
+   *  endpoint was free (the gate passed, no money moved). Omitted/null on
+   *  legacy rows written before migration 014. */
+  price_usd?: string | null;
+  /** Rail that satisfied the gate: 'credit' (prepaid balance), 'trial' (quota
+   *  key), 'creem' (one-time credits on a Creem key), 'x402' (on-chain USDC),
+   *  'dev' (local faucet). Null when free or unknown. */
+  payment_provider?: string | null;
+  /** true when a reversible charge was refunded after a failed response. */
+  refunded?: boolean;
 }
 
 const INSERT_SQL = `
-INSERT INTO request_logs (client_key, endpoint, method, status, latency_ms, cpv, buyer, company, error, paid, q, zero_result, user_agent, source, kind, referer)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+INSERT INTO request_logs (client_key, endpoint, method, status, latency_ms, cpv, buyer, company, error, paid, q, zero_result, user_agent, source, kind, referer, price_usd, payment_provider, refunded)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
 `;
 
 export function entryValues(e: RequestLogEntry): unknown[] {
@@ -62,6 +72,9 @@ export function entryValues(e: RequestLogEntry): unknown[] {
     e.source,
     e.kind ?? 'api',
     strField(e.referer ?? null),
+    e.price_usd ?? null,
+    e.payment_provider ?? null,
+    e.refunded ?? false,
   ];
 }
 

@@ -13,7 +13,8 @@ const REQUESTS = `CREATE TABLE request_logs (
  endpoint text, method text, status int, latency_ms int, cpv text, buyer text,
  company text, error text, paid boolean DEFAULT false, q text,
  zero_result boolean DEFAULT false, user_agent text,
- source text NOT NULL DEFAULT 'rest' CHECK (source IN ('rest', 'mcp')))`;
+ source text NOT NULL DEFAULT 'rest' CHECK (source IN ('rest', 'mcp')),
+ price_usd numeric, payment_provider text, refunded boolean NOT NULL DEFAULT false)`;
 const PAYMENTS = `CREATE TABLE payments (
  id bigserial PRIMARY KEY, client_id bigint, endpoint text NOT NULL,
  amount_usd numeric NOT NULL, provider text NOT NULL, proof text UNIQUE NOT NULL,
@@ -94,7 +95,7 @@ describe('product-quality stats pillars', () => {
     ]) await db.query('INSERT INTO payments (endpoint,amount_usd,provider,proof,status,payer_address,created_at) VALUES ($1,$2,\'x402\',$3,\'settled\',$4,$5)', row);
     await db.query('INSERT INTO demo_requests (email,channel,status,created_at) VALUES (\'a@b.com\',\'homepage\',\'paid\',$1),(\'new@b.com\',\'homepage\',\'new\',$2)', [inside, old]);
     const data = await stats(db, { from: '2026-08-01', to: '2026-08-31' });
-    expect(data.caq_by_channel).toEqual(expect.arrayContaining([{ channel: 'rest', requests: 3, paid_requests: 2, unique_clients: 3 }]));
+    expect(data.caq_by_channel).toEqual(expect.arrayContaining([{ channel: 'rest', requests: 3, charged_requests: 2, unique_clients: 3 }]));
     expect(data.revenue_new_vs_repeat).toMatchObject({ new_revenue_usd: 1.5, repeat_revenue_usd: 0.5, new_payments: 2, repeat_payments: 1 });
     expect(data.demo_pipeline.by_status).toEqual({ new: 0, contacted: 0, used: 0, paid: 1 });
     expect(data.demo_pipeline.requests[0].converted).toBe(true);
@@ -102,7 +103,7 @@ describe('product-quality stats pillars', () => {
       expect.objectContaining({ endpoint: 'GET /v1/hidden-paid', requests: 0, revenue_usd: 1, revenue_per_call: 0 }),
       expect.objectContaining({ endpoint: 'POST /v1/research', requests: 3, revenue_usd: 1, revenue_per_call: 0.3333 }),
     ]));
-    expect(data.daily_traffic).toEqual([{ date: '2026-08-15', requests: 4, paid_requests: 2, rest_requests: 3, mcp_requests: 1 }]);
+    expect(data.daily_traffic).toEqual([{ date: '2026-08-15', requests: 4, paid_requests: 2, paid_endpoint_requests: 2, charged_requests: 2, rest_requests: 3, mcp_requests: 1 }]);
     expect(data.growth.funnel.conversions).toEqual(expect.arrayContaining([
       expect.objectContaining({ from: 'initialized', to: 'queried', rate: 3 }),
     ]));
@@ -117,8 +118,12 @@ describe('product-quality stats pillars', () => {
     expect(data.unique_clients).toBe(1);
     expect(data.payments.revenue_usd).toBe(1);
     expect(data.failed_queries).toBe(1);
-    expect(data.requests_by_endpoint).toEqual([{ endpoint: 'GET /inside', requests: 1, paid_requests: 1 }]);
-    expect(data.daily_traffic).toEqual([{ date: '2026-08-15', requests: 1, paid_requests: 0, rest_requests: 1, mcp_requests: 0 }]);
+    expect(data.requests_by_endpoint).toEqual([
+      { endpoint: 'GET /inside', requests: 1, paid_requests: 1, paid_endpoint_requests: 0, charged_requests: 0 },
+    ]);
+    expect(data.daily_traffic).toEqual([
+      { date: '2026-08-15', requests: 1, paid_requests: 0, paid_endpoint_requests: 0, charged_requests: 0, rest_requests: 1, mcp_requests: 0 },
+    ]);
   });
 
   // === Payment health (overview card) ============================================
@@ -170,6 +175,70 @@ describe('product-quality stats pillars', () => {
     const data = await stats(db);
     expect(data.payment_health.recent_failures).toHaveLength(10);
     expect(data.payment_health.verify_failed).toBe(25);
+  });
+
+  it('separates calls to paid endpoints from calls that were actually charged', async () => {
+    const db = await dbWithTables();
+    // free endpoint, charged paid endpoint, paid endpoint that never paid,
+    // and a legacy row written before migration 014.
+    await db.query("INSERT INTO request_logs (endpoint,paid,status,source,price_usd,payment_provider) VALUES ('GET /v1/radar/preview',true,200,'rest','0.00',NULL)");
+    await db.query("INSERT INTO request_logs (endpoint,paid,status,source,price_usd,payment_provider) VALUES ('GET /v1/renewals',true,200,'rest','0.25','creem')");
+    await db.query("INSERT INTO request_logs (endpoint,paid,status,source,price_usd,payment_provider) VALUES ('GET /v1/search',false,402,'rest','0.02',NULL)");
+    await db.query("INSERT INTO request_logs (endpoint,paid,status,source) VALUES ('GET /v1/search',true,200,'rest')");
+    // Charged but refunded: still a paid-endpoint call, never collected money.
+    await db.query("INSERT INTO request_logs (endpoint,paid,status,source,price_usd,payment_provider,refunded) VALUES ('GET /v1/companies/:id',true,500,'rest','0.05','credit',true)");
+
+    const data = await stats(db);
+    const rows = Object.fromEntries(
+      (data.requests_by_endpoint as Array<Record<string, unknown>>).map((r) => [
+        String(r.endpoint),
+        { priced: Number(r.paid_endpoint_requests), charged: Number(r.charged_requests) },
+      ]),
+    );
+    expect(rows['GET /v1/radar/preview']).toEqual({ priced: 0, charged: 0 });
+    expect(rows['GET /v1/renewals']).toEqual({ priced: 1, charged: 1 });
+    // Paid endpoint called without proof: counted as priced, not charged, and
+    // the legacy paid row falls back to the paid flag for both counters.
+    expect(rows['GET /v1/search']).toEqual({ priced: 2, charged: 1 });
+    expect(rows['GET /v1/companies/:id']).toEqual({ priced: 1, charged: 0 });
+  });
+
+  it('counts repeat clients, channel mix and research calls by money collected', async () => {
+    const db = await dbWithTables();
+    // acct_a: 2 charged + 1 free call. probe: paid endpoint, never paid.
+    // acct_legacy: pre-014 row (only the paid flag) charged twice.
+    await db.query("INSERT INTO request_logs (client_key,endpoint,paid,status,source,price_usd,payment_provider) VALUES ('acct_a','GET /v1/search',true,200,'rest','0.02','dev'),('acct_a','POST /v1/research',true,200,'rest','0.50','dev'),('acct_a','GET /v1/radar/preview',true,200,'rest','0.00',NULL),('probe','GET /v1/search',false,402,'rest','0.02',NULL),('probe','POST /v1/research',false,402,'rest','0.50',NULL)");
+    await db.query("INSERT INTO request_logs (client_key,endpoint,paid,status,source) VALUES ('acct_legacy','GET /v1/search',true,200,'rest'),('acct_legacy','POST /v1/research',true,200,'rest')");
+
+    const data = await stats(db);
+
+    // acct_a was charged twice (its free radar call does not count); the probe
+    // never paid; the legacy client falls back to the paid flag.
+    expect(data.repeat_clients).toEqual({
+      count: 2,
+      charged_requests_total: 4,
+      top: [
+        { client_key: 'acct_a', charged_requests: 2 },
+        { client_key: 'acct_legacy', charged_requests: 2 },
+      ],
+    });
+    expect(data.caq_by_channel).toEqual([
+      { channel: 'rest', requests: 7, charged_requests: 4, unique_clients: 3 },
+    ]);
+    // 3 research calls, 2 of them charged.
+    expect(data.growth.research_calls).toBe(3);
+    expect(data.growth.research_charged_calls).toBe(2);
+    expect(data.growth.research_conversion).toBe(0.6667);
+  });
+
+  it('does not count a refund row as a new payment attempt', async () => {
+    const db = await dbWithTables();
+    await db.query("INSERT INTO payments (endpoint,amount_usd,provider,proof,status) VALUES ('GET /v1/search','0.02','credit','p1','success'),('GET /v1/search','0.02','credit','refund:p1','refunded')");
+    const data = await stats(db);
+    expect(data.payments.attempts).toBe(1);
+    expect(data.payments.successes).toBe(1);
+    expect(data.payments.revenue_usd).toBe(0.02);
+    expect(data.payments.by_status.refunded).toEqual({ count: 1, amount_usd: 0.02 });
   });
 
   it('payment_health ignores failure reasons outside the date range', async () => {

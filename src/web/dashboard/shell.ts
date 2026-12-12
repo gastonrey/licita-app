@@ -346,8 +346,9 @@ export function renderDashboardHtml(title = 'Dashboard — Relicita (operator)')
             <label>Payment
               <select id="recent-paid" name="recent_paid">
                 <option value="">All requests</option>
-                <option value="paid">Paid</option>
-                <option value="unpaid">Unpaid</option>
+                <option value="priced">Paid endpoint calls</option>
+                <option value="paid">Charged</option>
+                <option value="unpaid">Not charged</option>
               </select>
             </label>
             <label>Status
