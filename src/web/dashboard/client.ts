@@ -99,6 +99,31 @@ function fmtInt(v) {
   const n = Number(v);
   return Number.isFinite(n) ? numberFormat.format(n) : 'Not available';
 }
+// Charge facts (migration 014). price_usd is the route's list price for the
+// call ($0.00 = free endpoint, >0 = paid endpoint even if it never paid) and
+// payment_provider is set only when money was actually collected. Null price
+// means a legacy row written before 014, where only the paid flag exists.
+function routePrice(r) {
+  if (r.price_usd === null || r.price_usd === undefined || r.price_usd === '') return null;
+  const n = Number(r.price_usd);
+  return Number.isFinite(n) ? n : null;
+}
+function isPriced(r) {
+  const price = routePrice(r);
+  return price === null ? Boolean(r.paid) : price > 0;
+}
+function isCharged(r) {
+  if (r.refunded) return false;
+  if (r.payment_provider) return true;
+  return routePrice(r) === null ? Boolean(r.paid) : false;
+}
+function chargeLabel(r) {
+  const price = routePrice(r);
+  if (price === null) return r.paid ? 'paid (price not recorded)' : 'free';
+  if (price === 0) return 'free';
+  if (r.refunded) return money(price) + ' (refunded)';
+  return isCharged(r) ? money(price) : money(price) + ' (not charged)';
+}
 function money(v) {
   if (v === null || v === undefined || v === '') return 'Not available';
   const n = Number(v);
@@ -340,7 +365,7 @@ function renderTrafficChart(rows) {
   const plotWidth = width - left - right, plotHeight = height - top - bottom;
   const isSource = state.chart_mode === 'source';
   const primaryVals = rows.map((r) => Number(isSource ? (r.rest_requests ?? r.requests) : r.requests) || 0);
-  const secondaryVals = rows.map((r) => Number(isSource ? (r.mcp_requests ?? 0) : r.paid_requests) || 0);
+  const secondaryVals = rows.map((r) => Number(isSource ? (r.mcp_requests ?? 0) : (r.charged_requests ?? r.paid_requests)) || 0);
   const max = Math.max(1, ...primaryVals, ...secondaryVals);
   const x = (i) => left + (rows.length === 1 ? plotWidth / 2 : (i / (rows.length - 1)) * plotWidth);
   const y = (value) => top + plotHeight - ((Number(value) || 0) / max) * plotHeight;
@@ -368,7 +393,7 @@ function renderTrafficChart(rows) {
     : '';
   const hint = '<p class="chart-hint muted">Click a data point to filter recent activity to that day. Click again to clear.</p>';
   const primaryLabel = isSource ? 'REST requests' : 'Total requests';
-  const secondaryLabel = isSource ? 'MCP requests' : 'Paid requests';
+  const secondaryLabel = isSource ? 'MCP requests' : 'Charged requests';
 
   return filterBanner +
     '<figure class="traffic-chart" aria-labelledby="traffic-chart-title" aria-describedby="traffic-chart-description">' +
@@ -400,11 +425,12 @@ function renderEndpointBars(rows) {
   paginateTable('endpoints', sorted, (slice) => {
     const bars = slice.map((r) => {
       const visits = Number(r.requests) || 0;
-      const paid = Number(r.paid_requests) || 0;
-      const rate = visits > 0 ? paid / visits : 0;
+      const priced = Number(r.paid_endpoint_requests ?? r.paid_requests) || 0;
+      const charged = Number(r.charged_requests ?? 0) || 0;
+      const rate = priced > 0 ? charged / priced : 0;
       const widthPct = (visits / max) * 100;
       const sharePct = total > 0 ? (visits / total) * 100 : 0;
-      const isPaid = paid > 0;
+      const isPaid = priced > 0;
       const color = isPaid ? 'var(--op-cobalt)' : '#94A3B8';
       return '<button type="button" class="endpoint-bar" data-endpoint="' + esc(r.endpoint) + '" title="' + esc(r.endpoint) + '"' + (state.recent_endpoint && r.endpoint.toLowerCase().includes(state.recent_endpoint.toLowerCase()) ? ' aria-pressed="true"' : '') + '>' +
         '<span class="endpoint-bar-label"><code title="' + esc(r.endpoint) + '">' + esc(r.endpoint) + '</code></span>' +
@@ -412,7 +438,7 @@ function renderEndpointBars(rows) {
         '<span class="endpoint-bar-stats">' +
         '<span class="endpoint-bar-visits">' + esc(visits.toLocaleString()) + '</span>' +
         '<span class="endpoint-bar-share">' + sharePct.toFixed(1) + '%</span>' +
-        (isPaid ? '<span class="endpoint-bar-rate">' + (rate * 100).toFixed(0) + '% paid</span>' : '<span class="endpoint-bar-rate endpoint-bar-rate--free">free</span>') +
+        (isPaid ? '<span class="endpoint-bar-rate" title="' + esc(charged + ' of ' + priced + ' calls to this paid endpoint were charged') + '">' + (rate * 100).toFixed(0) + '% charged</span>' : '<span class="endpoint-bar-rate endpoint-bar-rate--free">free</span>') +
         '</span></button>';
     }).join('');
     host.innerHTML = '<div class="endpoint-bars" role="list" aria-label="Top endpoints by visits">' + bars + '</div>';
@@ -621,8 +647,8 @@ function renderHiddenDatasets(stats) {
     const caq = stats.caq_by_channel || [];
     caqEl.innerHTML = caq.length === 0
       ? '<p class="empty-state" style="padding:8px 0">No channel activity recorded in this range.</p>'
-      : '<table><thead><tr><th>Channel</th><th class="num">Requests</th><th class="num">Paid</th><th class="num">Clients</th></tr></thead><tbody>' +
-        caq.map((r) => '<tr><td><span class="badge is-cobalt">' + esc(r.channel) + '</span></td><td class="num">' + esc(fmtInt(r.requests)) + '</td><td class="num">' + esc(fmtInt(r.paid_requests)) + '</td><td class="num">' + esc(fmtInt(r.unique_clients)) + '</td></tr>').join('') +
+      : '<table><thead><tr><th>Channel</th><th class="num">Requests</th><th class="num">Charged</th><th class="num">Clients</th></tr></thead><tbody>' +
+        caq.map((r) => '<tr><td><span class="badge is-cobalt">' + esc(r.channel) + '</span></td><td class="num">' + esc(fmtInt(r.requests)) + '</td><td class="num">' + esc(fmtInt(r.charged_requests ?? 0)) + '</td><td class="num">' + esc(fmtInt(r.unique_clients)) + '</td></tr>').join('') +
         '</tbody></table>';
   }
 
@@ -688,7 +714,8 @@ function render(stats, recent) {
   const settledObj = (ph.settled && typeof ph.settled === 'object') ? ph.settled : { count: 0, amount_usd: (stats.payments || {}).settled_revenue_usd ?? (stats.payments || {}).revenue_usd ?? 0 };
   const settledAmount = settledObj.amount_usd ?? 0;
   const totalFailures = Number(ph.verify_failed ?? 0) + Number(ph.payment_required ?? 0) + Number(ph.facilitator_unavailable ?? 0);
-  const paidTotal = (stats.requests_by_endpoint || []).reduce((s, r) => s + Number(r.paid_requests || 0), 0);
+  const pricedTotal = (stats.requests_by_endpoint || []).reduce((s, r) => s + Number(r.paid_endpoint_requests ?? r.paid_requests ?? 0), 0);
+  const chargedTotal = (stats.requests_by_endpoint || []).reduce((s, r) => s + Number(r.charged_requests ?? 0), 0);
   const zr = stats.zero_result_queries || {};
   const wt = stats.web_traffic || {};
   const md = stats.mcp_discovery || {};
@@ -714,8 +741,8 @@ function render(stats, recent) {
   renderSignalStrip('signal-strip-usage', [
     { label: 'API requests', value: wt.api_requests !== undefined ? fmtInt(wt.api_requests) : fmtInt(stats.total_requests ?? 0), meta: 'REST surface volume', spark: totalSpark, sparkColor: '#0B5FFF' },
     { label: 'MCP requests', value: wt.mcp_requests !== undefined ? fmtInt(wt.mcp_requests) : fmtInt(md.mcp_clients ?? 0), meta: fmtInt(md.mcp_clients ?? 0) + ' MCP clients', spark: mcpSpark, sparkColor: '#10B981' },
-    { label: 'Repeat paid clients', value: fmtInt((stats.repeat_clients || {}).count ?? 0), meta: fmtInt((stats.repeat_clients || {}).paid_requests_total ?? 0) + ' repeat calls', spark: paidSpark, sparkColor: '#10B981' },
-    { label: 'Distinct user agents', value: fmtInt((stats.unique_user_agents || {}).count ?? 0), meta: fmtInt(paidTotal) + ' paid calls total', spark: totalSpark, sparkColor: '#60A5FA' },
+    { label: 'Repeat charged clients', value: fmtInt((stats.repeat_clients || {}).count ?? 0), meta: fmtInt((stats.repeat_clients || {}).charged_requests_total ?? 0) + ' repeat charged calls', spark: paidSpark, sparkColor: '#10B981' },
+    { label: 'Distinct user agents', value: fmtInt((stats.unique_user_agents || {}).count ?? 0), meta: 'distinct client signatures', spark: totalSpark, sparkColor: '#60A5FA' },
   ]);
 
   renderSignalStrip('signal-strip-revenue', [
@@ -737,7 +764,8 @@ function render(stats, recent) {
   // Secondary overview KPI bar
   $('kpis').innerHTML = [
     ['Total requests', esc(fmtInt(stats.total_requests ?? (stats.failed_requests_rate || {}).total ?? 0))],
-    ['Paid requests', esc(fmtInt(paidTotal))],
+    ['Paid endpoint calls', esc(fmtInt(pricedTotal))],
+    ['Charged', esc(fmtInt(chargedTotal))],
     ['Payment required', esc(fmtInt(stats.payment_required_responses ?? 0))],
     ['Failed request rate', esc(pct((stats.failed_requests_rate || {}).rate))],
   ].map((p) => '<div class="kpi"><div class="kpi-label">' + p[0] + '</div><div class="kpi-val">' + p[1] + '</div></div>').join('');
@@ -746,7 +774,7 @@ function render(stats, recent) {
   const latestDay = daily.length ? daily[daily.length - 1] : null;
   if ($('traffic-takeaway')) {
     $('traffic-takeaway').textContent = latestDay
-      ? 'Latest UTC day (' + latestDay.date + '): ' + fmtInt(latestDay.requests) + ' total calls · ' + fmtInt(latestDay.paid_requests) + ' paid.'
+      ? 'Latest UTC day (' + latestDay.date + '): ' + fmtInt(latestDay.requests) + ' total calls · ' + fmtInt(latestDay.paid_endpoint_requests ?? latestDay.paid_requests) + ' to paid endpoints · ' + fmtInt(latestDay.charged_requests ?? 0) + ' charged.'
       : 'Daily REST + MCP volume and paid settlement trend.';
   }
   if ($('traffic-freshness')) {
@@ -773,7 +801,7 @@ function render(stats, recent) {
   const gRows = [
     ['Free demo calls', esc(fmtInt(g.free_demo_calls ?? 0))],
     ['Research calls', esc(fmtInt(g.research_calls ?? 0))],
-    ['Research paid calls', esc(fmtInt(g.research_paid_calls ?? 0))],
+    ['Research charged calls', esc(fmtInt(g.research_charged_calls ?? 0))],
     ['Research conversion', esc(pct(g.research_conversion))],
     ['Paid agents', esc(fmtInt(g.paid_agents ?? 0))],
     ['Repeat paid agents', esc(fmtInt(g.repeat_paid_agents ?? 0))],
@@ -819,14 +847,15 @@ function render(stats, recent) {
     const rDate = r.ts ? String(r.ts).slice(0, 10) : '';
     return (!state.recent_endpoint || String(r.endpoint || '').toLowerCase().includes(state.recent_endpoint.toLowerCase())) &&
       (!state.recent_source || r.source === state.recent_source) &&
-      (!state.recent_paid || (state.recent_paid === 'paid' ? Boolean(r.paid) : !r.paid)) &&
+      (!state.recent_paid ||
+        (state.recent_paid === 'priced' ? isPriced(r) : state.recent_paid === 'paid' ? isCharged(r) : !isCharged(r))) &&
       (!state.recent_status || state.recent_status === stClass) &&
       (!state.selected_day || rDate === state.selected_day);
   });
 
   const renderRecentRows = (rows) => rows.length === 0
     ? '<p class="empty-state">No requests match the current filters.</p>'
-    : '<table><thead><tr><th class="num">Time</th><th>Client</th><th>Endpoint</th><th class="num">Status</th><th>Paid</th><th>Source</th><th>User agent</th><th class="num">Latency</th><th>Context</th></tr></thead><tbody>' +
+    : '<table><thead><tr><th class="num">Time</th><th>Client</th><th>Endpoint</th><th class="num">Status</th><th>Charge</th><th>Source</th><th>User agent</th><th class="num">Latency</th><th>Context</th></tr></thead><tbody>' +
       rows.map((r) => {
         const rawIdx = lastRecent.indexOf(r);
         const ctxParts = [];
@@ -835,12 +864,25 @@ function render(stats, recent) {
         if (r.buyer) ctxParts.push('buyer=' + r.buyer);
         if (r.company) ctxParts.push('company=' + r.company);
         const when = r.ts ? dateFormat.format(new Date(r.ts)) : '—';
+        const price = routePrice(r);
+        const provider = r.payment_provider ? String(r.payment_provider) : '';
+        const chargeBadge = price === null
+          ? (r.paid
+            ? '<span class="badge is-ok" title="Legacy row: price not recorded">paid</span>'
+            : '<span class="muted">free</span>')
+          : price === 0
+            ? '<span class="muted">free</span>'
+            : r.refunded
+              ? '<span class="badge is-warn" title="Charged, then refunded after a failed response">' + esc(money(price)) + ' · refunded</span>'
+              : isCharged(r)
+                ? '<span class="badge is-ok" title="Paid endpoint, money collected">' + esc(money(price)) + (provider ? ' · ' + esc(provider) : '') + '</span>'
+                : '<span class="badge is-warn" title="Paid endpoint, no money collected">' + esc(money(price)) + ' · not charged</span>';
         return '<tr data-inspect="recent:' + rawIdx + '">' +
           '<td class="num">' + esc(when) + '</td>' +
           '<td>' + urlCell(r.client_key, { code: true, compact: true, threshold: 16 }) + '</td>' +
           '<td>' + urlCell(r.endpoint, { code: true, threshold: 44 }) + '</td>' +
           '<td class="num"><span class="status-badge ' + statusClass(r.status) + '">' + esc(r.status ?? '') + '</span></td>' +
-          '<td>' + (r.paid ? '<span class="badge is-ok">paid</span>' : '<span class="muted">free</span>') + '</td>' +
+          '<td>' + chargeBadge + '</td>' +
           '<td><span class="badge">' + esc(r.source) + '</span></td>' +
           '<td>' + urlCell(r.user_agent, { code: false, compact: true, threshold: 36 }) + '</td>' +
           '<td class="num">' + esc(r.latency_ms != null ? r.latency_ms + 'ms' : '—') + '</td>' +
@@ -860,14 +902,14 @@ function render(stats, recent) {
   // Usage tables
   const repeatTop = (stats.repeat_clients || {}).top || [];
   if (repeatTop.length === 0) {
-    $('repeat-clients').innerHTML = '<p class="empty-state">No repeat paid clients in this range.</p>';
+    $('repeat-clients').innerHTML = '<p class="empty-state">No repeat charged clients in this range.</p>';
     if ($('pager-repeat-clients')) $('pager-repeat-clients').innerHTML = '';
   } else {
     paginateTable('repeat-clients', repeatTop, (slice) => {
-      $('repeat-clients').innerHTML = '<table><thead><tr><th>Client key</th><th class="num">Paid requests</th></tr></thead><tbody>' +
-        slice.map((r) => '<tr><td>' + urlCell(r.client_key, { code: true, compact: true, threshold: 22 }) + '</td><td class="num">' + esc(fmtInt(r.paid_requests)) + '</td></tr>').join('') +
+      $('repeat-clients').innerHTML = '<table><thead><tr><th>Client key</th><th class="num">Charged requests</th></tr></thead><tbody>' +
+        slice.map((r) => '<tr><td>' + urlCell(r.client_key, { code: true, compact: true, threshold: 22 }) + '</td><td class="num">' + esc(fmtInt(r.charged_requests ?? 0)) + '</td></tr>').join('') +
         '</tbody></table>';
-    }, 'Repeat paid clients');
+    }, 'Repeat charged clients');
   }
 
   const uaTop = (stats.unique_user_agents || {}).top || [];
@@ -901,11 +943,12 @@ function render(stats, recent) {
     if ($('pager-economics')) $('pager-economics').innerHTML = '';
   } else {
     paginateTable('economics', economics, (slice) => {
-      $('endpoint-economics').innerHTML = '<table><thead><tr><th>Endpoint</th><th class="num">Total calls</th><th class="num">Paid calls</th><th class="num">Paid ratio</th><th class="num">Revenue</th><th class="num">Per call</th></tr></thead><tbody>' +
+      $('endpoint-economics').innerHTML = '<table><thead><tr><th>Endpoint</th><th class="num">Total calls</th><th class="num">Paid endpoint calls</th><th class="num">Charged</th><th class="num">Charged ratio</th><th class="num">Revenue</th><th class="num">Per call</th></tr></thead><tbody>' +
         slice.map((r) => '<tr data-inspect="endpoint:' + esc(r.endpoint) + '">' +
           '<td>' + urlCell(r.endpoint, { code: true, threshold: 48 }) + '</td>' +
           '<td class="num">' + esc(fmtInt(r.requests)) + '</td>' +
-          '<td class="num">' + esc(fmtInt(r.paid_requests)) + '</td>' +
+          '<td class="num">' + esc(fmtInt(r.paid_endpoint_requests ?? r.paid_requests)) + '</td>' +
+          '<td class="num">' + esc(fmtInt(r.charged_requests ?? 0)) + '</td>' +
           '<td class="num">' + esc(pct(r.paid_ratio)) + '</td>' +
           '<td class="num">' + esc(money(r.revenue_usd)) + '</td>' +
           '<td class="num">' + esc(money(r.revenue_per_call)) + '</td>' +
@@ -1022,6 +1065,11 @@ function renderReadiness(data) {
     ['digest', 'Weekly digest', data.features.digest],
     ['trial', 'Trial keys', data.features.trial],
   ];
+  // migrations.applied and migrations.pending cover the fiat-critical REQUIRED
+  // set, not every file on disk, so the label reports that set explicitly.
+  const fiatApplied = (data.migrations && data.migrations.applied ? data.migrations.applied.length : 0);
+  const fiatPending = (data.migrations && data.migrations.pending ? data.migrations.pending.length : 0);
+  const fiatTotal = fiatApplied + fiatPending;
   if (target) {
     target.innerHTML =
       '<div class="readiness-grid">' + rows.map(([key, name, st]) => {
@@ -1032,7 +1080,7 @@ function renderReadiness(data) {
       }).join('') + '</div>' +
       '<div class="ledger-foot">' +
       '<span>Jobs: ' + (data.scheduled_generation_events ? 'on' : 'off') + ' · Base URL: ' + (data.base_url && data.base_url.set ? (data.base_url.https ? 'https' : 'non-https') : 'missing') + '</span>' +
-      '<span>Migrations: ' + (data.migrations && data.migrations.all_applied ? '001–010 applied' : 'pending: ' + esc(((data.migrations && data.migrations.pending) || []).join(', '))) + '</span>' +
+      '<span>Fiat migrations: ' + (data.migrations && data.migrations.all_applied ? esc(fiatApplied + '/' + fiatTotal) + ' applied' : 'pending: ' + esc(((data.migrations && data.migrations.pending) || []).join(', '))) + '</span>' +
       '</div>';
   }
 
@@ -1043,13 +1091,13 @@ function renderReadiness(data) {
   }
   if (syncMini) {
     const migOk = data.migrations && data.migrations.all_applied;
-    syncMini.textContent = 'Migrations: ' + (migOk ? '001–010 OK' : 'pending') + ' · Digest: ' + data.features.digest + ' · Creem: ' + data.features.creem;
+    syncMini.textContent = 'Fiat migrations: ' + (migOk ? esc(fiatApplied + '/' + fiatTotal) + ' OK' : 'pending') + ' · Digest: ' + data.features.digest + ' · Creem: ' + data.features.creem;
   }
   if (slaTable) {
     const migOk = data.migrations && data.migrations.all_applied;
     slaTable.innerHTML =
       '<table><thead><tr><th>Source / check</th><th>State</th><th>Latest / notes</th></tr></thead><tbody>' +
-      '<tr><td><code>Schema migrations 001–010</code></td><td><span class="badge ' + (migOk ? 'is-ok' : 'is-warn') + '">' + (migOk ? 'Applied' : 'Pending') + '</span></td><td class="muted">' + (migOk ? 'All fiat-critical migrations active' : esc((data.migrations.pending || []).join(', '))) + '</td></tr>' +
+      '<tr><td><code>Schema migrations (fiat ' + esc(fiatApplied + '/' + fiatTotal) + ')</code></td><td><span class="badge ' + (migOk ? 'is-ok' : 'is-warn') + '">' + (migOk ? 'Applied' : 'Pending') + '</span></td><td class="muted">' + (migOk ? 'All fiat-critical migrations active' : esc((data.migrations.pending || []).join(', '))) + '</td></tr>' +
       '<tr><td><code>Scheduled jobs master flag</code></td><td><span class="badge ' + (data.scheduled_generation_events ? 'is-ok' : '') + '">' + (data.scheduled_generation_events ? 'On' : 'Off') + '</span></td><td class="muted">Controls digest &amp; background events</td></tr>' +
       '<tr><td><code>TED feed freshness</code></td><td><span class="badge">Not available</span></td><td class="muted">Per-source ingestion lag lands in Slice 2</td></tr>' +
       '<tr><td><code>PLACSP feed freshness</code></td><td><span class="badge">Not available</span></td><td class="muted">Per-source ingestion &amp; dedupe counts land in Slice 2</td></tr>' +
@@ -1145,7 +1193,9 @@ function openInspector(token, push = true) {
         ['Timestamp', item.ts ? dateFormat.format(new Date(item.ts)) : '—'],
         ['Client key', item.client_key || '—'],
         ['Endpoint', item.endpoint || '—'],
-        ['Source / paid', (item.source || 'rest') + ' · ' + (item.paid ? 'paid' : 'unpaid')],
+        ['Source', item.source || 'rest'],
+        ['Route price', chargeLabel(item)],
+        ['Charged via', item.refunded ? 'refunded' : item.payment_provider || (isPriced(item) ? 'not charged' : '—')],
         ['Latency', item.latency_ms != null ? item.latency_ms + ' ms' : '—'],
         ['User agent', item.user_agent || '—'],
         ['Query (q)', item.q || '—'],
@@ -1189,12 +1239,13 @@ function openInspector(token, push = true) {
     kindEl.textContent = 'ENDPOINT';
     title = id;
     diagnosis = ep
-      ? 'Recorded ' + fmtInt(ep.requests) + ' total calls (' + fmtInt(ep.paid_requests) + ' paid).'
+      ? 'Recorded ' + fmtInt(ep.requests) + ' total calls · ' + fmtInt(ep.paid_endpoint_requests ?? ep.paid_requests) + ' to a paid endpoint · ' + fmtInt(ep.charged_requests ?? 0) + ' charged.'
       : 'Endpoint summary for ' + id + '.';
     kv = ep ? [
       ['Endpoint', ep.endpoint],
       ['Total calls', fmtInt(ep.requests)],
-      ['Paid calls', fmtInt(ep.paid_requests)],
+      ['Paid endpoint calls', fmtInt(ep.paid_endpoint_requests ?? ep.paid_requests)],
+      ['Charged', fmtInt(ep.charged_requests ?? 0)],
       ['Revenue', ep.revenue_usd !== undefined ? money(ep.revenue_usd) : 'Not available'],
       ['Per call', ep.revenue_per_call !== undefined ? money(ep.revenue_per_call) : 'Not available'],
     ] : [['Endpoint', id]];

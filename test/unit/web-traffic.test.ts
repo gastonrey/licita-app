@@ -26,7 +26,7 @@ CREATE TABLE request_logs (
   q text, zero_result boolean DEFAULT false, user_agent text,
   source text NOT NULL DEFAULT 'rest' CHECK (source IN ('rest', 'mcp')),
   kind text NOT NULL DEFAULT 'api' CHECK (kind IN ('api', 'page', 'mcp')),
-  referer text
+  referer text, price_usd numeric, payment_provider text, refunded boolean NOT NULL DEFAULT false
 )`;
 
 const DEMO_REQUESTS_DDL = `

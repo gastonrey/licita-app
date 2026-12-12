@@ -13,7 +13,7 @@ import type { AppConfig } from '../config.js';
 import type { Db } from '../db/client.js';
 import type { PaymentProvider } from '../domain/types.js';
 import { CREDIT_BUNDLE_ENDPOINTS, CREDIT_BUNDLES } from '../domain/types.js';
-import { getPaymentProvider, tryCreditDebit } from '../pay/middleware.js';
+import { buildRefundableCharge, getPaymentProvider, refundCharge, tryCreditDebit } from '../pay/middleware.js';
 import { hashKeyLog } from '../pay/keys.js';
 import { createLogger, type Logger } from '../obs/log.js';
 import { hashIp, logRequest, strField } from '../obs/requestlog.js';
@@ -565,6 +565,12 @@ interface ToolLogOpts {
   zeroResult: boolean;
   latencyMs: number;
   paid: boolean;
+  /** USD price charged for the call ('0.00' for free tools, migration 014). */
+  priceUsd?: string;
+  /** Rail that took the money ('credit' | 'trial' | 'creem' | 'x402' | 'dev'). */
+  provider?: string;
+  /** true when the charge was given back after an internal failure. */
+  refunded?: boolean;
 }
 
 /** Fire-and-forget request_logs write for a finished MCP tool call. */
@@ -585,6 +591,9 @@ function toolCallLog(
     ...extractToolFields(name, args),
     error: opts.error ?? null,
     paid: opts.paid,
+    price_usd: opts.priceUsd ?? null,
+    payment_provider: opts.provider ?? null,
+    refunded: opts.refunded ?? false,
     zero_result: opts.zeroResult,
     user_agent: null,
     source: 'mcp',
@@ -661,6 +670,8 @@ export function buildMcpServer(
         const endpointKey = def.endpointKeyFor ? def.endpointKeyFor(rest) : def.endpointKey;
         const started = Date.now();
         let clientKey: string | undefined;
+        let chargedProvider: string | undefined;
+        let refundable: ReturnType<typeof buildRefundableCharge>;
         try {
           const price = provider.price(endpointKey);
           const paid = price !== '0.00';
@@ -670,6 +681,8 @@ export function buildMcpServer(
             const debit = await tryCreditDebit(db, endpointKey, price, client_key, '', config.trialEnabled);
             if (debit.ok) {
               clientKey = debit.clientKey;
+              chargedProvider = debit.provider;
+              refundable = buildRefundableCharge(endpointKey, debit);
               debited = true;
             } else if (debit.errorCode === 'trial_exhausted' && debit.message) {
               // B1.3: quota gate → 403, never the 402 payment gate. Log the
@@ -681,6 +694,7 @@ export function buildMcpServer(
                 error: 'trial_exhausted',
                 zeroResult: false,
                 latencyMs: Date.now() - started,
+                priceUsd: price,
                 paid: false,
               });
               return errorResult(debit.errorCode, debit.message, debit.hint);
@@ -694,6 +708,7 @@ export function buildMcpServer(
                 error: 'payment_required',
                 zeroResult: false,
                 latencyMs: Date.now() - started,
+                priceUsd: price,
                 paid: false,
               });
               return paymentRequiredResult(provider, endpointKey);
@@ -706,11 +721,13 @@ export function buildMcpServer(
                 error: 'payment_required',
                 zeroResult: false,
                 latencyMs: Date.now() - started,
+                priceUsd: price,
                 paid: false,
               });
               return paymentRequiredResult(provider, endpointKey, v.reason ?? 'invalid');
             }
             clientKey = v.clientKey;
+            chargedProvider = provider.name;
           }
           const data = await def.run(db, rest, config);
           if (data !== null && typeof data === 'object' && 'error' in (data as Record<string, unknown>)) {
@@ -724,6 +741,8 @@ export function buildMcpServer(
               zeroResult: false,
               latencyMs: Date.now() - started,
               paid,
+              priceUsd: price,
+              ...(chargedProvider ? { provider: chargedProvider } : {}),
             });
             return errorResult(code, err.message ?? 'not found');
           }
@@ -735,12 +754,34 @@ export function buildMcpServer(
             zeroResult: zero,
             latencyMs: Date.now() - started,
             paid,
+            priceUsd: price,
+            ...(chargedProvider ? { provider: chargedProvider } : {}),
           });
           return textResult({
             data,
             meta: { price_usd: price, paid },
           });
         } catch (err) {
+          // The debit was committed before the tool ran: an internal failure
+          // must give the money back (same exactly-once rule as the REST path).
+          let refunded = false;
+          if (refundable) {
+            try {
+              refunded = await refundCharge(db, refundable);
+              log.info('payment_refund', {
+                endpoint: refundable.endpoint,
+                provider: refundable.provider,
+                amount_cents: refundable.amountCents,
+                refunded,
+              });
+            } catch (refundErr) {
+              log.warn('payment_refund_failed', {
+                endpoint: refundable.endpoint,
+                provider: refundable.provider,
+                error: String(refundErr),
+              });
+            }
+          }
           toolCallLog(db, log, config, name, rest, {
             clientIp,
             clientKey,
@@ -749,6 +790,9 @@ export function buildMcpServer(
             zeroResult: false,
             latencyMs: Date.now() - started,
             paid: provider.price(endpointKey) !== '0.00',
+            priceUsd: provider.price(endpointKey),
+            refunded,
+            ...(chargedProvider ? { provider: chargedProvider } : {}),
           });
           return errorResult(
             'internal',

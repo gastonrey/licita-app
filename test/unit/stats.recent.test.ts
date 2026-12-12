@@ -117,6 +117,21 @@ describe('GET /v1/stats/recent', () => {
     }
   });
 
+  it('selects the charge facts so free and charged rows are distinguishable', async () => {
+    const charged = { ...FAKE_ROW, price_usd: '0.25', payment_provider: 'creem' };
+    const { app, calls } = buildApp([charged]);
+    const res = await app.inject({
+      method: 'GET',
+      url: '/v1/stats/recent',
+      headers: { 'x-operator-key': OPERATOR_KEY },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(calls[0].text).toContain('price_usd');
+    expect(calls[0].text).toContain('payment_provider');
+    expect(res.json().data).toEqual([charged]);
+    await app.close();
+  });
+
   it('passes the selected date window to the request-log feed', async () => {
     const { app, calls } = buildApp([FAKE_ROW]);
     const res = await app.inject({ method: 'GET', url: '/v1/stats/recent?from=2026-08-01&to=2026-08-17', headers: { 'x-operator-key': OPERATOR_KEY } });

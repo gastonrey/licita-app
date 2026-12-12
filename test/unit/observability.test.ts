@@ -29,7 +29,7 @@ CREATE TABLE request_logs (
   q text, zero_result boolean DEFAULT false, user_agent text,
   source text NOT NULL DEFAULT 'rest' CHECK (source IN ('rest', 'mcp')),
   kind text NOT NULL DEFAULT 'api' CHECK (kind IN ('api', 'page', 'mcp')),
-  referer text
+  referer text, price_usd numeric, payment_provider text, refunded boolean NOT NULL DEFAULT false
 )`;
 
 const PAYMENTS_DDL = `
@@ -201,6 +201,9 @@ describe('REST request logging (P0.7)', () => {
     expect(row.user_agent).toBe('test-agent/1.0');
     expect(row.zero_result).toBe(true);
     expect(row.paid).toBe(true);
+    // Migration 014: a paid call records the route price AND the rail.
+    expect(Number(row.price_usd)).toBe(0.02);
+    expect(row.payment_provider).toBe('dev');
   });
 
   it('hashes the client IP instead of storing it raw', async () => {
@@ -213,6 +216,10 @@ describe('REST request logging (P0.7)', () => {
     expect(row.error).toBe('payment_required');
     expect(row.client_key).toBe(hashIp('127.0.0.1', config.operatorKey));
     expect(String(row.client_key)).not.toContain('127.0.0.1');
+    // A 402 still records the paid endpoint's price, with no rail: that is the
+    // difference between "called a paid endpoint" and "got charged".
+    expect(Number(row.price_usd)).toBe(0.02);
+    expect(row.payment_provider).toBeNull();
   });
 });
 
@@ -418,8 +425,8 @@ describe('stats aggregation (P0.7)', () => {
     });
     expect(data.repeat_clients).toEqual({
       count: 1,
-      paid_requests_total: 2,
-      top: [{ client_key: 'dev_aaa', paid_requests: 2 }],
+      charged_requests_total: 2,
+      top: [{ client_key: 'dev_aaa', charged_requests: 2 }],
     });
     expect(data.payments).toMatchObject({
       attempts: 3,

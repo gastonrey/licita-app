@@ -9,16 +9,40 @@ import type { Db } from '../../db/client.js';
 import type { Logger } from '../../obs/log.js';
 import type { Metrics } from '../../obs/metrics.js';
 
+/** A reversible charge recorded by the payment gate, kept on the request so a
+ *  failed delivery can give the money back exactly once (keyed by proof). */
+export interface RefundableCharge {
+  endpoint: string;
+  /** Unique proof of the original debit; the refund row uses `refund:<proof>`. */
+  proof: string;
+  provider: 'credit' | 'trial' | 'creem';
+  amountCents: number;
+  /** credit_accounts key for credit/creem rails. */
+  balanceKey?: string;
+  /** api_clients id for the trial rail. */
+  clientId?: number;
+}
+
 // Payment shape set on request by W3's paymentPreHandler (src/pay/middleware.ts).
 export interface RequestPayment {
   paid: boolean;
+  /** Amount actually charged for this request ('0.00' on free endpoints). */
   priceUsd: string;
   clientKey?: string;
+  /** Rail that charged this request: 'credit' | 'trial' | 'creem' | 'x402' |
+   *  'dev'. Absent when nothing was charged. */
+  provider?: string;
+  /** Present only for reversible charges; consumed by the refund path. */
+  debit?: RefundableCharge;
 }
 
 declare module 'fastify' {
   interface FastifyRequest {
     payment?: RequestPayment;
+    /** List price of the route, set by paymentPreHandler BEFORE the gate runs
+     *  so the request log can distinguish "free endpoint" ($0.00) from "priced
+     *  endpoint that never paid" (also recorded, with no provider). */
+    endpointPrice?: string;
     errorCode?: string;
     /** set by handlers when a paginated data response returned zero rows (P0.7) */
     zeroResult?: boolean;

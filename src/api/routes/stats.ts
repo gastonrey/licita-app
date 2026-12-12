@@ -57,9 +57,20 @@ export function statsAuth(operatorKey: string): preHandlerHookHandler {
 }
 
 const UNIQUE_CLIENTS_SQL = `SELECT count(DISTINCT client_key)::int AS n FROM request_logs WHERE client_key IS NOT NULL`;
+// Charge facts (migration 014): a row carries the route's list price
+// (price_usd) and the rail that charged it (payment_provider). Legacy rows
+// written before 014 have both NULL; for them the paid flag is the only
+// signal, so it is used as the fallback in both counters.
+// SUM(CASE ...) rather than FILTER (WHERE a OR b): pg-mem mis-evaluates a
+// mixed OR predicate inside FILTER, and both shapes run on real PostgreSQL.
+// A refunded charge is money we gave back: it never counts as collected.
+const CHARGED_CASE = `CASE WHEN refunded THEN 0 WHEN payment_provider IS NOT NULL THEN 1 WHEN price_usd IS NULL AND paid THEN 1 ELSE 0 END`;
+const PRICED_CASE = `CASE WHEN price_usd > 0 THEN 1 WHEN price_usd IS NULL AND paid THEN 1 ELSE 0 END`;
 const BY_ENDPOINT_SQL = `
 SELECT endpoint, count(*)::int AS requests,
-       count(*) FILTER (WHERE paid)::int AS paid_requests
+       count(*) FILTER (WHERE paid)::int AS paid_requests,
+       sum(${PRICED_CASE})::int AS paid_endpoint_requests,
+       sum(${CHARGED_CASE})::int AS charged_requests
 FROM request_logs
 GROUP BY endpoint ORDER BY requests DESC, endpoint
 `;
@@ -68,7 +79,7 @@ SELECT source, count(*)::int AS requests
 FROM request_logs GROUP BY source ORDER BY requests DESC, source
 `;
 const DAILY_TRAFFIC_SQL = `
-SELECT ts, paid, source
+SELECT ts, paid, source, price_usd, payment_provider, refunded
 FROM request_logs ORDER BY ts
 `;
 const ZERO_RESULT_SQL = `
@@ -113,10 +124,13 @@ SELECT provider, coalesce(network, provider) AS network,
        count(*)::int AS n, coalesce(sum(amount_usd), 0) AS amount
 FROM payments GROUP BY provider, network
 `;
+// A repeat client is one that was actually charged on >= 2 calls. Legacy rows
+// (price_usd/payment_provider NULL) fall back to the paid flag.
 const REPEAT_CLIENTS_SQL = `
-SELECT client_key, count(*)::int AS paid_requests
-FROM request_logs WHERE paid GROUP BY client_key HAVING count(*) >= 2
-ORDER BY paid_requests DESC, client_key LIMIT 10
+SELECT client_key, count(*)::int AS charged_requests
+FROM request_logs WHERE refunded = false AND (payment_provider IS NOT NULL OR (price_usd IS NULL AND paid))
+GROUP BY client_key HAVING count(*) >= 2
+ORDER BY charged_requests DESC, client_key LIMIT 10
 `;
 const TOP_FIELD_SQL = (col: 'cpv' | 'buyer' | 'company') => `
 SELECT ${col} AS value, count(*)::int AS n
@@ -228,7 +242,9 @@ SELECT
   count(DISTINCT client_key)::int AS queried,
   sum(CASE WHEN endpoint LIKE '%/v1/demo' AND source = 'rest' THEN 1 ELSE 0 END)::int AS demo,
   sum(CASE WHEN endpoint LIKE '%/v1/research' THEN 1 ELSE 0 END)::int AS research_calls,
-  sum(CASE WHEN endpoint LIKE '%/v1/research' AND paid THEN 1 ELSE 0 END)::int AS research_paid
+  sum(CASE WHEN endpoint LIKE '%/v1/research' AND payment_provider IS NOT NULL THEN 1
+           WHEN endpoint LIKE '%/v1/research' AND price_usd IS NULL AND paid THEN 1
+           ELSE 0 END)::int AS research_charged
 FROM request_logs
 `;
 const GROWTH_FUNNEL_LABELS = ['discovered', 'initialized', 'queried', 'demo', 'paid', 'repeated', 'revenue'] as const;
@@ -237,7 +253,7 @@ const GROWTH_FUNNEL_LABELS = ['discovered', 'initialized', 'queried', 'demo', 'p
 // dashboard. Returns the newest rows first; the dashboard re-polls it on a timer.
 const RECENT_SQL = `
 SELECT ts, client_key, endpoint, method, status, latency_ms, paid, source,
-       user_agent, q, cpv, buyer, company, error
+       user_agent, q, cpv, buyer, company, error, price_usd, payment_provider, refunded
 FROM request_logs
 ORDER BY ts DESC
 LIMIT $1
@@ -387,7 +403,9 @@ export function statsHandler(ctx: RouteCtx) {
       const n = Number(r.n);
       const amount = Number(r.amount);
       paymentsByStatus[status] = { count: n, amount_usd: amount };
-      attempts += n;
+      // A refund is audit trail, not a new payment attempt: counting it would
+      // double the attempted volume for every charge we had to give back.
+      if (status !== 'refunded') attempts += n;
       if (status === 'success') {
         successes += n;
         revenue += amount;
@@ -419,7 +437,7 @@ export function statsHandler(ctx: RouteCtx) {
     };
 
     const repeatRows = repeatClients.rows;
-    const repeatTotal = repeatRows.reduce((s, r) => s + Number(r.paid_requests), 0);
+    const repeatTotal = repeatRows.reduce((s, r) => s + Number(r.charged_requests), 0);
 
     const nr = nullRates.rows[0] ?? { awards_total: 0, value_null: 0, winner_null: 0 };
     const awardsTotal = Number(nr.awards_total);
@@ -432,12 +450,20 @@ export function statsHandler(ctx: RouteCtx) {
     const failedCount = Number(fr.failed);
     const requestTotal = Number(fr.total);
 
-    const dailyTrafficByDate = new Map<string, { requests: number; paid_requests: number; rest_requests: number; mcp_requests: number }>();
+    // Charge facts are derived in JS from the daily row fetch so pg-mem and
+    // PostgreSQL agree without another FILTER-capable aggregate.
+    const isChargedRow = (row: Record<string, unknown>): boolean =>
+      row.refunded !== true && (row.payment_provider != null || (row.price_usd == null && Boolean(row.paid)));
+    const isPricedRow = (row: Record<string, unknown>): boolean =>
+      row.price_usd == null ? Boolean(row.paid) : Number(row.price_usd) > 0;
+    const dailyTrafficByDate = new Map<string, { requests: number; paid_requests: number; paid_endpoint_requests: number; charged_requests: number; rest_requests: number; mcp_requests: number }>();
     for (const row of dailyTraffic.rows) {
       const date = (row.ts instanceof Date ? row.ts : new Date(String(row.ts))).toISOString().slice(0, 10);
-      const current = dailyTrafficByDate.get(date) ?? { requests: 0, paid_requests: 0, rest_requests: 0, mcp_requests: 0 };
+      const current = dailyTrafficByDate.get(date) ?? { requests: 0, paid_requests: 0, paid_endpoint_requests: 0, charged_requests: 0, rest_requests: 0, mcp_requests: 0 };
       current.requests += 1;
       if (row.paid) current.paid_requests += 1;
+      if (isPricedRow(row)) current.paid_endpoint_requests += 1;
+      if (isChargedRow(row)) current.charged_requests += 1;
       if (row.source === 'rest') current.rest_requests += 1;
       if (row.source === 'mcp') current.mcp_requests += 1;
       dailyTrafficByDate.set(date, current);
@@ -478,9 +504,9 @@ export function statsHandler(ctx: RouteCtx) {
     }
     const timeToSecondPurchaseDays = secondGapCount > 0 ? Math.round((secondGapSum / secondGapCount) * 10) / 10 : 0;
 
-    const gfc = growthFunnel.rows[0] ?? { discovered: 0, queried: 0, demo: 0, research_calls: 0, research_paid: 0 };
+    const gfc = growthFunnel.rows[0] ?? { discovered: 0, queried: 0, demo: 0, research_calls: 0, research_charged: 0 };
     const researchCalls = Number(gfc.research_calls);
-    const researchPaidCalls = Number(gfc.research_paid);
+    const researchChargedCalls = Number(gfc.research_charged);
     const freeDemoCalls = Number(gfc.demo);
     const gc = growthCalls.rows[0] ?? { calls: 0, agents: 0 };
 
@@ -495,8 +521,8 @@ export function statsHandler(ctx: RouteCtx) {
       calls_per_agent: paidAgents > 0 ? Math.round((Number(gc.calls) / paidAgents) * 10) / 10 : 0,
       free_demo_calls: freeDemoCalls,
       research_calls: researchCalls,
-      research_paid_calls: researchPaidCalls,
-      research_conversion: researchCalls > 0 ? Math.round((researchPaidCalls / researchCalls) * 10000) / 10000 : 0,
+      research_charged_calls: researchChargedCalls,
+      research_conversion: researchCalls > 0 ? Math.round((researchChargedCalls / researchCalls) * 10000) / 10000 : 0,
       funnel: {
         discovered: Number(gfc.discovered),
         initialized: Number(mcpDiscovery.rows[0]?.initialize_count ?? 0),
@@ -516,6 +542,8 @@ export function statsHandler(ctx: RouteCtx) {
         endpoint: String(r.endpoint),
         requests: Number(r.requests),
         paid_requests: Number(r.paid_requests),
+        paid_endpoint_requests: Number(r.paid_endpoint_requests),
+        charged_requests: Number(r.charged_requests),
       })),
       requests_by_source: bySource.rows.map((r) => ({
         source: String(r.source),
@@ -531,10 +559,10 @@ export function statsHandler(ctx: RouteCtx) {
       payments: paymentsBlock,
       repeat_clients: {
         count: repeatRows.length,
-        paid_requests_total: repeatTotal,
+        charged_requests_total: repeatTotal,
         top: repeatRows.map((r) => ({
           client_key: String(r.client_key),
-          paid_requests: Number(r.paid_requests),
+          charged_requests: Number(r.charged_requests),
         })),
       },
       top_searches: topSearches.rows.map((r) => ({ q: String(r.q), requests: Number(r.n) })),
@@ -584,12 +612,14 @@ export function statsHandler(ctx: RouteCtx) {
     const [caq, demos, statuses, economics, gaps, paymentTimeline, paidByEndpoint,
            paymentHealthErrors, paymentHealthRecent] = await Promise.all([
       optionalQuery(db, `SELECT source AS channel, count(*)::int AS requests,
-        sum(CASE WHEN paid THEN 1 ELSE 0 END)::int AS paid_requests,
+        sum(CASE WHEN refunded THEN 0 WHEN payment_provider IS NOT NULL THEN 1 WHEN price_usd IS NULL AND paid THEN 1 ELSE 0 END)::int AS charged_requests,
         count(DISTINCT client_key)::int AS unique_clients FROM request_logs${reqRange} GROUP BY source ORDER BY source`, reqArgs),
       optionalQuery(db, `SELECT id,email,channel,source_url,status,created_at FROM demo_requests${range} ORDER BY id DESC LIMIT 50`, rangeValues),
       optionalQuery(db, `SELECT status,count(*)::int AS n FROM demo_requests${range} GROUP BY status`, rangeValues),
       optionalQuery(db, `SELECT endpoint,count(*)::int AS requests,
-        sum(CASE WHEN paid THEN 1 ELSE 0 END)::int AS paid_requests
+        sum(CASE WHEN paid THEN 1 ELSE 0 END)::int AS paid_requests,
+        sum(${PRICED_CASE})::int AS paid_endpoint_requests,
+        sum(${CHARGED_CASE})::int AS charged_requests
         FROM request_logs${reqRange} GROUP BY endpoint ORDER BY requests DESC`, reqArgs),
       optionalQuery(db, `SELECT endpoint,
         sum(CASE WHEN zero_result THEN 1 ELSE 0 END)::int AS zero_result_requests,
@@ -627,7 +657,7 @@ export function statsHandler(ctx: RouteCtx) {
       return { from, to: names[i + 1], rate: value, ...(value !== null && value > 1 ? { note: 'initialized counts MCP handshake rows, queried counts distinct clients — rate may exceed 1.0' } : {}) };
     });
     const demoRows = demos.rows.map((row) => ({ ...row, converted: row.status === 'paid' }));
-    (data as Record<string, unknown>).caq_by_channel = caq.rows.map((r) => ({ channel: String(r.channel), requests: Number(r.requests), paid_requests: Number(r.paid_requests), unique_clients: Number(r.unique_clients) }));
+    (data as Record<string, unknown>).caq_by_channel = caq.rows.map((r) => ({ channel: String(r.channel), requests: Number(r.requests), charged_requests: Number(r.charged_requests), unique_clients: Number(r.unique_clients) }));
     const growthObject = data.growth as unknown as Record<string, unknown>;
     // Keep the legacy funnel enumerable shape for pre-007 fixtures; once the
     // demo table exists the richer conversion series is exposed as specified.
@@ -637,16 +667,30 @@ export function statsHandler(ctx: RouteCtx) {
     (data as Record<string, unknown>).revenue_new_vs_repeat = { new_revenue_usd: Math.round(newRevenue * 100) / 100, repeat_revenue_usd: Math.round(repeatRevenue * 100) / 100, new_payments: newPayments, repeat_payments: repeatPayments };
     (data as Record<string, unknown>).demo_pipeline = { by_status: byStatus, requests: demoRows };
     const usageByEndpoint = new Map(economics.rows.map((r) => [String(r.endpoint), {
-      requests: Number(r.requests), paid_requests: Number(r.paid_requests),
+      requests: Number(r.requests),
+      paid_requests: Number(r.paid_requests),
+      paid_endpoint_requests: Number(r.paid_endpoint_requests),
+      charged_requests: Number(r.charged_requests),
     }]));
     const revenueByEndpoint = new Map(paidByEndpoint.rows.map((r) => [String(r.endpoint), Number(r.revenue)]));
     // Payments are authoritative for revenue. Keep payment-only endpoints so an
     // accounting event cannot disappear merely because its request log was lost;
     // with no usage, revenue_per_call is explicitly zero rather than fabricated.
-    for (const endpoint of revenueByEndpoint.keys()) if (!usageByEndpoint.has(endpoint)) usageByEndpoint.set(endpoint, { requests: 0, paid_requests: 0 });
+    for (const endpoint of revenueByEndpoint.keys()) if (!usageByEndpoint.has(endpoint)) usageByEndpoint.set(endpoint, { requests: 0, paid_requests: 0, paid_endpoint_requests: 0, charged_requests: 0 });
     (data as Record<string, unknown>).endpoint_economics = [...usageByEndpoint.entries()].map(([endpoint, usage]) => {
       const revenue = revenueByEndpoint.get(endpoint) ?? 0;
-      return { endpoint, requests: usage.requests, paid_requests: usage.paid_requests, revenue_usd: Math.round(revenue * 100) / 100, revenue_per_call: usage.requests ? Math.round((revenue / usage.requests) * 10000) / 10000 : 0, paid_ratio: rate(usage.paid_requests, usage.requests) };
+      return {
+        endpoint,
+        requests: usage.requests,
+        paid_requests: usage.paid_requests,
+        paid_endpoint_requests: usage.paid_endpoint_requests,
+        charged_requests: usage.charged_requests,
+        revenue_usd: Math.round(revenue * 100) / 100,
+        revenue_per_call: usage.requests ? Math.round((revenue / usage.requests) * 10000) / 10000 : 0,
+        // Ratio of calls that actually took money among calls to this endpoint.
+        paid_ratio: rate(usage.charged_requests, usage.requests),
+        charge_ratio: rate(usage.charged_requests, usage.paid_endpoint_requests),
+      };
     });
     (data as Record<string, unknown>).zero_result_by_endpoint = gaps.rows.map((r) => ({ endpoint: String(r.endpoint), zero_result_requests: Number(r.zero_result_requests), total_requests: Number(r.total_requests) }));
     // Payment health: surfaces the granular 402 / verify_failed / facilitator

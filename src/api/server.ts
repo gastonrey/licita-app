@@ -14,6 +14,7 @@ import type { Db } from '../db/client.js';
 import { createLogger } from '../obs/log.js';
 import { createMetrics } from '../obs/metrics.js';
 import { logRequest, hashIp, strField } from '../obs/requestlog.js';
+import { refundCharge } from '../pay/middleware.js';
 import { paymentPreHandler, initPayments } from '../pay/middleware.js';
 import { createRateLimiter, type RateLimiter } from './ratelimit.js';
 import {
@@ -218,16 +219,39 @@ export async function buildServer(config: AppConfig, db: Db): Promise<FastifyIns
   });
 
   // --- async, fire-and-forget request logging ----------------------------------
-  app.addHook('onResponse', (req, reply, done) => {
+  // onResponse also owns the compensating refund so the row records the outcome:
+  // a charge we gave back must not read as money collected.
+  app.addHook('onResponse', async (req, reply) => {
     // Skip pure 429s under flood so request_logs does not amplify DB writes.
-    if (reply.statusCode === 429) {
-      done();
-      return;
-    }
+    if (reply.statusCode === 429) return;
     const query = (req.query ?? {}) as Record<string, unknown>;
     const params = (req.params ?? {}) as Record<string, unknown>;
     const routeUrl = req.routeOptions?.url;
     const webPage = isPublicWebPage(req, reply);
+    // Reversible debit (credit/trial/creem) committed by the payment gate: a 5xx
+    // means we took money for a response that never existed — give it back
+    // exactly once, then record it. 4xx stays charged (the query was delivered).
+    // x402 settles on-chain and never sets `debit`.
+    let refunded = false;
+    const debit = req.payment?.debit;
+    if (debit && reply.statusCode >= 500) {
+      try {
+        refunded = await refundCharge(db, debit);
+        log.info('payment_refund', {
+          endpoint: debit.endpoint,
+          provider: debit.provider,
+          amount_cents: debit.amountCents,
+          refunded,
+        });
+      } catch (err) {
+        log.warn('payment_refund_failed', {
+          endpoint: debit.endpoint,
+          provider: debit.provider,
+          amount_cents: debit.amountCents,
+          error: String(err),
+        });
+      }
+    }
     logRequest(db, log, {
       client_key: req.payment?.clientKey ?? hashIp(req.ip, config.operatorKey),
       endpoint: `${req.method} ${typeof routeUrl === 'string' ? routeUrl : req.url.split('?')[0]}`,
@@ -250,6 +274,12 @@ export async function buildServer(config: AppConfig, db: Db): Promise<FastifyIns
       // non-payment failures (rate limit, internal, etc.). Operator-only.
       error: req.paymentFailureKind ?? req.errorCode ?? null,
       paid: req.payment?.paid ?? false,
+      // Charge facts (migration 014): price_usd is the route's list price for
+      // this call ('0.00' = free endpoint, >0 = paid endpoint, charged or not);
+      // payment_provider is non-null only when money was actually taken.
+      price_usd: req.endpointPrice ?? req.payment?.priceUsd ?? null,
+      payment_provider: req.payment?.provider ?? null,
+      refunded,
       q: strField(query.q),
       zero_result: req.zeroResult === true,
       user_agent: strField(req.headers['user-agent']),
@@ -257,7 +287,6 @@ export async function buildServer(config: AppConfig, db: Db): Promise<FastifyIns
       kind: webPage ? 'page' : 'api',
       referer: webPage ? strField(req.headers['referer'] as string | undefined) : null,
     });
-    done();
   });
 
   // --- error envelope ------------------------------------------------------------
@@ -318,49 +347,49 @@ export async function buildServer(config: AppConfig, db: Db): Promise<FastifyIns
   // --- routes -------------------------------------------------------------------
   app.get(
     '/v1/search',
-    { preHandler: [paymentPreHandler('GET /v1/search'), searchValidation] },
+    { preHandler: [searchValidation, paymentPreHandler('GET /v1/search')] },
     searchHandler(ctx),
   );
   app.get(
     '/v1/tenders/:id',
-    { preHandler: [paymentPreHandler('GET /v1/tenders/:id'), tenderIdValidation] },
+    { preHandler: [tenderIdValidation, paymentPreHandler('GET /v1/tenders/:id')] },
     tenderHandler(ctx),
   );
   app.get(
     '/v1/companies/:id',
-    { preHandler: [paymentPreHandler('GET /v1/companies/:id'), companyIdValidation] },
+    { preHandler: [companyIdValidation, paymentPreHandler('GET /v1/companies/:id')] },
     companyProfileHandler(ctx),
   );
   app.get(
     '/v1/companies/:id/awards',
-    { preHandler: [paymentPreHandler('GET /v1/companies/:id/awards'), companyIdValidation, companyAwardsValidation] },
+    { preHandler: [companyIdValidation, companyAwardsValidation, paymentPreHandler('GET /v1/companies/:id/awards')] },
     companyAwardsHandler(ctx),
   );
   app.get(
     '/v1/companies/:id/opportunities',
-    { preHandler: [paymentPreHandler('GET /v1/companies/:id/opportunities'), companyIdValidation, opportunitiesValidation] },
+    { preHandler: [companyIdValidation, opportunitiesValidation, paymentPreHandler('GET /v1/companies/:id/opportunities')] },
     opportunitiesHandler(ctx),
   );
   app.get(
     '/v1/buyers/:id/history',
-    { preHandler: [paymentPreHandler('GET /v1/buyers/:id/history'), buyerIdValidation] },
+    { preHandler: [buyerIdValidation, paymentPreHandler('GET /v1/buyers/:id/history')] },
     buyerHistoryHandler(ctx),
   );
   app.get(
     '/v1/renewals',
-    { preHandler: [paymentPreHandler('GET /v1/renewals'), renewalsValidation] },
+    { preHandler: [renewalsValidation, paymentPreHandler('GET /v1/renewals')] },
     renewalsHandler(ctx),
   );
   app.post(
     '/v1/research',
-    { preHandler: [paymentPreHandler('POST /v1/research'), researchBodyValidation] },
+    { preHandler: [researchBodyValidation, paymentPreHandler('POST /v1/research')] },
     researchHandler(ctx),
   );
   // free endpoints
   app.get('/v1/demo', { preHandler: [paymentPreHandler('GET /v1/demo')] }, demoHandler(ctx));
   app.get(
     '/v1/radar/preview',
-    { preHandler: [paymentPreHandler('GET /v1/radar/preview'), radarPreviewValidation] },
+    { preHandler: [radarPreviewValidation, paymentPreHandler('GET /v1/radar/preview')] },
     radarPreviewHandler(ctx),
   );
   app.get('/radar/baja', unsubscribeHandler(ctx));

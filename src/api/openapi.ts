@@ -374,6 +374,8 @@ const statsData = {
           endpoint: { type: 'string' },
           requests: { type: 'integer' },
           paid_requests: { type: 'integer' },
+          paid_endpoint_requests: { type: 'integer' },
+          charged_requests: { type: 'integer' },
         },
       },
     },
@@ -444,12 +446,12 @@ const statsData = {
       type: 'object',
       properties: {
         count: { type: 'integer' },
-        paid_requests_total: { type: 'integer' },
+        charged_requests_total: { type: 'integer' },
         top: {
           type: 'array',
           items: {
             type: 'object',
-            properties: { client_key: { type: 'string' }, paid_requests: { type: 'integer' } },
+            properties: { client_key: { type: 'string' }, charged_requests: { type: 'integer' } },
           },
         },
       },

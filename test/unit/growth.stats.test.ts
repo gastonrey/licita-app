@@ -22,7 +22,8 @@ CREATE TABLE request_logs (
   client_key text, endpoint text, method text, status int, latency_ms int,
   cpv text, buyer text, company text, error text, paid boolean DEFAULT false,
   q text, zero_result boolean DEFAULT false, user_agent text,
-  source text NOT NULL DEFAULT 'rest' CHECK (source IN ('rest', 'mcp'))
+  source text NOT NULL DEFAULT 'rest' CHECK (source IN ('rest', 'mcp')),
+  price_usd numeric, payment_provider text, refunded boolean NOT NULL DEFAULT false
 )`;
 
 const PAYMENTS_DDL = `
@@ -71,7 +72,7 @@ describe('GET /v1/stats growth block', () => {
       calls_per_agent: 0,
       free_demo_calls: 0,
       research_calls: 0,
-      research_paid_calls: 0,
+      research_charged_calls: 0,
       research_conversion: 0,
       funnel: {
         discovered: 0,
@@ -253,12 +254,12 @@ describe('GET /v1/stats growth block', () => {
     const data = await runStats(db);
     const g = data.growth as {
       research_calls: number;
-      research_paid_calls: number;
+      research_charged_calls: number;
       research_conversion: number;
       free_demo_calls: number;
     };
     expect(g.research_calls).toBe(3);
-    expect(g.research_paid_calls).toBe(2);
+    expect(g.research_charged_calls).toBe(2);
     expect(g.research_conversion).toBe(0.6667); // 2/3 rounded to 4 decimals, like the other rates
     expect(g.free_demo_calls).toBe(1);
   });

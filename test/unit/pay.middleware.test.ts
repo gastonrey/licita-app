@@ -134,6 +134,7 @@ describe('paymentPreHandler', () => {
     expect(body.payment.paid).toBe(true);
     expect(body.payment.priceUsd).toBe('0.02');
     expect(body.payment.clientKey).toMatch(/^dev_[0-9a-f]{16}$/);
+    expect(body.payment.provider).toBe('dev');
     const rows = await db.query(`SELECT status FROM payments`);
     expect(rows.rows).toEqual([{ status: 'success' }]);
   });
@@ -213,7 +214,12 @@ describe('paymentPreHandler with a stub provider', () => {
 
     const good = await app.inject({ method: 'GET', url: '/v1/search', headers: { 'x-payment': 'good' } });
     expect(good.statusCode).toBe(200);
-    expect(good.json().payment).toEqual({ paid: true, priceUsd: '9.99', clientKey: 'stub-client' });
+    expect(good.json().payment).toEqual({
+      paid: true,
+      priceUsd: '9.99',
+      clientKey: 'stub-client',
+      provider: 'stub',
+    });
     await app.close();
   });
 });
@@ -466,6 +472,7 @@ describe('paymentPreHandler in x402 mode', () => {
       paid: true,
       priceUsd: '0.02',
       clientKey: `x402_${PAYER}`,
+      provider: 'x402',
     });
     await app.close();
   });
@@ -600,7 +607,20 @@ describe('paymentPreHandler trial-clients seam (B1.3)', () => {
         headers: { 'x-client-key': 'acct-1' },
       });
       expect(res.statusCode).toBe(200);
-      expect(res.json().payment).toEqual({ paid: true, priceUsd: '0.02', clientKey: 'acct-1' });
+      expect(res.json().payment).toEqual({
+        paid: true,
+        priceUsd: '0.02',
+        clientKey: 'acct-1',
+        provider: 'credit',
+        // Reversible charge kept for the compensating refund on a 5xx.
+        debit: {
+          endpoint: 'GET /v1/search',
+          proof: expect.any(String),
+          provider: 'credit',
+          amountCents: 2,
+          balanceKey: 'acct-1',
+        },
+      });
       const balance = await db.query(`SELECT balance_cents FROM credit_accounts WHERE client_key = 'acct-1'`);
       expect(balance.rows).toEqual([{ balance_cents: 498 }]); // 500 - 2¢
       const rows = await db.query(`SELECT provider, amount_usd, client_id FROM payments`);
@@ -624,6 +644,14 @@ describe('paymentPreHandler trial-clients seam (B1.3)', () => {
         paid: true,
         priceUsd: '0.02',
         clientKey: hashKeyLog(key), // Decision 6: hash-on-log label, never the raw key
+        provider: 'trial',
+        debit: {
+          endpoint: 'GET /v1/search',
+          proof: expect.any(String),
+          provider: 'trial',
+          amountCents: 2,
+          clientId: id,
+        },
       });
       const quota = await db.query(`SELECT calls_remaining FROM api_clients WHERE id = $1`, [id]);
       expect(quota.rows).toEqual([{ calls_remaining: 24 }]);
