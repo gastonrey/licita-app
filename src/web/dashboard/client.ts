@@ -56,6 +56,10 @@ const state = {
   lastError: '',
   cmdkIndex: 0,
   gPrefixAt: 0,
+  rangeImplicit: false,
+  loading: false,
+  loadSeq: 0,
+  abort: null,
 };
 
 let lastStats = null;
@@ -183,8 +187,9 @@ function syncUrl(tab) {
   const params = new URLSearchParams(location.search);
   params.set('view', tab);
   params.delete('tab');
-  if ($('from').value) params.set('from', $('from').value); else params.delete('from');
-  if ($('to').value) params.set('to', $('to').value); else params.delete('to');
+  if (!state.rangeImplicit && $('from').value) params.set('from', $('from').value); else params.delete('from');
+  if (!state.rangeImplicit && $('to').value) params.set('to', $('to').value); else params.delete('to');
+  if (!state.rangeImplicit && !$('from').value && !$('to').value) params.set('all', '1'); else params.delete('all');
   if (state.page !== '1') params.set('page', state.page); else params.delete('page');
   if (state.selected_day) params.set('day', state.selected_day); else params.delete('day');
   if (state.inspect) params.set('inspect', state.inspect); else params.delete('inspect');
@@ -201,6 +206,28 @@ function syncUrl(tab) {
   renderFilters();
 }
 
+function presetRange(days) {
+  const to = new Date();
+  const from = new Date();
+  from.setDate(to.getDate() - Math.max(0, days - 1));
+  const iso = (d) => d.toISOString().slice(0, 10);
+  return { from: iso(from), to: iso(to) };
+}
+
+function setRangeChip(days) {
+  document.querySelectorAll('.range-group .chip').forEach((chip) => {
+    chip.setAttribute('aria-pressed', String(days !== null && chip.dataset.preset === String(days)));
+  });
+}
+
+function applyDefaultRange() {
+  const r = presetRange(30);
+  state.rangeImplicit = true;
+  $('from').value = r.from;
+  $('to').value = r.to;
+  setRangeChip(30);
+}
+
 function restoreUrl() {
   const params = new URLSearchParams(location.search);
   state.tab = normalizeView(params.get('view') || params.get('tab'));
@@ -213,8 +240,20 @@ function restoreUrl() {
   state.recent_status = params.get('recent_status') || '';
   state.selected_day = params.get('day') || '';
   state.inspect = params.get('inspect') || '';
-  $('from').value = params.get('from') || '';
-  $('to').value = params.get('to') || '';
+  const fromParam = params.get('from') || '';
+  const toParam = params.get('to') || '';
+  $('from').value = fromParam;
+  $('to').value = toParam;
+  if (!fromParam && !toParam && params.get('all') !== '1') {
+    applyDefaultRange();
+  } else {
+    state.rangeImplicit = false;
+    const matched = [1, 7, 30, 90].find((days) => {
+      const r = presetRange(days);
+      return r.from === fromParam && r.to === toParam;
+    });
+    setRangeChip(matched ?? null);
+  }
   $('recent-endpoint').value = state.recent_endpoint;
   $('recent-source').value = state.recent_source;
   $('recent-paid').value = state.recent_paid;
@@ -1378,8 +1417,10 @@ function runCmdkAction(action) {
   } else if (action === 'action:refresh') {
     load();
   } else if (action === 'action:clear') {
+    state.rangeImplicit = false;
     $('from').value = '';
     $('to').value = '';
+    setRangeChip(null);
     state.selected_day = '';
     state.recent_endpoint = '';
     state.recent_source = '';
@@ -1453,6 +1494,12 @@ function setLastUpdated(err) {
 async function load() {
   const key = LS.getItem(KEY);
   if (!key) { showLogin(''); return; }
+  if (state.abort) { try { state.abort.abort(); } catch (e) { /* ignore */ } }
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const seq = ++state.loadSeq;
+  state.abort = controller;
+  state.loading = true;
+  const signal = controller ? controller.signal : undefined;
   const headerBar = $('header-bar');
   if (headerBar) headerBar.classList.add('is-syncing');
   try {
@@ -1462,12 +1509,13 @@ async function load() {
     renderFilters();
     $('load-state').textContent = 'Loading selected period…';
     const [s, r, d, p, q] = await Promise.all([
-      fetch('/v1/stats' + range, { headers: { 'x-operator-key': key } }),
-      fetch('/v1/stats/recent?limit=200' + (range ? '&' + range.slice(1) : ''), { headers: { 'x-operator-key': key } }),
-      fetch('/v1/stats/demo?limit=200' + (range ? '&' + range.slice(1) : ''), { headers: { 'x-operator-key': key } }),
-      fetch('/v1/stats/payments?limit=200' + (range ? '&' + range.slice(1) : ''), { headers: { 'x-operator-key': key } }),
-      fetch('/v1/stats/readiness', { headers: { 'x-operator-key': key } }),
+      fetch('/v1/stats' + range, { headers: { 'x-operator-key': key }, signal }),
+      fetch('/v1/stats/recent?limit=200' + (range ? '&' + range.slice(1) : ''), { headers: { 'x-operator-key': key }, signal }),
+      fetch('/v1/stats/demo?limit=200' + (range ? '&' + range.slice(1) : ''), { headers: { 'x-operator-key': key }, signal }),
+      fetch('/v1/stats/payments?limit=200' + (range ? '&' + range.slice(1) : ''), { headers: { 'x-operator-key': key }, signal }),
+      fetch('/v1/stats/readiness', { headers: { 'x-operator-key': key }, signal }),
     ]);
+    if (seq !== state.loadSeq) return;
     if (s.status === 401 || r.status === 401 || d.status === 401 || p.status === 401 || q.status === 401) {
       invalidKey();
       return;
@@ -1481,6 +1529,7 @@ async function load() {
     const demo = d.ok ? await d.json() : { data: { requests: [], by_status: {} } };
     const payments = await p.json();
     const readiness = await q.json();
+    if (seq !== state.loadSeq) return;
 
     lastPaymentAttempts = payments.data && payments.data.attempts !== undefined ? payments.data.attempts : [];
     renderLeads(demo.data);
@@ -1496,6 +1545,9 @@ async function load() {
     $('load-state').textContent = 'Data loaded';
     updateTimer();
   } catch (err) {
+    // A superseded/aborted load must never touch the UI or mask the newer one.
+    if (seq !== state.loadSeq) return;
+    if (err && (err.name === 'AbortError' || err.code === 20)) return;
     if (LS.getItem(KEY)) {
       $('login').hidden = true;
       $('dash').hidden = false;
@@ -1507,7 +1559,11 @@ async function load() {
     const retry = $('inline-retry');
     if (retry) retry.addEventListener('click', load);
   } finally {
-    if (headerBar) headerBar.classList.remove('is-syncing');
+    if (seq === state.loadSeq) {
+      state.loading = false;
+      state.abort = null;
+      if (headerBar) headerBar.classList.remove('is-syncing');
+    }
   }
 }
 
@@ -1632,21 +1688,17 @@ function lockSession() {
 function updateTimer() {
   if (state.timer) { clearInterval(state.timer); state.timer = null; }
   if ($('auto-refresh').checked && LS.getItem(KEY) && $('dash') && !$('dash').hidden) {
-    state.timer = setInterval(load, 15000);
+    state.timer = setInterval(() => { if (!state.loading) load(); }, 15000);
   }
   updateFreshnessUI();
 }
 
 function setRangePreset(days) {
-  const to = new Date();
-  const from = new Date();
-  from.setDate(to.getDate() - Math.max(0, days - 1));
-  const iso = (d) => d.toISOString().slice(0, 10);
-  $('from').value = iso(from);
-  $('to').value = iso(to);
-  document.querySelectorAll('.range-group .chip').forEach((chip) => {
-    chip.setAttribute('aria-pressed', String(chip.dataset.preset === String(days)));
-  });
+  const r = presetRange(days);
+  state.rangeImplicit = false;
+  $('from').value = r.from;
+  $('to').value = r.to;
+  setRangeChip(days);
   resetPagerPages();
   syncUrl(state.tab);
   load();
@@ -1701,9 +1753,10 @@ $('open-details').addEventListener('click', () => {
 });
 
 function clearDateFilters() {
+  state.rangeImplicit = false;
   $('from').value = '';
   $('to').value = '';
-  document.querySelectorAll('.range-group .chip').forEach((c) => c.setAttribute('aria-pressed', 'false'));
+  setRangeChip(null);
   resetPagerPages();
   syncUrl(state.tab);
   load();
@@ -1715,7 +1768,8 @@ document.querySelectorAll('.range-group .chip').forEach((chip) => {
   chip.addEventListener('click', () => setRangePreset(Number(chip.dataset.preset)));
 });
 ['from', 'to'].forEach((id) => $(id).addEventListener('change', () => {
-  document.querySelectorAll('.range-group .chip').forEach((c) => c.setAttribute('aria-pressed', 'false'));
+  state.rangeImplicit = false;
+  setRangeChip(null);
   resetPagerPages();
   syncUrl(state.tab);
   load();
@@ -1776,8 +1830,8 @@ document.addEventListener('click', (event) => {
   const clearChip = event.target.closest('[data-clear-chip]');
   if (clearChip) {
     const k = clearChip.getAttribute('data-clear-chip');
-    if (k === 'from') $('from').value = '';
-    else if (k === 'to') $('to').value = '';
+    if (k === 'from') { state.rangeImplicit = false; $('from').value = ''; setRangeChip(null); }
+    else if (k === 'to') { state.rangeImplicit = false; $('to').value = ''; setRangeChip(null); }
     else if (k === 'day') state.selected_day = '';
     else if (k && k.startsWith('recent_')) {
       state[k] = '';
