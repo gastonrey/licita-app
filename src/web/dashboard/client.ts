@@ -207,11 +207,10 @@ function syncUrl(tab) {
 }
 
 function presetRange(days) {
-  const to = new Date();
-  const from = new Date();
-  from.setDate(to.getDate() - Math.max(0, days - 1));
-  const iso = (d) => d.toISOString().slice(0, 10);
-  return { from: iso(from), to: iso(to) };
+  const now = new Date();
+  const to = now.toISOString().slice(0, 10);
+  const from = new Date(now.getTime() - Math.max(0, days - 1) * 86400000).toISOString().slice(0, 10);
+  return { from, to };
 }
 
 function setRangeChip(days) {

@@ -92,35 +92,76 @@ function fakeDb(): { db: Db; calls: QueryCall[] } {
           ],
         };
       }
-      if (t.includes('AS zero_result_count') && t.includes('AS verify_failed')) {
+      if (t.includes('GROUPING SETS')) {
+        const base = {
+          paid_requests: 0, paid_endpoint_requests: 0, charged_requests: 0, zero_results: 0,
+          payment_required: 0, failed: 0, verify_failed: 0, facilitator_unavailable: 0,
+          error_payment_required: 0, demo: 0, research_calls: 0, research_charged: 0,
+          mcp_initialize: 0, mcp_tools_list: 0, discovered_hits: 0,
+        };
+        return {
+          rows: [
+            { dim: 'endpoint', endpoint: 'GET /v1/search', kind: 'api', requests: 10, paid_requests: 4, paid_endpoint_requests: 4, charged_requests: 4, payment_required: 3, failed: 2 },
+            { dim: 'endpoint', endpoint: 'GET /', kind: 'page', requests: 2, zero_results: 1 },
+            { dim: 'client', source: 'rest', client_key: 'dev_aaa', requests: 3, charged_requests: 3, discovered_hits: 0 },
+            { dim: 'client', source: 'rest', client_key: 'cl1', requests: 7, charged_requests: 0, discovered_hits: 0 },
+            { dim: 'client', source: 'mcp', client_key: 'cl2', requests: 2, charged_requests: 0, discovered_hits: 1 },
+            { dim: 'ua', source: 'rest', user_agent: 'curl/8.1', requests: 9, mcp_initialize: 0, mcp_tools_list: 0 },
+            { dim: 'ua', source: 'mcp', user_agent: 'agent/2', requests: 2, mcp_initialize: 0, mcp_tools_list: 0 },
+          ].map((r) => ({ ...base, ...r })),
+        };
+      }
+      if (t.includes('EXTRACT(YEAR FROM ts)') && t.includes('AS mcp_requests')) {
         return {
           rows: [{
-            total: 12,
-            unique_clients: 3,
-            unique_user_agents: 2,
-            zero_result_count: 1,
-            payment_required: 3,
-            failed: 2,
-            initialize_count: 0,
-            tools_list_count: 0,
-            mcp_clients: 0,
-            discovered_clients: 0,
-            demo: 0,
-            research_calls: 0,
-            research_charged: 0,
-            verify_failed: 0,
-            facilitator_unavailable: 0,
-            error_payment_required: 0,
+            y: 2026, m: 12, d: 16, requests: 12, paid_requests: 4,
+            paid_endpoint_requests: 4, charged_requests: 4, rest_requests: 10, mcp_requests: 2,
           }],
         };
       }
+      if (t.includes('EXTRACT(YEAR FROM ts)') && t.includes('AS research_charged')) {
+        return {
+          rows: [{
+            y: 2026,
+            m: 12,
+            d: 16,
+            requests: 12,
+            paid_requests: 4,
+            paid_endpoint_requests: 4,
+            charged_requests: 4,
+            rest_requests: 10,
+            mcp_requests: 2,
+            zero_result_count: 1,
+            payment_required: 3,
+            failed: 2,
+            verify_failed: 0,
+            facilitator_unavailable: 0,
+            error_payment_required: 0,
+            demo: 0,
+            research_calls: 0,
+            research_charged: 0,
+          }],
+        };
+      }
+      if (t.includes('GROUP BY source, client_key')) {
+        return {
+          rows: [
+            { source: 'rest', client_key: 'dev_aaa', requests: 3, charged_requests: 3, discovered_hits: 0 },
+            { source: 'rest', client_key: 'cl1', requests: 7, charged_requests: 0, discovered_hits: 0 },
+            { source: 'mcp', client_key: 'cl2', requests: 2, charged_requests: 0, discovered_hits: 1 },
+          ],
+        };
+      }
+      if (t.includes('GROUP BY source, user_agent')) {
+        return {
+          rows: [
+            { source: 'rest', user_agent: 'curl/8.1', requests: 9, mcp_initialize: 0, mcp_tools_list: 0 },
+            { source: 'mcp', user_agent: 'agent/2', requests: 2, mcp_initialize: 0, mcp_tools_list: 0 },
+          ],
+        };
+      }
       if (t.includes('FROM request_logs GROUP BY endpoint'))
-        return { rows: [{ endpoint: 'GET /v1/search', requests: 10, paid_requests: 4, paid_endpoint_requests: 4, charged_requests: 4 }] };
-      if (t.includes('FROM request_logs') && t.includes('GROUP BY source'))
-        return { rows: [
-          { channel: 'rest', source: 'rest', requests: 10, charged_requests: 4, unique_clients: 3 },
-          { channel: 'mcp', source: 'mcp', requests: 2, charged_requests: 0, unique_clients: 1 },
-        ] };
+        return { rows: [{ endpoint: 'GET /v1/search', requests: 10, paid_requests: 4, paid_endpoint_requests: 4, charged_requests: 4, zero_result_count: 0 }] };
       if (t.includes('q IS NOT NULL AND zero_result'))
         return { rows: [{ q: 'cyber', n: 2 }] };
       if (t.includes('zero_result')) return { rows: [{ zero_result_count: 1, total: 12 }] };
@@ -281,7 +322,7 @@ describe('buildServer wiring (stubbed payment, fake db)', () => {
       top: [{ client_key: 'dev_aaa', charged_requests: 3 }],
     });
     expect(body.data.top_searches).toEqual([{ q: 'software', requests: 5 }]);
-    expect(body.data.unique_user_agents).toEqual({ count: 2, top: [{ user_agent: 'curl/8.1', requests: 9 }] });
+    expect(body.data.unique_user_agents).toEqual({ count: 2, top: [{ user_agent: 'curl/8.1', requests: 9 }, { user_agent: 'agent/2', requests: 2 }] });
     expect(body.data.failed_queries).toBe(2);
     expect(body.data.failed_requests_rate).toEqual({ count: 2, total: 12, rate: 0.1667 });
     expect(body.data.data_null_rates.award_value_null_rate).toBeCloseTo(0.3);
