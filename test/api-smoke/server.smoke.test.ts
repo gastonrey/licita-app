@@ -92,13 +92,34 @@ function fakeDb(): { db: Db; calls: QueryCall[] } {
           ],
         };
       }
-      if (t.includes('count(DISTINCT client_key)')) return { rows: [{ n: 3 }] };
+      if (t.includes('AS zero_result_count') && t.includes('AS verify_failed')) {
+        return {
+          rows: [{
+            total: 12,
+            unique_clients: 3,
+            unique_user_agents: 2,
+            zero_result_count: 1,
+            payment_required: 3,
+            failed: 2,
+            initialize_count: 0,
+            tools_list_count: 0,
+            mcp_clients: 0,
+            discovered_clients: 0,
+            demo: 0,
+            research_calls: 0,
+            research_charged: 0,
+            verify_failed: 0,
+            facilitator_unavailable: 0,
+            error_payment_required: 0,
+          }],
+        };
+      }
       if (t.includes('FROM request_logs GROUP BY endpoint'))
-        return { rows: [{ endpoint: 'GET /v1/search', requests: 10, paid_requests: 4 }] };
-      if (t.includes('FROM request_logs GROUP BY source'))
+        return { rows: [{ endpoint: 'GET /v1/search', requests: 10, paid_requests: 4, paid_endpoint_requests: 4, charged_requests: 4 }] };
+      if (t.includes('FROM request_logs') && t.includes('GROUP BY source'))
         return { rows: [
-          { source: 'rest', requests: 10 },
-          { source: 'mcp', requests: 2 },
+          { channel: 'rest', source: 'rest', requests: 10, charged_requests: 4, unique_clients: 3 },
+          { channel: 'mcp', source: 'mcp', requests: 2, charged_requests: 0, unique_clients: 1 },
         ] };
       if (t.includes('q IS NOT NULL AND zero_result'))
         return { rows: [{ q: 'cyber', n: 2 }] };
@@ -113,7 +134,7 @@ function fakeDb(): { db: Db; calls: QueryCall[] } {
           { provider: 'x402', network: 'eip155:84532', n: 1, amount: '0.05' },
         ] };
       if (t.includes('HAVING count(*) >= 2'))
-        return { rows: [{ client_key: 'dev_aaa', paid_requests: 3 }] };
+        return { rows: [{ client_key: 'dev_aaa', charged_requests: 3 }] };
       if (t.includes('WHERE q IS NOT NULL')) return { rows: [{ q: 'software', n: 5 }] };
       if (t.includes('count(DISTINCT user_agent)')) return { rows: [{ n: 2 }] };
       if (t.includes('WHERE user_agent IS NOT NULL'))
@@ -256,8 +277,8 @@ describe('buildServer wiring (stubbed payment, fake db)', () => {
     expect(body.data.payment_required_responses).toBe(3);
     expect(body.data.repeat_clients).toEqual({
       count: 1,
-      paid_requests_total: 3,
-      top: [{ client_key: 'dev_aaa', paid_requests: 3 }],
+      charged_requests_total: 3,
+      top: [{ client_key: 'dev_aaa', charged_requests: 3 }],
     });
     expect(body.data.top_searches).toEqual([{ q: 'software', requests: 5 }]);
     expect(body.data.unique_user_agents).toEqual({ count: 2, top: [{ user_agent: 'curl/8.1', requests: 9 }] });
