@@ -54,7 +54,7 @@ import {
 import { pricingHandler } from './routes/pricing.js';
 import { healthFeatures, readinessHandler } from './routes/readiness.js';
 import { billingAmountValidation, billingGetHandler, billingPurchaseHandler, creemCheckoutHandler, creemCheckoutValidation, creemWebhookHandler } from './routes/billing.js';
-import { demoStatsHandler, paymentsStatsHandler, recentStatsHandler, statsAuth, statsHandler, statsQueryValidation } from './routes/stats.js';
+import { defaultStatsRange, demoStatsHandler, paymentsStatsHandler, recentStatsHandler, statsAuth, statsHandler, statsQueryValidation } from './routes/stats.js';
 import { renderWeb404 } from '../web/pages.js';
 import { localeFromPath } from '../web/i18n.js';
 
@@ -422,7 +422,14 @@ export async function buildServer(config: AppConfig, db: Db): Promise<FastifyIns
     },
     billingPurchaseHandler(ctx),
   );
-  app.get('/v1/stats', { preHandler: [statsAuth(config.operatorKey), statsQueryValidation] }, statsHandler(ctx));
+  const statsEndpoint = statsHandler(ctx);
+  app.get('/v1/stats', { preHandler: [statsAuth(config.operatorKey), statsQueryValidation] }, statsEndpoint);
+  // Warm the default 30-day operator range once the server is listening, so
+  // the first dashboard visit does not pay the cold aggregation cost.
+  app.addHook('onListen', (done) => {
+    statsEndpoint.warm(defaultStatsRange());
+    done();
+  });
   app.get('/v1/stats/demo', { preHandler: [statsAuth(config.operatorKey)] }, demoStatsHandler(ctx));
   app.get('/v1/stats/recent', { preHandler: [statsAuth(config.operatorKey)] }, recentStatsHandler(ctx));
   app.get('/v1/stats/payments', { preHandler: [statsAuth(config.operatorKey)] }, paymentsStatsHandler(ctx));

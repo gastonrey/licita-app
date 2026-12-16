@@ -4,6 +4,8 @@
 //   tiny endpoints like /v1/stats/readiness wait ~10s).
 // - The aggregate is cached briefly per date range with single-flight so the
 //   dashboard's 15s auto-refresh does not recompute the same 26-table sweep.
+// - Stale entries are served immediately while one background refresh runs,
+//   and the default 30-day range can be warmed at startup.
 import { describe, expect, it, vi } from 'vitest';
 import { newDb } from 'pg-mem';
 import type { Db } from '../../src/db/client.js';
@@ -44,6 +46,30 @@ function instrumentedDb(delayMs = 1): InstrumentedDb {
   return { db, queries, count: () => total, maxActive: () => max };
 }
 
+
+async function makePgMemDb(): Promise<Db> {
+  const mem = newDb({ noAstCoverageCheck: true });
+  const { Pool } = mem.adapters.createPg();
+  const db = new Pool() as unknown as Db;
+  await db.query(`CREATE TABLE request_logs (
+    id bigserial PRIMARY KEY, ts timestamptz DEFAULT now(), client_key text,
+    endpoint text, method text, status int, latency_ms int, cpv text, buyer text,
+    company text, error text, paid boolean DEFAULT false, q text,
+    zero_result boolean DEFAULT false, user_agent text,
+    source text NOT NULL DEFAULT 'rest' CHECK (source IN ('rest', 'mcp')),
+    price_usd numeric, payment_provider text, refunded boolean DEFAULT false)`);
+  await db.query(`CREATE TABLE payments (
+    id bigserial PRIMARY KEY, client_id bigint, endpoint text NOT NULL,
+    amount_usd numeric NOT NULL, provider text NOT NULL, proof text UNIQUE NOT NULL,
+    status text NOT NULL, created_at timestamptz DEFAULT now(), payer_address text,
+    tx_hash text, network text)`);
+  await db.query(`CREATE TABLE demo_requests (
+    id bigserial PRIMARY KEY, email text NOT NULL, channel text NOT NULL,
+    source_url text, status text NOT NULL, created_at timestamptz NOT NULL)`);
+  await db.query('CREATE TABLE awards (id bigserial PRIMARY KEY, tender_id bigint NOT NULL, value numeric, winner_company_id bigint)');
+  return db;
+}
+
 const reply = { send: (body: unknown) => body };
 
 async function runStats(
@@ -60,8 +86,8 @@ describe('GET /v1/stats performance guards', () => {
     const body = await runStats(handler);
     expect(body).toMatchObject({ data: expect.any(Object) });
 
-    // Consolidated handler: 26 bounded queries instead of 41 unconstrained.
-    expect(instrumented.count()).toBeLessThanOrEqual(26);
+    // PostgreSQL fast path: 14 bounded queries (fallback stays at 20) instead of 41.
+    expect(instrumented.count()).toBeLessThanOrEqual(14);
     // Never hold more than 4 pool connections from the stats sweep.
     expect(instrumented.maxActive()).toBeLessThanOrEqual(4);
 
@@ -85,7 +111,7 @@ describe('GET /v1/stats performance guards', () => {
       const firstCount = instrumented.count();
       expect(firstCount).toBeGreaterThan(0);
       // Concurrent calls shared one computation: one sweep, not two.
-      expect(firstCount).toBeLessThanOrEqual(26);
+      expect(firstCount).toBeLessThanOrEqual(14);
 
       await runStats(handler);
       expect(instrumented.count()).toBe(firstCount);
@@ -103,25 +129,7 @@ describe('GET /v1/stats performance guards', () => {
   });
 
   it('preserves daily_traffic counts across multiple UTC days', async () => {
-    const mem = newDb({ noAstCoverageCheck: true });
-    const { Pool } = mem.adapters.createPg();
-    const db = new Pool() as unknown as Db;
-    await db.query(`CREATE TABLE request_logs (
-      id bigserial PRIMARY KEY, ts timestamptz DEFAULT now(), client_key text,
-      endpoint text, method text, status int, latency_ms int, cpv text, buyer text,
-      company text, error text, paid boolean DEFAULT false, q text,
-      zero_result boolean DEFAULT false, user_agent text,
-      source text NOT NULL DEFAULT 'rest' CHECK (source IN ('rest', 'mcp')),
-      price_usd numeric, payment_provider text, refunded boolean DEFAULT false)`);
-    await db.query(`CREATE TABLE payments (
-      id bigserial PRIMARY KEY, client_id bigint, endpoint text NOT NULL,
-      amount_usd numeric NOT NULL, provider text NOT NULL, proof text UNIQUE NOT NULL,
-      status text NOT NULL, created_at timestamptz DEFAULT now(), payer_address text,
-      tx_hash text, network text)`);
-    await db.query(`CREATE TABLE demo_requests (
-      id bigserial PRIMARY KEY, email text NOT NULL, channel text NOT NULL,
-      source_url text, status text NOT NULL, created_at timestamptz NOT NULL)`);
-    await db.query('CREATE TABLE awards (id bigserial PRIMARY KEY, tender_id bigint NOT NULL, value numeric, winner_company_id bigint)');
+    const db = await makePgMemDb();
     await db.query(
       `INSERT INTO request_logs (endpoint, client_key, source, paid, status, ts) VALUES
        ('GET /', 'c1', 'rest', false, 200, '2026-08-15T08:00:00Z'),
@@ -139,6 +147,41 @@ describe('GET /v1/stats performance guards', () => {
       { source: 'mcp', requests: 1 },
     ]);
     await db.end();
+  });
+
+  it('serves a stale snapshot immediately while one background refresh runs', async () => {
+    const db = await makePgMemDb();
+    await db.query("INSERT INTO request_logs (endpoint, client_key, source, paid, status, ts) VALUES ('GET /', 'c1', 'rest', false, 200, '2026-08-15T08:00:00Z')");
+    const handler = statsHandler(makeCtx(db));
+    const base = 1_700_000_000_000;
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(base);
+    try {
+      const first = (await runStats(handler)) as { data: { total_requests: number } };
+      expect(first.data.total_requests).toBe(1);
+
+      await db.query("INSERT INTO request_logs (endpoint, client_key, source, paid, status, ts) VALUES ('GET /pricing', 'c2', 'rest', false, 200, '2026-08-15T09:00:00Z')");
+      nowSpy.mockReturnValue(base + 30_001);
+
+      const stale = (await runStats(handler)) as { data: { total_requests: number } };
+      expect(stale.data.total_requests).toBe(1);
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      const fresh = (await runStats(handler)) as { data: { total_requests: number } };
+      expect(fresh.data.total_requests).toBe(2);
+    } finally {
+      nowSpy.mockRestore();
+      await db.end();
+    }
+  });
+
+  it('warms the cache so the first request for the default range is a hit', async () => {
+    const instrumented = instrumentedDb(1);
+    const handler = statsHandler(makeCtx(instrumented.db));
+    handler.warm({ from: '2026-11-17', to: '2026-12-16' });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    const afterWarm = instrumented.count();
+    expect(afterWarm).toBeGreaterThan(0);
+    await runStats(handler, { from: '2026-11-17', to: '2026-12-16' });
+    expect(instrumented.count()).toBe(afterWarm);
   });
 
   it('does not leave a failed computation stuck in the cache', async () => {
