@@ -53,7 +53,7 @@ import {
 } from './routes/demo.js';
 import { pricingHandler } from './routes/pricing.js';
 import { healthFeatures, readinessHandler } from './routes/readiness.js';
-import { billingAmountValidation, billingGetHandler, billingPurchaseHandler, creemCheckoutHandler, creemCheckoutValidation, creemWebhookHandler } from './routes/billing.js';
+import { billingGetHandler, creemCheckoutHandler, creemCheckoutValidation, creemWebhookHandler } from './routes/billing.js';
 import { defaultStatsRange, demoStatsHandler, paymentsStatsHandler, recentStatsHandler, statsAuth, statsHandler, statsQueryValidation } from './routes/stats.js';
 import { renderWeb404 } from '../web/pages.js';
 import { localeFromPath } from '../web/i18n.js';
@@ -419,28 +419,6 @@ export async function buildServer(config: AppConfig, db: Db): Promise<FastifyIns
   app.patch('/v1/demo/requests/:id', { preHandler: [statsAuth(config.operatorKey), demoStatusParamValidation, demoStatusValidation] }, demoRequestStatusHandler(ctx));
   app.get('/v1/pricing', pricingHandler(ctx));
   app.get('/v1/billing', { preHandler: [paymentPreHandler('GET /v1/billing')] }, billingGetHandler(ctx));
-  app.post(
-    '/v1/billing/credits/:amount',
-    {
-      preHandler: [
-        // The bundle price is keyed by the concrete amount (5|10|25), so the
-        // payment preHandler is resolved from the route param per request.
-        async (req: FastifyRequest, reply: FastifyReply) => {
-          const amount = String((req.params as { amount?: unknown }).amount ?? '');
-          // paymentPreHandler hooks are implemented async (they never call
-          // done); invoke with a no-op done.
-          const hook = paymentPreHandler(`POST /v1/billing/credits/${amount}`) as unknown as (
-            req: FastifyRequest,
-            reply: FastifyReply,
-            done: () => void,
-          ) => Promise<void>;
-          await hook(req, reply, () => undefined);
-        },
-        billingAmountValidation,
-      ],
-    },
-    billingPurchaseHandler(ctx),
-  );
   const statsEndpoint = statsHandler(ctx);
   app.get('/v1/stats', { preHandler: [statsAuth(config.operatorKey), statsQueryValidation] }, statsEndpoint);
   // Warm the default 30-day operator range once the server is listening, so

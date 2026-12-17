@@ -9,7 +9,10 @@ export interface AppConfig {
   /** optional low-privilege role URL for the app pool; falls back to databaseUrl */
   appDatabaseUrl?: string;
   pg: { host: string; port: number; user: string; password: string; database: string };
-  paymentsMode: 'dev' | 'x402';
+  /** Payment mode: 'credits' (production: card credit packs via Creem), 'dev'
+   *  (local HMAC faucet test seam), or legacy 'x402' (internal tests only;
+   *  rejected in production). */
+  paymentsMode: 'dev' | 'credits' | 'x402';
   payHmacSecret: string;
   /** POST /v1/research price (env RESEARCH_PRICE_USD). Always paid — validated
    *  as a positive decimal string, never "0.00". Flows into the payment
@@ -78,6 +81,9 @@ export interface AppConfig {
     /** SME plan products. Empty string = that button keeps recording interest.
      *  Never defaulted to a live or test Creem id. */
     plans?: CreemPlanProducts;
+    /** One-time credit-pack products ($5/$10/$25). Empty string = that pack
+     *  is not available for checkout yet. */
+    creditPacks?: CreemCreditPackProducts;
     /** Creem REST origin (env CREEM_API_BASE_URL). Empty uses the live origin.
      *  No trailing slash. Host must be api.creem.io or test-api.creem.io. */
     apiBaseUrl?: string;
@@ -118,6 +124,13 @@ export interface CreemPlanProducts {
   proMonthly: string;
   proAnnual: string;
   teamMonthly: string;
+}
+
+/** Creem one-time product ids for the $5/$10/$25 API credit packs. */
+export interface CreemCreditPackProducts {
+  pack5: string;
+  pack10: string;
+  pack25: string;
 }
 
 function env(name: string, fallback = ''): string {
@@ -204,7 +217,7 @@ export function loadConfig(): AppConfig {
       password: env('PGPASSWORD', 'licita'),
       database: env('PGDATABASE', 'licita'),
     },
-    paymentsMode: mode === 'x402' ? 'x402' : 'dev',
+    paymentsMode: mode === 'x402' ? 'x402' : mode === 'credits' ? 'credits' : 'dev',
     payHmacSecret: env('PAY_HMAC_SECRET'),
     researchPriceUsd: env('RESEARCH_PRICE_USD', '0.50'),
     x402: {
@@ -254,6 +267,11 @@ export function loadConfig(): AppConfig {
         proMonthly: env('CREEM_PRODUCT_ID_PRO_MONTHLY'),
         proAnnual: env('CREEM_PRODUCT_ID_PRO_ANNUAL'),
         teamMonthly: env('CREEM_PRODUCT_ID_TEAM_MONTHLY'),
+      },
+      creditPacks: {
+        pack5: env('CREEM_PRODUCT_ID_CREDITS_5'),
+        pack10: env('CREEM_PRODUCT_ID_CREDITS_10'),
+        pack25: env('CREEM_PRODUCT_ID_CREDITS_25'),
       },
       apiBaseUrl: normalizeCreemApiBaseUrl(env('CREEM_API_BASE_URL')),
     },

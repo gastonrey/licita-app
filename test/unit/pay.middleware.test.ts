@@ -319,8 +319,8 @@ describe('registerWeb discovery surfaces', () => {
     const docs = await app.inject({ method: 'GET', url: '/docs' });
     expect(docs.statusCode).toBe(200);
     expect(docs.body).toContain('curl');
-    expect(docs.body).toContain('/v1/dev-faucet');
-    expect(docs.body).toContain('X-PAYMENT');
+    expect(docs.body).toContain('POST /v1/creem/checkout');
+    expect(docs.body).toContain('x-client-key');
 
     const pricing = await app.inject({ method: 'GET', url: '/pricing' });
     expect(pricing.statusCode).toBe(200);
@@ -535,7 +535,7 @@ describe('paymentPreHandler trial-clients seam (B1.3)', () => {
   const GOLDEN_ABSENT_BODY =
     '{"x402Version":1,"accepts":[{"scheme":"exact","network":"dev","asset":"USD","amount":"0.02","payTo":"dev-faucet","resource":"GET /v1/search"}],"hint":"POST /v1/dev-faucet with {\\"endpoint\\":\\"GET /v1/search\\"} to get a dev token; retry with header X-PAYMENT: <token>","error":{"code":"payment_required","message":"Payment required: GET /v1/search costs $0.02 per call.","hint":"POST /v1/dev-faucet with {\\"endpoint\\":\\"GET /v1/search\\"} to get a dev token; retry with header X-PAYMENT: <token>"}}';
   const GOLDEN_INSUFFICIENT_BODY =
-    '{"x402Version":1,"accepts":[{"scheme":"exact","network":"dev","asset":"USD","amount":"0.02","payTo":"dev-faucet","resource":"GET /v1/search"}],"hint":"POST /v1/dev-faucet with {\\"endpoint\\":\\"GET /v1/search\\"} to get a dev token; retry with header X-PAYMENT: <token>","error":{"code":"payment_required","message":"Payment required: GET /v1/search costs $0.02 per call. Prepaid balance insufficient — buy credits at POST /v1/billing/credits/5 (or /10 /25).","hint":"POST /v1/dev-faucet with {\\"endpoint\\":\\"GET /v1/search\\"} to get a dev token; retry with header X-PAYMENT: <token>"}}';
+    '{"x402Version":1,"accepts":[{"scheme":"exact","network":"dev","asset":"USD","amount":"0.02","payTo":"dev-faucet","resource":"GET /v1/search"}],"hint":"POST /v1/dev-faucet with {\\"endpoint\\":\\"GET /v1/search\\"} to get a dev token; retry with header X-PAYMENT: <token>","error":{"code":"payment_required","message":"Payment required: GET /v1/search costs $0.02 per call. Prepaid balance insufficient — buy credits with card via Creem at POST /v1/creem/checkout.","hint":"POST /v1/dev-faucet with {\\"endpoint\\":\\"GET /v1/search\\"} to get a dev token; retry with header X-PAYMENT: <token>"}}';
 
   /** Seed an active trial client with @param callsRemaining and an expiry offset. */
   async function seedTrialClient(

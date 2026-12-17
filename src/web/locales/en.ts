@@ -167,15 +167,15 @@ export const en: Locale = {
     pricing: {
       title: 'Pricing',
       introCreem:
-        'Pay per call — no signup, machine-to-machine. Or subscribe monthly via Creem checkout. Start at <a href="/v1/pricing">GET /v1/pricing</a> for the full ladder.',
+        'Pay per call by card — no signup, machine-to-machine. Buy prepaid credit packs via Creem (Merchant of Record) or subscribe to Radar. Start at <a href="/v1/pricing">GET /v1/pricing</a> for the full ladder.',
       intro:
-        'Pay per call — no subscriptions, no signup, machine-to-machine. Start at <a href="/v1/pricing">GET /v1/pricing</a> for the full ladder.',
+        'Pay per call by card — no subscriptions, no signup, machine-to-machine. Buy prepaid credit packs with Creem. Start at <a href="/v1/pricing">GET /v1/pricing</a> for the full ladder.',
       cards: {
         monthly: {
           plan: 'Monthly plan',
           amountN: '€{creemPrice}',
           amountU: 'per month',
-          desc: 'One monthly payment unlocks the paid endpoints: subscriber calls debit one-time credits, and the account stays active for 30 days. Creem handles payment; EU Tenders AI never sees a card number.',
+          desc: 'Monthly Radar subscription (weekly email and tools for people); the account stays active for 30 days. API calls use separately purchased prepaid credit packs paid by card. Creem handles payment; EU Tenders AI never sees a card number.',
           tag: 'POST /v1/creem/checkout',
         },
         research: {
@@ -196,7 +196,7 @@ export const en: Locale = {
           plan: 'Credits',
           amountN: '$5–$25',
           amountU: 'packs',
-          desc: 'Dollar-denominated credits for convenience. No signup, no seats, no subscriptions.',
+          desc: 'Prepaid credits in $5–$25 packs paid by card through Creem. No subscription; every API call debits your balance.',
           tag: 'Prepaid',
         },
       },
@@ -238,18 +238,18 @@ export const en: Locale = {
         accountSubscription: {
           question: 'Do I need an account or subscription?',
           answerCreem:
-            'No account needed for pay-per-call — no signup. Prefer a plan? A monthly subscription is available via Creem checkout at <code>POST /v1/creem/checkout</code> — your API key is emailed right after checkout, marked <code>kind=creem</code>, and stays active for 30 days.',
+            'No signup needed for pay-per-call. Buy a prepaid credit pack with card via <code>POST /v1/creem/checkout</code> — your API key is emailed after payment, marked <code>kind=creem</code>, and every call debits your balance. Prefer a plan? Radar/Pro/Team subscriptions are also paid via Creem and are independent of API credits.',
           answer: 'No. EU Tenders AI is pay-per-call — no signup, no seats, no subscriptions.',
         },
         creditsAndKeys: {
           question: 'How do credits or client keys work?',
           answer:
-            'Buy dollar-denominated credits in $5–$25 packs at <code>POST /v1/billing/credits/5</code> (or /10, /25) with your own <code>x-client-key</code> string, then send that same key as the <code>x-client-key</code> header on priced calls to pay from your balance. Keep the key safe — it is the only identifier of your balance, and if it is lost the balance cannot currently be recovered.',
+            'Buy prepaid credits in $5, $10 or $25 packs by card through Creem (<code>POST /v1/creem/checkout</code> with your email and pack). After payment you receive an API key by email; send it as the <code>x-client-key</code> header on every priced call to pay from your balance. Check your balance with <code>GET /v1/billing</code>. Keep the key safe — it is the only identifier of your balance, and if it is lost the balance cannot currently be recovered.',
         },
         usdcWallet: {
-          question: 'Do I need USDC or a crypto wallet for the monthly subscription?',
+          question: 'Can I pay without crypto or a wallet?',
           answer:
-            'No. The monthly subscription is paid by card through Creem (Merchant of Record); EU Tenders AI never sees your card number. The x402/USDC flow is only for pay-per-call and prepaid credits — no subscription, no crypto wallet needed.',
+            'Yes. Every payment — subscriptions and prepaid API credit packs — is made by card through Creem (Merchant of Record); EU Tenders AI never sees or stores your card number. No crypto or wallet is needed.',
         },
         demoRetention: {
           question: 'How long do you keep demo emails?',
@@ -451,23 +451,37 @@ export const en: Locale = {
       '<code>GET /v1/demo</code> is free: a labeled sample of the paid data (recent tender + renewal signal), so agents can validate quality before paying.',
     creditsTitle: 'Credits & billing',
     creditsIntroCreem:
-      'Prepaid credit bundles — a one-time purchase. Buy a bundle, then\npay every call from your balance by sending <code>x-client-key: &lt;your key&gt;</code> on the request\n(instead of a per-call payment proof).',
+      'Prepaid credit packs of $5/$10/$25 — a one-time purchase by card through Creem. After payment you receive your API key by email; send <code>x-client-key: &lt;your key&gt;</code> on every call to pay from your balance.',
     creditsIntro:
-      'Prepaid credit bundles — a one-time purchase, no subscription. Buy a bundle, then\npay every call from your balance by sending <code>x-client-key: &lt;your key&gt;</code> on the request\n(instead of a per-call payment proof).',
-    bundles: { bundleHeader: 'Bundle', priceHeader: 'Price (USD)' },
+      'Prepaid credit packs — a one-time purchase, no subscription. Buy a pack by card through Creem, then pay every call from your balance by sending <code>x-client-key: &lt;your key&gt;</code> on the request.',
+    bundles: { bundleHeader: 'Pack', priceHeader: 'Price (USD)' },
     twoRails:
-      'Two payment rails, chosen by how you buy: the monthly subscription is paid in <strong>EUR</strong> by card via Creem (no crypto wallet); pay-per-call and prepaid credits are priced in <strong>USD</strong> and paid with USDC proofs via x402.',
+      'Everything is paid by card through Creem (Merchant of Record): prepaid credit packs cover API calls and Radar/Pro/Team subscriptions cover the weekly radar. EU Tenders AI never sees your card details.',
     monthlyTitle: 'Monthly subscription',
     monthlyBody:
-      '<strong>Radar</strong>: the public monthly plan is <code>{radarMonthly}/month + VAT</code> (€390 + VAT a year). Paid signup uses <code>POST /v1/creem/checkout</code>. After payment Creem calls <code>POST /v1/creem/webhook</code> (signature-verified) and the account is marked <code>kind=creem</code> for 30 days. Subscriber calls debit one-time credits — running out returns <code>402</code> until you refill.',
+      '<strong>Radar</strong>: the public monthly plan is <code>{radarMonthly}/month + VAT</code> (€390 + VAT a year). Paid signup uses <code>POST /v1/creem/checkout</code>. After payment Creem calls <code>POST /v1/creem/webhook</code> (signature-verified) and the account is marked <code>kind=creem</code> for 30 days. Plans are independent of API credits: buy a prepaid pack with Creem for API calls.',
     buyLine:
-      'Buy: <code>POST /v1/billing/credits/5</code> (or <code>/10</code> <code>/25</code>) with the normal machine-to-machine payment flow (402 → <code>PAYMENT-SIGNATURE</code> retry). Check balance: <code>GET /v1/billing</code> with header <code>x-client-key: &lt;your key&gt;</code>. MCP: <code>billing_purchase_credits</code> / <code>billing_get_balance</code>.',
+      'Buy credits by card: <code>POST /v1/creem/checkout</code> with <code>{"email":"you@example.com","credits":"5"|"10"|"25"}</code> (or from the form on this page). Check balance: <code>GET /v1/billing</code> with header <code>x-client-key: &lt;your key&gt;</code>. MCP: <code>billing_purchase_credits</code> / <code>billing_get_balance</code>.',
+    creditPack: {
+      emailLabel: 'Email for the receipt and your API key',
+      emailPlaceholder: 'name@company.com',
+      amountLabel: 'Credit pack',
+      option5: '$5 pack',
+      option10: '$10 pack',
+      option25: '$25 pack',
+      submit: 'Buy credits by card',
+      pending: 'Creating secure Creem checkout…',
+      success: 'Checkout created. Complete payment on Creem; your key will arrive by email.',
+      error: 'Could not create the Creem checkout.',
+      unavailable: 'Card credit-pack checkout becomes available once Creem pack products are configured.',
+      note: 'One-time card payment processed by Creem. Credits never expire and your API key is emailed after payment.',
+    },
     howPaymentTitle: 'How payment works',
     steps: [
-      'Call a paid endpoint → <code>402</code> with a base64 <code>PAYMENT-REQUIRED</code> header describing the exact USDC requirement (scheme <code>exact</code>, EIP-3009 transferWithAuthorization).',
-      'Sign the authorization with an x402 client and retry with <code>PAYMENT-SIGNATURE: &lt;payload&gt;</code> (v2; the legacy <code>X-PAYMENT</code> header still works).',
-      'The server verifies and settles the payment before serving content; proofs are single-use.',
-      'Local dev only (<code>PAYMENTS_MODE=dev</code>): <code>POST /v1/dev-faucet {"endpoint":"&lt;METHOD PATH&gt;"}</code> → <code>{ token, expires_at }</code>, then retry with <code>X-PAYMENT</code> (REST) or <code>payment_token</code> (MCP). Not available in production.',
+      'Buy a $5, $10 or $25 prepaid credit pack by card: <code>POST /v1/creem/checkout</code> with your email and chosen pack (or use the form on this page).',
+      'Creem (Merchant of Record) processes the payment and calls <code>POST /v1/creem/webhook</code>; credits are added and your API key is emailed.',
+      'Call any priced endpoint with header <code>x-client-key: &lt;your key&gt;</code>; every call debits the amount from your balance.',
+      'If the balance is insufficient, the API answers <code>402</code> with a hint to buy more credits via Creem. Check balance at <code>GET /v1/billing</code>.',
     ],
   },
   trust: {
@@ -512,14 +526,14 @@ export const en: Locale = {
 <p>EU Tenders AI is an agent-native public procurement intelligence service. It indexes public data from TED and PLACSP and exposes it through REST and MCP. The personal data we process is limited to what is needed to operate the service:</p>
 <ul>
   <li><strong>Demo requests</strong> — when you request a demo, we store only the email address you provide, plus the channel, the source URL and lifecycle timestamps.</li>
-  <li><strong>Subscription emails</strong> — when you subscribe via Creem checkout, we store the checkout email to set up your API key and billing account.</li>
+  <li><strong>Purchase or subscription emails</strong> — when you buy a credit pack or subscribe via Creem checkout, we store the checkout email to set up your API key and billing account.</li>
   <li><strong>API keys</strong> — we generate your client key at checkout and send it to you by email. Only a cryptographic hash of the key is stored server-side; the raw key is never persisted after delivery.</li>
-  <li><strong>Payment proofs</strong> — per-call payments (x402) and credit purchases are recorded as proof rows with amount, endpoint, provider and status. Card payments are handled end-to-end by Creem (Merchant of Record); we never see or store card numbers.</li>
+  <li><strong>Payment records</strong> — credit purchases and balance-paid API calls are recorded as rows with amount, endpoint, provider and status. Card payments are handled end-to-end by Creem (Merchant of Record); we never see or store card numbers.</li>
 </ul>
 <h2>How long we keep data</h2>
 <p>Demo emails are kept while the request is new; once a lead advances to contacted, used, paid or lost it is purged after 180 days. New leads are never auto-deleted. Subscription and payment records are kept while an account is active and for the period required by applicable payment and reconciliation rules.</p>
 <h2>Who can access data</h2>
-<p>Access is restricted to operators via a server-side operator key. We do not sell, rent or share personal data with third parties for marketing. We rely on limited processors: Creem (payments), Resend (transactional email) and the x402 facilitator (proof verification).</p>
+<p>Access is restricted to operators via a server-side operator key. We do not sell, rent or share personal data with third parties for marketing. We rely on limited processors: Creem (payments) and Resend (transactional email).</p>
 <h2>Your rights</h2>
 <p>Request deletion or ask a privacy question by email at <a href="mailto:{email}">{email}</a>.</p>`,
     },
@@ -533,7 +547,7 @@ export const en: Locale = {
 <h2>Use</h2>
 <p>You may use the service for professional evaluation of public procurement opportunities and for integration into your own tools and agents, subject to these terms and to the applicable terms of the upstream sources (TED, PLACSP). You must not use the service to violate law, to abuse or overload the API, to resell the raw index as a competing product, or to circumvent payment.</p>
 <h2>Pricing and payment</h2>
-<p>Endpoints are priced per call; full prices are published at <a href="/v1/pricing">/v1/pricing</a>. You pay with x402 payment proofs, with prepaid credit bundles (<code>x-client-key</code>), or with a monthly subscription via Creem checkout (<code>POST /v1/creem/checkout</code>). Proofs are single-use and expire after 5 minutes. Card payments are processed by Creem as Merchant of Record; we never see card details.</p>
+<p>Endpoints are priced per call; full prices are published at <a href="/v1/pricing">/v1/pricing</a>. You buy prepaid credit packs by card through Creem (<code>POST /v1/creem/checkout</code>) and consume the balance by sending <code>x-client-key</code>; subscriptions are also paid through Creem. Creem processes payments as Merchant of Record; we never see card details.</p>
 <p>Paid plan prices charged by card exclude VAT. Creem adds 21% at checkout (€39 + VAT = €47.19).</p>
 <h2>API keys and credits</h2>
 <p>Your API key is issued once and sent to you by email after checkout; only a hash is stored server-side. Keep the key safe — it is the only identifier of your credit balance, and a lost balance cannot currently be recovered. Prepaid credits never expire.</p>
@@ -672,7 +686,7 @@ export const en: Locale = {
   developersPage: {
     title: 'Public procurement API and MCP',
     metaDescription:
-      'REST calls and MCP tools for the EU Tenders AI index, paid per call in USDC. Plans for people are on the pricing page.',
+      'REST calls and MCP tools for the EU Tenders AI index, paid from your prepaid credit balance bought by card through Creem. Plans for people are on the pricing page.',
     h1: 'API and MCP for integrations',
     intro:
       'Teams that want a person to read the radar should start on the pricing page. Paid plans there exclude VAT (+ VAT); Creem adds 21% at checkout (€39 + VAT = €47.19). This page is the machine interface: priced REST calls and MCP tools. Nothing here is required to receive the weekly email.',

@@ -241,7 +241,7 @@ describe('unique titles and descriptions', () => {
       expect(es.body, path).not.toContain('Use case:');
     }
     const docs = await app.inject({ method: 'GET', url: '/docs' });
-    expect(titleOf(docs.body)).toBe('Tender API docs: x402, credits, MCP — EU Tenders AI');
+    expect(titleOf(docs.body)).toBe('Tender API docs: prepaid credits, MCP and discovery — EU Tenders AI');
     expect(enTitles.has(titleOf(docs.body))).toBe(false);
     await app.close();
   });
@@ -614,7 +614,8 @@ describe('P2 llms-full.txt additive discovery', () => {
     expect(llms).toContain('GET /v1/demo is a free labeled sample');
     expect(llms).toContain('/llms-full.txt');
     // Core payment needles stay present (contract preservation).
-    expect(llms).toMatch(/PAYMENT-REQUIRED|PAYMENT-SIGNATURE|x402/);
+    expect(llms).toContain('POST /v1/creem/checkout');
+    expect(llms).toContain('x-client-key');
     await app.close();
   });
 });

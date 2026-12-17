@@ -355,6 +355,27 @@ function bindExtraSignups(){
           .then(function(){ if (m) { m.dataset.tone = 'ok'; m.textContent = f.dataset.success || ''; } f.reset(); relicitaApplyPlan(); done(); })
           .catch(fail);
       }
+      if (f.dataset.creditPack === '1') {
+        fetch('/v1/creem/checkout', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            email: f.email.value,
+            credits: f.credits ? f.credits.value : '',
+            successUrl: location.origin + '/?checkout=success',
+            cancelUrl: location.origin + location.pathname + location.search
+          })
+        }).then(function(r){
+          if (r.status !== 303 && !r.ok) return r.json().catch(function(){ return {}; }).then(function(body){ throw new Error((body.error && (body.error.hint || body.error.message)) || f.dataset.error || 'Error'); });
+          return r.json().then(function(body){
+            var url = body && body.data && body.data.url;
+            if (!url) throw new Error(f.dataset.error || 'Error');
+            if (m) { m.dataset.tone = 'ok'; m.textContent = f.dataset.success || ''; }
+            location.assign(url);
+          });
+        }).catch(fail);
+        return;
+      }
       if (f.dataset.checkout === '1' && f.plan && f.plan.value && f.plan.value !== 'free') {
         fetch('/v1/creem/checkout', {
           method: 'POST',

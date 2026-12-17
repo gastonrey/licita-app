@@ -1176,6 +1176,20 @@ label {
   background-color: rgba(255, 255, 255, 0.12);
   box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.28);
 }
+.credit-pack-form .cta-message[data-tone="ok"] {
+  color: #047857;
+  background: rgba(4, 120, 87, 0.08);
+  border: 1px solid rgba(4, 120, 87, 0.3);
+  border-radius: var(--radius-sm);
+  padding: 0.75rem 1rem;
+}
+.credit-pack-form .cta-message[data-tone="error"] {
+  color: #9F1D14;
+  background: rgba(180, 35, 24, 0.08);
+  border: 1px solid rgba(180, 35, 24, 0.3);
+  border-radius: var(--radius-sm);
+  padding: 0.75rem 1rem;
+}
 .cta-message {
   min-height: 1.4em;
   margin: 0;

@@ -107,9 +107,8 @@ describe('validateConfig (TRIAL_ENABLED fail-closed)', () => {
   const prodTrialOn = (overrides = {}) =>
     makeTestConfig({
       nodeEnv: 'production',
-      paymentsMode: 'x402',
+      paymentsMode: 'credits',
       baseUrl: 'https://licita.example',
-      x402: { facilitatorUrl: 'https://facilitator.example.com', payTo: '0x1234567890abcdef1234567890abcdef12345678', network: 'eip155:84532' },
       payHmacSecret: '',
       operatorKey: 'real-operator-secret',
       trialEnabled: true,

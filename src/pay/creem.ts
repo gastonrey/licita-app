@@ -7,7 +7,8 @@
 // the validated config.
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { normalizeCreemApiBaseUrl, type AppConfig, type CreemPlanProducts } from '../config.js';
+import { normalizeCreemApiBaseUrl, type AppConfig, type CreemCreditPackProducts, type CreemPlanProducts } from '../config.js';
+import { CREDIT_PACKS, type CreditPack } from '../domain/types.js';
 
 export type CreemPlan = 'radar' | 'pro' | 'team';
 export type CreemInterval = 'monthly' | 'annual';
@@ -18,6 +19,11 @@ const EMPTY_PLANS: CreemPlanProducts = {
   proMonthly: '',
   proAnnual: '',
   teamMonthly: '',
+};
+const EMPTY_CREDIT_PACKS: CreemCreditPackProducts = {
+  pack5: '',
+  pack10: '',
+  pack25: '',
 };
 
 export function creemPlansOf(creem: AppConfig['creem']): CreemPlanProducts {
@@ -34,6 +40,27 @@ export function planProductId(creem: AppConfig['creem'], plan: CreemPlan, interv
 }
 
 /** Legacy CREEM_PRODUCT_ID plus every configured plan product. */
+export function creemCreditPacksOf(creem: AppConfig['creem']): CreemCreditPackProducts {
+  return creem.creditPacks ?? EMPTY_CREDIT_PACKS;
+}
+
+/** Product id for a credit pack ($5/$10/$25); empty when not configured. */
+export function creditPackProductId(creem: AppConfig['creem'], pack: CreditPack): string {
+  const packs = creemCreditPacksOf(creem);
+  if (pack === '5') return packs.pack5;
+  if (pack === '10') return packs.pack10;
+  return packs.pack25;
+}
+
+/** Reverse lookup: Creem product id → configured credit pack, else null. */
+export function creditPackForProduct(creem: AppConfig['creem'], productId: string | null): CreditPack | null {
+  if (!productId) return null;
+  for (const pack of Object.keys(CREDIT_PACKS) as CreditPack[]) {
+    if (creditPackProductId(creem, pack) === productId) return pack;
+  }
+  return null;
+}
+
 export function acceptedCreemProductIds(creem: AppConfig['creem']): Set<string> {
   const ids = new Set<string>();
   if (creem.productId) ids.add(creem.productId);

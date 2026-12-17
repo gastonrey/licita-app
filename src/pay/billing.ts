@@ -19,7 +19,8 @@
 import { createHash } from 'node:crypto';
 import type { AppConfig } from '../config.js';
 import type { Db } from '../db/client.js';
-import { generateKey, hashKey } from './keys.js';
+import { CREDIT_PACKS, type CreditPack } from '../domain/types.js';
+import { KEY_PREFIX, generateKey, hashKey } from './keys.js';
 
 /** Thirty days in milliseconds (subscription period length, design B2). */
 export const CREEM_PERIOD_MS = 30 * 24 * 3600 * 1000;
@@ -160,6 +161,159 @@ export async function completeCheckout(
     };
   } catch (err) {
     await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/** Deterministic storage key for a credit account owned by an lct_ API key. */
+export function creditAccountKeyForHash(keyHash: string): string {
+  return `acct:${keyHash}`;
+}
+
+/**
+ * Resolve a credit account by API key. lct_ keys map to acct:<sha256(key)>
+ * (with a legacy fallback to the raw key for pre-Creem x402 rows); arbitrary
+ * legacy x-client-key values still resolve directly.
+ */
+export async function resolveCreditAccount(
+  db: Pick<Db, 'query'>,
+  clientKey: string,
+): Promise<{ client_key: string; balance_cents: number } | null> {
+  const candidates = clientKey.startsWith(KEY_PREFIX)
+    ? [creditAccountKeyForHash(hashKey(clientKey)), clientKey]
+    : [clientKey];
+  for (const candidate of candidates) {
+    const res = await db.query(
+      'SELECT client_key, balance_cents FROM credit_accounts WHERE client_key = $1',
+      [candidate],
+    );
+    const row = res.rows[0] as { client_key: string; balance_cents: number | string } | undefined;
+    if (row) return { client_key: String(row.client_key), balance_cents: Number(row.balance_cents) };
+  }
+  return null;
+}
+
+export interface CompleteCreditPurchaseResult {
+  ok: true;
+  clientId: number;
+  created: boolean;
+  balanceCents: number;
+  /** Present only when a new lct_ key was issued (new account or legacy repair). */
+  issuedKey?: string;
+}
+
+/**
+ * Complete a Creem one-time credit-pack purchase for an email:
+ * - find or create the api_clients row by lower(email); issue a new lct_ key
+ *   only for a new account (or repair an inert legacy 'creem:' hash);
+ * - add the pack cents to the account's deterministic credit_accounts row
+ *   (`acct:<key_hash>`), so repeat purchases accumulate without re-issuing keys.
+ * Replay safety for Creem event ids is enforced by webhook_events before call.
+ */
+export async function completeCreditPurchase(
+  db: Db,
+  config: AppConfig,
+  input: { email: string; pack: CreditPack; eventId?: string },
+): Promise<CompleteCreditPurchaseResult> {
+  if (!config.creem?.enabled) {
+    throw new Error('CREEM_ENABLED is false — credit purchase completion is disabled (kill switch).');
+  }
+  const amountCents = CREDIT_PACKS[input.pack];
+  if (!Number.isInteger(amountCents) || amountCents <= 0) {
+    throw new Error(`Unknown credit pack "${String(input.pack)}".`);
+  }
+  const email = input.email.trim().toLowerCase();
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const found = await client.query(
+      `SELECT id, kind, key_hash FROM api_clients WHERE lower(email) = lower($1)`,
+      [email],
+    );
+    let clientId: number;
+    let created: boolean;
+    let issuedKey: string | undefined;
+    let keyHash: string;
+    if (found.rows.length === 1) {
+      const row = found.rows[0] as { id: number; kind: string; key_hash: string };
+      clientId = row.id;
+      created = false;
+      if (row.kind === 'creem' && row.key_hash.startsWith('creem:')) {
+        const key = generateKey();
+        issuedKey = key;
+        keyHash = hashKey(key);
+        await client.query(
+          `UPDATE api_clients SET kind = 'creem', key_hash = $2 WHERE id = $1`,
+          [clientId, keyHash],
+        );
+      } else {
+        keyHash = row.key_hash;
+        if (row.kind !== 'creem') {
+          await client.query(`UPDATE api_clients SET kind = 'creem' WHERE id = $1`, [clientId]);
+        }
+      }
+    } else {
+      const key = generateKey();
+      issuedKey = key;
+      keyHash = hashKey(key);
+      const inserted = await client.query(
+        `INSERT INTO api_clients (key_hash, kind, email)
+         VALUES ($1, 'creem', $2)
+         ON CONFLICT (lower(email)) DO NOTHING
+         RETURNING id`,
+        [keyHash, email],
+      );
+      if (inserted.rows.length === 0) {
+        const raced = await client.query(
+          `SELECT id, kind, key_hash FROM api_clients WHERE lower(email) = lower($1)`,
+          [email],
+        );
+        const row = raced.rows[0] as { id: number; kind: string; key_hash: string };
+        clientId = row.id;
+        created = false;
+        if (row.kind === 'creem' && row.key_hash.startsWith('creem:')) {
+          const raceKey = generateKey();
+          issuedKey = raceKey;
+          keyHash = hashKey(raceKey);
+          await client.query(
+            `UPDATE api_clients SET kind = 'creem', key_hash = $2 WHERE id = $1`,
+            [clientId, keyHash],
+          );
+        } else {
+          keyHash = row.key_hash;
+          issuedKey = undefined;
+          if (row.kind !== 'creem') {
+            await client.query(`UPDATE api_clients SET kind = 'creem' WHERE id = $1`, [clientId]);
+          }
+        }
+      } else {
+        clientId = (inserted.rows[0] as { id: number }).id;
+        created = true;
+      }
+    }
+    const accountKey = creditAccountKeyForHash(keyHash);
+    const res = await client.query(
+      `INSERT INTO credit_accounts (client_key, balance_cents)
+       VALUES ($1, $2)
+       ON CONFLICT (client_key) DO UPDATE
+         SET balance_cents = credit_accounts.balance_cents + EXCLUDED.balance_cents,
+             updated_at = now()
+       RETURNING balance_cents`,
+      [accountKey, amountCents],
+    );
+    const balanceCents = Number((res.rows[0] as { balance_cents: number }).balance_cents);
+    await client.query('COMMIT');
+    return {
+      ok: true,
+      clientId,
+      created,
+      balanceCents,
+      ...(issuedKey !== undefined ? { issuedKey } : {}),
+    };
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch { /* preserve original */ }
     throw err;
   } finally {
     client.release();

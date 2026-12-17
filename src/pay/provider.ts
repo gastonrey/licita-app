@@ -7,6 +7,7 @@ import type { PaymentProvider } from '../domain/types.js';
 import type { AppConfig } from '../config.js';
 import type { Db } from '../db/client.js';
 import { DevPaymentProvider } from './devProvider.js';
+import { CreditPaymentProvider } from './creditProvider.js';
 import { X402PaymentProvider } from './x402Provider.js';
 import { priceOverrides } from './prices.js';
 
@@ -17,6 +18,9 @@ export { X402PaymentProvider } from './x402Provider.js';
  *  prices identically (overrides → ENDPOINT_PRICES → "0.00"). */
 export function createPaymentProvider(config: AppConfig, db?: Db): PaymentProvider {
   const prices = priceOverrides(config);
+  if (config.paymentsMode === 'credits') {
+    return new CreditPaymentProvider({ prices });
+  }
   if (config.paymentsMode === 'x402') {
     return new X402PaymentProvider(config.x402, db, { prices });
   }

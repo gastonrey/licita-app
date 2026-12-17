@@ -13,24 +13,21 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { envelope, HttpError, validate, type RouteCtx } from './common.js';
-import { completeCheckout } from '../../pay/billing.js';
+import { completeCheckout, completeCreditPurchase, resolveCreditAccount } from '../../pay/billing.js';
 import {
   acceptsCreemProduct,
   checkoutCompleted,
   checkoutProductId,
   createCheckoutSession,
+  creditPackForProduct,
+  creditPackProductId,
   planProductId,
   verifyWebhookSignature,
   type CreemInterval,
   type CreemPlan,
 } from '../../pay/creem.js';
-import { notifySubscriberKey } from '../../obs/notify.js';
-
-export const billingAmountSchema = z.object({
-  amount: z.enum(['5', '10', '25'], { errorMap: () => ({ message: 'amount must be 5, 10 or 25' }) }),
-});
-
-export const billingAmountValidation = validate(billingAmountSchema, 'params');
+import type { CreditPack } from '../../domain/types.js';
+import { notifyCreditPackKey, notifySubscriberKey } from '../../obs/notify.js';
 
 // --- Creem MoR surface (B2.3/B2.5) ----------------------------------------
 
@@ -46,6 +43,8 @@ export const creemCheckoutSchema = z.object({
   plan: z.enum(['radar', 'pro', 'team']).optional(),
   /** monthly (default) or annual. Team has no annual price. */
   interval: z.enum(['monthly', 'annual']).optional(),
+  /** One-time prepaid API credit pack ($5/$10/$25). Mutually exclusive with plan. */
+  credits: z.enum(['5', '10', '25']).optional(),
 });
 
 export const creemCheckoutValidation = validate(creemCheckoutSchema, 'body');
@@ -112,6 +111,10 @@ const eventId = typeof event.id === 'string' ? event.id : '';
       );
     }
 
+    if (isReplay) {
+      return reply.send({ ok: true, replay: true });
+    }
+
     if (event.eventType === 'checkout.completed') {
       let completed;
       try {
@@ -127,7 +130,23 @@ const eventId = typeof event.id === 'string' ? event.id : '';
       // (new subscriber, or legacy 'creem:' hash repaired). On pure replays the
       // hash is no longer 'creem:' so issuedKey is undefined — idempotent.
       const productId = checkoutProductId(event);
-      if (!acceptsCreemProduct(creem, productId)) {
+      const creditPack = creditPackForProduct(creem, productId);
+      if (creditPack) {
+        const purchased = await completeCreditPurchase(ctx.db, ctx.config, {
+          email: completed.email,
+          pack: creditPack,
+          eventId: completed.eventId,
+        });
+        if (purchased.issuedKey) {
+          notifyCreditPackKey(req.log, completed.email, purchased.issuedKey, creditPack, {
+            notifyEmail: ctx.config.notifyEmail,
+            resendApiKey: ctx.config.resendApiKey,
+            resendFrom: ctx.config.resendFrom,
+            baseUrl: ctx.config.baseUrl,
+          });
+        }
+        ctx.metrics.inc('credit_purchase_total');
+      } else if (!acceptsCreemProduct(creem, productId)) {
         // Known-but-unconfigured products must not grant kind=creem. Ack so
         // Creem does not retry. Events with no product id still activate:
         // that is the historical payload.
@@ -149,9 +168,6 @@ const eventId = typeof event.id === 'string' ? event.id : '';
       `UPDATE webhook_events SET status = 'completed', updated_at = now() WHERE event_id = $1`,
       [eventId],
     );
-    if (isReplay) {
-      return reply.send({ ok: true, replay: true });
-    }
     return reply.send({ ok: true });
   };
 }
@@ -176,14 +192,34 @@ export function creemCheckoutHandler(ctx: RouteCtx) {
       cancelUrl?: string;
       plan?: CreemPlan;
       interval?: CreemInterval;
+      credits?: CreditPack;
     };
     const url =
       body.successUrl ??
       `${ctx.config.baseUrl.replace(/\/+$/, '')}/?checkout=success`;
     const cancelUrl =
       body.cancelUrl ?? `${ctx.config.baseUrl.replace(/\/+$/, '')}/pricing`;
+    if (body.plan && body.credits) {
+      throw new HttpError(
+        422,
+        'invalid_query',
+        'Choose either plan or credits, not both.',
+        'Send {email, credits} for a one-time credit pack or {email, plan, interval} for a subscription.',
+      );
+    }
     let productId: string | undefined;
-    if (body.plan) {
+    if (body.credits) {
+      const packProduct = creditPackProductId(creem, body.credits);
+      if (!packProduct) {
+        throw new HttpError(
+          409,
+          'invalid_query',
+          'This credit pack is not connected to checkout.',
+          'Configure CREEM_PRODUCT_ID_CREDITS_5 / _10 / _25 with the Creem one-time product id.',
+        );
+      }
+      productId = packProduct;
+    } else if (body.plan) {
       const interval = body.interval ?? 'monthly';
       if (body.plan === 'team' && interval === 'annual') {
         throw new HttpError(
@@ -224,7 +260,7 @@ function clientKeyOf(req: FastifyRequest): string {
       422,
       'invalid_query',
       'Missing x-client-key header.',
-      'Send x-client-key: <your key> to identify the credit account; buy credits at POST /v1/billing/credits/5 (or /10 /25).',
+      'Send x-client-key: <your API key> to identify the credit account; buy prepaid credits with card via POST /v1/creem/checkout {email, credits: "5"|"10"|"25"}.',
     );
   }
   return key;
@@ -234,62 +270,19 @@ function clientKeyOf(req: FastifyRequest): string {
 export function billingGetHandler(ctx: RouteCtx) {
   return async (req: FastifyRequest, reply: FastifyReply) => {
     const key = clientKeyOf(req);
-    const res = await ctx.db.query(
-      'SELECT client_key, balance_cents FROM credit_accounts WHERE client_key = $1',
-      [key],
-    );
-    if (res.rows.length === 0) {
+    const account = await resolveCreditAccount(ctx.db, key);
+    if (!account) {
       throw new HttpError(
         404,
         'not_found',
-        `No credit account for client key "${key}".`,
-        'Buy a bundle at POST /v1/billing/credits/5 (or /10 /25) to create one.',
+        `No credit account for API key "${key}".`,
+        'Buy a prepaid credit pack with card via POST /v1/creem/checkout {email, credits: "5"|"10"|"25"}.',
       );
     }
-    const balance_cents = Number(res.rows[0].balance_cents);
+    const balance_cents = account.balance_cents;
     return reply.send(
       envelope(req, {
         client_key: key,
-        balance_cents,
-        balance_usd: (balance_cents / 100).toFixed(2),
-      }),
-    );
-  };
-}
-
-/**
- * POST /v1/billing/credits/:amount — priced (ENDPOINT_PRICES), so the payment
- * preHandler already verified the proof and set req.payment.priceUsd. Credits
- * the account with an atomic upsert; the payment row was recorded by the
- * provider (unique proof) so replay of the same proof is naturally blocked.
- */
-export function billingPurchaseHandler(ctx: RouteCtx) {
-  return async (req: FastifyRequest, reply: FastifyReply) => {
-    const key = clientKeyOf(req);
-    const priceUsd = req.payment?.priceUsd;
-    const addedCents = Math.round(Number(priceUsd) * 100);
-    if (!Number.isFinite(addedCents) || addedCents <= 0) {
-      throw new HttpError(
-        400,
-        'invalid_query',
-        'No priced credit bundle matched this request.',
-        'Amount must be 5, 10 or 25: POST /v1/billing/credits/:amount.',
-      );
-    }
-    const res = await ctx.db.query(
-      `INSERT INTO credit_accounts (client_key, balance_cents)
-       VALUES ($1, $2)
-       ON CONFLICT (client_key) DO UPDATE
-         SET balance_cents = credit_accounts.balance_cents + EXCLUDED.balance_cents,
-             updated_at = now()
-       RETURNING balance_cents`,
-      [key, addedCents],
-    );
-    const balance_cents = Number(res.rows[0].balance_cents);
-    return reply.send(
-      envelope(req, {
-        client_key: key,
-        added_cents: addedCents,
         balance_cents,
         balance_usd: (balance_cents / 100).toFixed(2),
       }),

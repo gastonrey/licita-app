@@ -153,47 +153,9 @@ const awardWithTender = {
 
 const paymentRequired = {
   description:
-    'Payment required (x402 v2). The response also carries a base64 PAYMENT-REQUIRED header whose JSON is { x402Version: 2, resource, accepts[] }; accepts[0] is the exact requirement (scheme "exact", CAIP-2 network, USDC asset, amount in base units, payTo, maxTimeoutSeconds, EIP-712 domain). Sign an EIP-3009 transferWithAuthorization and retry with header PAYMENT-SIGNATURE (v2; the legacy v1 X-PAYMENT header is still accepted). In dev mode obtain a proof via POST /v1/dev-faucet.',
-  headers: {
-    'PAYMENT-REQUIRED': {
-      description: 'Base64 JSON payment requirements: { x402Version: 2, resource, accepts[] }.',
-      schema: { type: 'string' },
-    },
-  },
+    'Payment required (prepaid credits via Creem). Returns the plain error envelope { error: { code: "payment_required", message, hint } }. Buy a prepaid credit pack by card with POST /v1/creem/checkout and send the emailed API key as x-client-key on every priced call.',
   content: {
-    'application/json': {
-      schema: {
-        type: 'object',
-        properties: {
-          x402Version: { type: 'integer', enum: [1, 2] },
-          resource: {
-            type: 'object',
-            properties: {
-              url: { type: 'string' },
-              description: { type: 'string' },
-              mimeType: { type: 'string' },
-            },
-          },
-          accepts: {
-            type: 'array',
-            items: {
-              type: 'object',
-              properties: {
-                scheme: { type: 'string' },
-                network: { type: 'string' },
-                asset: { type: 'string' },
-                amount: { type: 'string', example: '20000' },
-                payTo: { type: 'string' },
-                maxTimeoutSeconds: { type: 'integer' },
-                extra: { type: 'object' },
-                resource: { type: 'string' },
-              },
-            },
-          },
-          hint: { type: 'string' },
-        },
-      },
-    },
+    'application/json': { schema: errorSchema },
   },
 } as const;
 
@@ -402,9 +364,9 @@ const statsData = {
           type: 'object',
           properties: { count: { type: 'integer' }, amount_usd: { type: 'number' } },
         },
-        verify_failed: { type: 'integer', description: 'Payment proof rejected by x402 verify (bad sig, expired, replay).' },
+        verify_failed: { type: 'integer', description: 'Payment proof rejected by verify (bad sig, expired, replay).' },
         payment_required: { type: 'integer', description: 'No proof header sent — client did not attempt payment.' },
-        facilitator_unavailable: { type: 'integer', description: 'x402 facilitator/RPC unreachable or timed out.' },
+        facilitator_unavailable: { type: 'integer', description: 'Payment provider/network unreachable or timed out.' },
         recent_failures: {
           type: 'array',
           items: {
@@ -564,12 +526,13 @@ const idPathParam = {
   schema: { type: 'integer', minimum: 1 },
 } as const;
 
-/** x-client-key header shared by the billing paths (P2 prepaid credits). */
+/** x-client-key header shared by priced endpoints and billing (prepaid credits). */
 const xClientKeyHeader = {
   name: 'x-client-key',
   in: 'header',
   required: true,
-  description: 'Prepaid credit account key. Buy a bundle at POST /v1/billing/credits/{amount}, then pay from balance.',
+  description:
+    'Prepaid credit API key emailed after a Creem credit-pack purchase. Every priced call debits your balance.',
   schema: { type: 'string', minLength: 1, maxLength: 200 },
 } as const;
 
@@ -579,18 +542,6 @@ const billingBalanceData = {
   required: ['client_key', 'balance_cents', 'balance_usd'],
   properties: {
     client_key: { type: 'string' },
-    balance_cents: { type: 'integer' },
-    balance_usd: { type: 'string', example: '5.00' },
-  },
-} as const;
-
-/** POST /v1/billing/credits/{amount} data payload (billingPurchaseHandler). */
-const billingPurchaseData = {
-  type: 'object',
-  required: ['client_key', 'added_cents', 'balance_cents', 'balance_usd'],
-  properties: {
-    client_key: { type: 'string' },
-    added_cents: { type: 'integer' },
     balance_cents: { type: 'integer' },
     balance_usd: { type: 'string', example: '5.00' },
   },
@@ -606,7 +557,7 @@ function paths(): Record<string, unknown> {
     '/v1/search': {
       get: {
         operationId: 'search',
-        security: [{ paymentSignature: [] }],
+        security: [{ clientKey: [] }],
         summary: 'Search awards, tenders and contracts',
         description: desc(
           'GET /v1/search',
@@ -629,7 +580,7 @@ function paths(): Record<string, unknown> {
     '/v1/tenders/{id}': {
       get: {
         operationId: 'getTender',
-        security: [{ paymentSignature: [] }],
+        security: [{ clientKey: [] }],
         summary: 'Full tender with awards and provenance',
         description: desc('GET /v1/tenders/:id', 'Full tender record, its awards, and provenance including the TED notice URL.'),
         parameters: [idPathParam],
@@ -662,7 +613,7 @@ function paths(): Record<string, unknown> {
     '/v1/companies/{id}': {
       get: {
         operationId: 'getCompany',
-        security: [{ paymentSignature: [] }],
+        security: [{ clientKey: [] }],
         summary: 'Company profile with aggregate win stats',
         description: desc(
           'GET /v1/companies/:id',
@@ -737,7 +688,7 @@ function paths(): Record<string, unknown> {
     '/v1/companies/{id}/awards': {
       get: {
         operationId: 'getCompanyAwards',
-        security: [{ paymentSignature: [] }],
+        security: [{ clientKey: [] }],
         summary: 'Paginated awards won by a company',
         description: desc(
           'GET /v1/companies/:id/awards',
@@ -750,7 +701,7 @@ function paths(): Record<string, unknown> {
     '/v1/companies/{id}/opportunities': {
       get: {
         operationId: 'getCompanyOpportunities',
-        security: [{ paymentSignature: [] }],
+        security: [{ clientKey: [] }],
         summary: 'Active tenders matching a company\'s historical CPV/buyer profile',
         description: desc(
           'GET /v1/companies/:id/opportunities',
@@ -787,7 +738,7 @@ function paths(): Record<string, unknown> {
     '/v1/buyers/{id}/history': {
       get: {
         operationId: 'getBuyerHistory',
-        security: [{ paymentSignature: [] }],
+        security: [{ clientKey: [] }],
         summary: 'Buyer profile, award history, supplier concentration and recurrence',
         description: desc(
           'GET /v1/buyers/:id/history',
@@ -847,7 +798,7 @@ function paths(): Record<string, unknown> {
     '/v1/renewals': {
       get: {
         operationId: 'getRenewals',
-        security: [{ paymentSignature: [] }],
+        security: [{ clientKey: [] }],
         summary: 'Forecast renewal/re-tender signals',
         description: desc(
           'GET /v1/renewals',
@@ -906,15 +857,15 @@ function paths(): Record<string, unknown> {
     '/v1/pricing': {
       get: {
         operationId: 'getPricing',
-        summary: 'Machine-readable price ladder, payment flow and credit bundles',
+        summary: 'Machine-readable price ladder, payment flow and prepaid credit packs',
         description:
-          'Free endpoint listing all endpoint prices from the fixed price table, the x402 payment flow, and the prepaid credit bundle ladder (billing.mechanism=prepaid_credits).',
+          'Free endpoint listing all endpoint prices from the fixed price table, the prepaid credit pack ladder (billing.mechanism=prepaid_credits) and the Creem card checkout flow.',
         responses: stdResponses(
           {
             type: 'object',
             properties: {
               currency: { type: 'string', enum: ['USD'] },
-              payments_mode: { type: 'string', enum: ['dev', 'x402'] },
+              payments_mode: { type: 'string', enum: ['dev', 'credits'] },
               endpoints: {
                 type: 'array',
                 items: {
@@ -928,21 +879,27 @@ function paths(): Record<string, unknown> {
               },
               billing: {
                 type: 'object',
-                description: 'Prepaid credit bundles (P2): one-time x402 purchase, then pay from balance with x-client-key.',
+                description: 'Prepaid credit packs paid by card through Creem, then debited per call with x-client-key.',
                 properties: {
                   mechanism: { type: 'string', enum: ['prepaid_credits'] },
+                  provider: { type: 'string', enum: ['creem'] },
                   bundles: {
                     type: 'array',
                     items: {
                       type: 'object',
                       properties: {
+                        pack: { type: 'string', example: '5' },
+                        credits_usd: { type: 'string', example: '5.00' },
                         amount_usd: { type: 'string', example: '5.00' },
-                        endpoint: { type: 'string', example: 'POST /v1/billing/credits/5' },
+                        available: { type: 'boolean' },
+                        purchase_endpoint: { type: 'string', example: 'POST /v1/creem/checkout' },
                       },
                     },
                   },
+                  purchase_endpoint: { type: 'string', example: 'POST /v1/creem/checkout' },
                   balance_endpoint: { type: 'string', example: 'GET /v1/billing' },
                   usage: { type: 'string' },
+                  payment: { type: 'string' },
                 },
               },
               subscription: {
@@ -978,7 +935,7 @@ function paths(): Record<string, unknown> {
         operationId: 'creemWebhook',
         summary: 'Creem MoR webhook receiver (signature-verified checkout completion)',
         description:
-          'Receives signed Creem events. CREEM_ENABLED=false → 404. Verifies the creem-signature HMAC-SHA256 over the RAW bytes (timing-safe comparison); checkout.completed upgrades/creates the api_clients row to kind=creem with a 30-day period (zero credits granted — calls use one-time credits bought separately). Activation does not depend on a single product id: the legacy CREEM_PRODUCT_ID and every configured plan product (CREEM_PRODUCT_ID_RADAR_MONTHLY, _RADAR_ANNUAL, _PRO_MONTHLY, _PRO_ANNUAL, _TEAM_MONTHLY) all activate. An event with no product id still activates. An unknown product id is acknowledged without granting a subscription. Other event types are acknowledged 200 {ok:true} without side effects. Exempt from the per-key rate limiter; the signature is the throttle.',
+          'Receives signed Creem events. CREEM_ENABLED=false → 404. Verifies the creem-signature HMAC-SHA256 over the RAW bytes (timing-safe comparison). For a credit-pack product (CREEM_PRODUCT_ID_CREDITS_5 / _10 / _25), checkout.completed adds the pack credits to the account at acct:<key_hash> and emails the API key on first purchase (repeat purchases reuse the key and accumulate balance). For subscription products, checkout.completed upgrades/creates the api_clients row to kind=creem with a 30-day period (plans do not include API credits — calls use separately purchased prepaid credits). Activation accepts the legacy CREEM_PRODUCT_ID and every configured plan product (CREEM_PRODUCT_ID_RADAR_MONTHLY, _RADAR_ANNUAL, _PRO_MONTHLY, _PRO_ANNUAL, _TEAM_MONTHLY). An event with no product id still activates. An unknown product id is acknowledged without granting anything. Other event types are acknowledged 200 {ok:true} without side effects. Idempotent by event id; duplicates return 200 {ok:true, replay:true}. Exempt from the per-key rate limiter; the signature is the throttle.',
         responses: {
           '200': {
             description: 'Event processed (or benign event acknowledged)',
@@ -995,7 +952,7 @@ function paths(): Record<string, unknown> {
         operationId: 'creemCheckout',
         summary: 'Create a Creem MoR Checkout Session',
         description:
-          'CREEM_ENABLED=false → 404. Without plan, creates a Checkout Session for CREEM_PRODUCT_ID. With plan (radar, pro, team) and interval (monthly default, or annual), uses that plan product. Team has no annual price (422). A missing plan product id returns 409 and does not charge; the pricing page then records interest. Returns 303 with the session URL. Default successUrl is {baseUrl}/?checkout=success, default cancelUrl is {baseUrl}/pricing.',
+          'CREEM_ENABLED=false → 404. Send either {email, credits: "5"|"10"|"25"} for a one-time prepaid API credit pack, or {email, plan, interval} for a subscription. Sending both plan and credits is 422. The credits pack uses the matching CREEM_PRODUCT_ID_CREDITS_5 / _10 / _25 env product id; an unconfigured pack or plan returns 409 and does not charge. Returns 303 with the session URL. Default successUrl is {baseUrl}/?checkout=success, default cancelUrl is {baseUrl}/pricing.',
         requestBody: {
           required: true,
           content: {
@@ -1007,8 +964,9 @@ function paths(): Record<string, unknown> {
                   email: { type: 'string', format: 'email' },
                   successUrl: { type: 'string', format: 'uri', description: 'Optional; defaults to {baseUrl}/?checkout=success' },
                   cancelUrl: { type: 'string', format: 'uri', description: 'Optional; defaults to {baseUrl}/pricing' },
-                  plan: { type: 'string', enum: ['radar', 'pro', 'team'], description: 'Optional SME plan. Omitted = CREEM_PRODUCT_ID.' },
+                  plan: { type: 'string', enum: ['radar', 'pro', 'team'], description: 'Optional subscription plan. Mutually exclusive with credits.' },
                   interval: { type: 'string', enum: ['monthly', 'annual'], description: 'Optional. Default monthly. Team rejects annual.' },
+                  credits: { type: 'string', enum: ['5', '10', '25'], description: 'Optional one-time prepaid API credit pack ($5/$10/$25). Mutually exclusive with plan.' },
                 },
               },
             },
@@ -1021,15 +979,15 @@ function paths(): Record<string, unknown> {
           },
           '400': errResp('Invalid email or URL'),
           '404': errResp('Creem billing not enabled'),
-          '409': errResp('Plan product id is not configured'),
-          '422': errResp('Team has no annual price'),
+          '409': errResp('Credit pack or plan product id is not configured'),
+          '422': errResp('Team has no annual price, or plan and credits were sent together'),
         },
       },
     },
     '/v1/research': {
       post: {
         operationId: 'research',
-        security: [{ paymentSignature: [] }],
+        security: [{ clientKey: [] }],
         summary: 'Research a topic across EU procurement',
         description:
           'Deterministic high-level EU procurement intelligence for a topic: recent tenders (full-text match, 90-day window), renewal signals (12-month window), company opportunities and active buyers. Confidence is an evidence-strength heuristic over distinct finding types with recent data (>=2 types with a finding in the last 90 days → high; 1 → medium; else low) — NOT a probability estimate. Price is config-driven (RESEARCH_PRICE_USD, default $0.50 per call) and always paid.',
@@ -1122,29 +1080,9 @@ function paths(): Record<string, unknown> {
         operationId: 'getBilling',
         summary: 'Prepaid credit balance for a client key',
         description:
-          'Free. Requires header x-client-key. Returns the balance in cents and USD for the credit account, or 404 when no account exists yet. Buy credits at POST /v1/billing/credits/{amount} (5, 10 or 25) — a one-time x402 purchase, no subscription.',
+          'Free. Requires header x-client-key. Returns the balance in cents and USD for the credit account, or 404 when no account exists yet. Buy prepaid credit packs ($5/$10/$25) by card via POST /v1/creem/checkout.',
         parameters: [xClientKeyHeader],
         responses: stdResponses(billingBalanceData, false),
-      },
-    },
-    '/v1/billing/credits/{amount}': {
-      post: {
-        operationId: 'purchaseCredits',
-        security: [{ paymentSignature: [] }],
-        summary: 'Buy a prepaid credit bundle (5/10/25 USD)',
-        description:
-          'Paid (x402 v2, same flow as every priced endpoint): obtain the PAYMENT-REQUIRED requirement for POST /v1/billing/credits/{amount}, pay with an x402 client, retry with PAYMENT-SIGNATURE (legacy v1 X-PAYMENT accepted). The payment row is recorded (unique proof) and the account is credited atomically. Requires header x-client-key. Afterwards send x-client-key on every priced request to pay from balance.',
-        parameters: [
-          {
-            name: 'amount',
-            in: 'path',
-            required: true,
-            description: 'Bundle amount in USD.',
-            schema: { type: 'integer', enum: [5, 10, 25] },
-          },
-          xClientKeyHeader,
-        ],
-        responses: stdResponses(billingPurchaseData, true),
       },
     },
     '/v1/stats': {
@@ -1325,11 +1263,11 @@ export function buildOpenApi(): Record<string, unknown> {
       description:
         'Agent-native procurement intelligence API for European software, IT and cyber SMEs (TED as the primary EU source; the live index currently covers TED buyers in Spain; IT/software/cyber CPV vertical). ' +
         'All data endpoints return the envelope { data, meta: { request_id, price_usd, paid, provenance[] } }. ' +
-        'Errors return { error: { code, message, hint } }. Paid endpoints use x402 v2: an unpaid request gets 402 with a ' +
-        'base64 PAYMENT-REQUIRED header; sign the EIP-3009 transferWithAuthorization and retry with the PAYMENT-SIGNATURE ' +
-        'header (legacy v1 X-PAYMENT still accepted). See /v1/pricing for the full flow. ' +
-        'Discovery: paid 402s carry extensions.bazaar (x402 Bazaar extension) so facilitators can catalog this service, ' +
-        'and the MCP surface is described statically at /.well-known/mcp/server-card.json (SEP-1649 server card).',
+        'Errors return { error: { code, message, hint } }. Paid endpoints are paid from prepaid API credits: buy a $5/$10/$25 ' +
+        'credit pack by card via POST /v1/creem/checkout (Creem Merchant of Record), receive your API key by email, and send ' +
+        'it as the x-client-key header on every priced call. An unpaid or underfunded call returns a plain 402 JSON error ' +
+        'envelope with an actionable hint. See /v1/pricing for the full flow. The MCP surface is described statically at ' +
+        '/.well-known/mcp/server-card.json (SEP-1649 server card).',
     },
     servers: [{ url: '/' }],
     paths: paths(),
@@ -1342,12 +1280,12 @@ export function buildOpenApi(): Record<string, unknown> {
         Award: award,
       },
       securitySchemes: {
-        paymentSignature: {
+        clientKey: {
           type: 'apiKey',
           in: 'header',
-          name: 'PAYMENT-SIGNATURE',
+          name: 'x-client-key',
           description:
-            'x402 v2 payment payload (base64 JSON) proving payment for this call. Obtained by paying the requirement in the 402 PAYMENT-REQUIRED header: an EIP-3009 transferWithAuthorization of USDC on the stated network. The legacy v1 X-PAYMENT header is also accepted.',
+            'Prepaid credit API key emailed after a Creem credit-pack purchase. Every priced call debits your credit balance.',
         },
       },
     },
