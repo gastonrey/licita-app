@@ -31,9 +31,9 @@ describe('GET /dashboard', () => {
     expect(html).toContain('#081224');
     expect(html).toContain('#0B5FFF');
     expect(html).toContain('#047857');
-    expect(html).toContain('Bricolage Grotesque');
-    expect(html).toContain('Plus Jakarta Sans');
-    expect(html).toContain('JetBrains Mono');
+    expect(html).toContain('Newsreader');
+    expect(html).toContain('Public Sans');
+    expect(html).toContain('Azeret Mono');
     expect(html).toContain('signal-strip');
     expect(html).toContain('anomaly-inspector');
     expect(html).toContain('cmdk-modal');

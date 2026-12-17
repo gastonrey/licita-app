@@ -452,7 +452,7 @@ describe('P1 Cache-Control + font CWV hygiene', () => {
     expect(head).toMatch(/display=optional/);
     expect(head).not.toMatch(/display=swap/);
     // Critical display face may be preloaded; mono must not force a third blocking family request.
-    expect(head).toMatch(/rel="preload"[^>]+fonts\.googleapis|family=Bricolage/);
+    expect(head).toMatch(/rel="preload"[^>]+fonts\.googleapis|family=Newsreader/);
     await app.close();
   });
 });

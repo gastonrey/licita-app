@@ -1,0 +1,511 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-17T15:42:33Z",
+  "title": "Design System: EU Tenders AI",
+  "extensions": {
+    "colorMeta": {
+      "cobalt-signal": {
+        "role": "primary",
+        "displayName": "Cobalt Signal",
+        "canonical": "#0B5FFF",
+        "tonalRamp": [
+          "#172030",
+          "#17356D",
+          "#0C46B6",
+          "#0058FF",
+          "#387DFF",
+          "#79A4F6",
+          "#B7CBF0",
+          "#EAEEF5"
+        ]
+      },
+      "cobalt-deep": {
+        "role": "primary",
+        "displayName": "Deep Cobalt",
+        "canonical": "#0047CC",
+        "tonalRamp": [
+          "#172030",
+          "#17356D",
+          "#0C47B6",
+          "#0059FF",
+          "#387DFF",
+          "#79A5F6",
+          "#B7CBF0",
+          "#EAEEF5"
+        ]
+      },
+      "verdigris-proof": {
+        "role": "secondary",
+        "displayName": "Verified Verdigris",
+        "canonical": "#047857",
+        "tonalRamp": [
+          "#182F29",
+          "#1A6B54",
+          "#11B183",
+          "#08F7B3",
+          "#3FF9C4",
+          "#7DF2D1",
+          "#B9EEDF",
+          "#EBF5F2"
+        ]
+      },
+      "mineral-paper": {
+        "role": "neutral",
+        "displayName": "Mineral Paper",
+        "canonical": "#F5F8FC",
+        "tonalRamp": [
+          "#1D232A",
+          "#2B3F5A",
+          "#335A8F",
+          "#3B76C4",
+          "#6694D1",
+          "#96B3D9",
+          "#C4D1E3",
+          "#EDEFF3"
+        ]
+      },
+      "elevated-white": {
+        "role": "neutral",
+        "displayName": "Elevated White",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#242424",
+          "#424242",
+          "#616161",
+          "#808080",
+          "#9C9C9C",
+          "#B8B8B8",
+          "#D4D4D4",
+          "#F0F0F0"
+        ]
+      },
+      "tint-mist": {
+        "role": "neutral",
+        "displayName": "Tint Mist",
+        "canonical": "#EBF2FB",
+        "tonalRamp": [
+          "#1B232C",
+          "#263F5F",
+          "#285A9A",
+          "#2B75D4",
+          "#5993DE",
+          "#8EB2E1",
+          "#C1D1E6",
+          "#ECEFF3"
+        ]
+      },
+      "observatory-ink": {
+        "role": "neutral",
+        "displayName": "Observatory Ink",
+        "canonical": "#081224",
+        "tonalRamp": [
+          "#1C212C",
+          "#273A5E",
+          "#2B5197",
+          "#2E68D1",
+          "#5C89DB",
+          "#90ACE0",
+          "#C2CFE6",
+          "#ECEFF3"
+        ]
+      },
+      "observatory-soft": {
+        "role": "neutral",
+        "displayName": "Observatory Soft",
+        "canonical": "#10203C",
+        "tonalRamp": [
+          "#1C222B",
+          "#293B5B",
+          "#305392",
+          "#366BC9",
+          "#628CD5",
+          "#93AEDC",
+          "#C3CFE4",
+          "#EDEFF3"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#0B1324",
+        "tonalRamp": [
+          "#1D212A",
+          "#2B3A59",
+          "#34518E",
+          "#3C67C3",
+          "#6789D0",
+          "#96ACD9",
+          "#C5CEE3",
+          "#EDEFF3"
+        ]
+      },
+      "ink-light": {
+        "role": "neutral",
+        "displayName": "Soft Ink",
+        "canonical": "#1B2840",
+        "tonalRamp": [
+          "#1F2229",
+          "#313D54",
+          "#3E5784",
+          "#4C70B3",
+          "#7390C4",
+          "#9EB0D1",
+          "#C8D0DF",
+          "#EEEFF2"
+        ]
+      },
+      "ink-mid": {
+        "role": "neutral",
+        "displayName": "Mid Slate",
+        "canonical": "#334155",
+        "tonalRamp": [
+          "#212327",
+          "#38404D",
+          "#4C5D76",
+          "#607A9F",
+          "#8397B4",
+          "#A8B5C7",
+          "#CDD2DB",
+          "#EEEFF1"
+        ]
+      },
+      "muted-slate": {
+        "role": "neutral",
+        "displayName": "Muted Slate",
+        "canonical": "#526075",
+        "tonalRamp": [
+          "#222326",
+          "#3B414A",
+          "#525E70",
+          "#697B96",
+          "#8A98AD",
+          "#ADB5C3",
+          "#CFD3D9",
+          "#EFF0F1"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#D8E2EE",
+        "tonalRamp": [
+          "#1F2329",
+          "#314153",
+          "#3F5E82",
+          "#4D7BB2",
+          "#7498C3",
+          "#9FB5D0",
+          "#C9D3DF",
+          "#EEF0F2"
+        ]
+      },
+      "control-border": {
+        "role": "neutral",
+        "displayName": "Control Border",
+        "canonical": "#C5D3E4",
+        "tonalRamp": [
+          "#1F2328",
+          "#334152",
+          "#425E80",
+          "#517BAE",
+          "#7798C0",
+          "#A1B5CF",
+          "#C9D3DE",
+          "#EEF0F2"
+        ]
+      },
+      "control-border-hover": {
+        "role": "neutral",
+        "displayName": "Control Border Hover",
+        "canonical": "#8FA7C6",
+        "tonalRamp": [
+          "#202328",
+          "#344150",
+          "#455D7D",
+          "#567AA9",
+          "#7B97BC",
+          "#A3B5CC",
+          "#CAD2DD",
+          "#EEEFF1"
+        ]
+      },
+      "grid-line": {
+        "role": "neutral",
+        "displayName": "Grid Line",
+        "canonical": "#E7EEF7",
+        "tonalRamp": [
+          "#1D232A",
+          "#2D4058",
+          "#365C8C",
+          "#4078BF",
+          "#6A95CD",
+          "#98B4D7",
+          "#C6D2E2",
+          "#EDEFF2"
+        ]
+      },
+      "amber-warning": {
+        "role": "tertiary",
+        "displayName": "Amber Warning",
+        "canonical": "#B45309",
+        "tonalRamp": [
+          "#2F2218",
+          "#693D1B",
+          "#AE5714",
+          "#F3700C",
+          "#F68F42",
+          "#F0B07F",
+          "#EDD0BA",
+          "#F5EFEB"
+        ]
+      },
+      "red-destructive": {
+        "role": "tertiary",
+        "displayName": "Destructive Red",
+        "canonical": "#B42318",
+        "tonalRamp": [
+          "#2D1B1A",
+          "#632621",
+          "#A22920",
+          "#E12C1E",
+          "#E85A50",
+          "#E88E88",
+          "#E9C1BE",
+          "#F4ECEC"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Landing hero headline only; one display moment per surface."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section headings and secondary page titles."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card titles, h3, and FAQ summaries."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Reading copy, descriptions, controls, and explanatory text."
+      },
+      "label": {
+        "displayName": "Label / Mono",
+        "purpose": "Eyebrows, provenance, codes, dates, table headers, and status stamps."
+      }
+    },
+    "shadows": [
+      {
+        "name": "resting-surface",
+        "value": "0 1px 2px rgba(8, 18, 36, 0.05), 0 1px 1px rgba(8, 18, 36, 0.03)",
+        "purpose": "Small cards and subtle resting separation."
+      },
+      {
+        "name": "control",
+        "value": "0 1px 2px rgba(8, 18, 36, 0.04)",
+        "purpose": "Inputs, secondary buttons, language switch, and compact controls."
+      },
+      {
+        "name": "elevated-card",
+        "value": "0 12px 32px rgba(8, 18, 36, 0.08)",
+        "purpose": "Featured pricing card and elevated panels."
+      },
+      {
+        "name": "primary-action",
+        "value": "0 2px 6px rgba(11, 95, 255, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.22)",
+        "purpose": "Cobalt primary button at rest."
+      },
+      {
+        "name": "primary-action-hover",
+        "value": "0 8px 22px rgba(11, 95, 255, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.24)",
+        "purpose": "Cobalt primary button on hover."
+      },
+      {
+        "name": "obsidian-card",
+        "value": "0 20px 44px rgba(4, 10, 22, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.08)",
+        "purpose": "Dark evidence inspector container."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out-expo",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Expressive enter and hover easing."
+      },
+      {
+        "name": "transition-fast",
+        "value": "150ms cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Color, border, and small control transitions."
+      },
+      {
+        "name": "transition-base",
+        "value": "260ms cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Shadow, elevation, and panel transitions."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "1024px",
+        "value": "1024px",
+        "purpose": "Hero split collapses; pricing and source ledger move from 4 to 2 columns."
+      },
+      {
+        "name": "960px",
+        "value": "960px",
+        "purpose": "Radar filter grid reduces to 2 columns."
+      },
+      {
+        "name": "900px",
+        "value": "900px",
+        "purpose": "Editorial split sections collapse to one column."
+      },
+      {
+        "name": "768px",
+        "value": "768px",
+        "purpose": "Page gutters tighten; multi-column grids become one column; footer reduces."
+      },
+      {
+        "name": "720px",
+        "value": "720px",
+        "purpose": "Navigation switches to burger menu; sticky bottom CTA appears; mobile table cards."
+      },
+      {
+        "name": "600px",
+        "value": "600px",
+        "purpose": "Radar filters collapse to one column; form rows stack."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary action with cobalt gradient, quiet lift on hover, and visible cobalt focus ring.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">Start free <span aria-hidden=\"true\">→</span></button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 22px;border:1px solid #0B5FFF;border-radius:10px;background:linear-gradient(180deg,#1E6EFF 0%,#0B5FFF 54%,#004EE0 100%);color:#FFFFFF;font-family:\"Public Sans\",system-ui,sans-serif;font-size:15px;font-weight:600;line-height:1;letter-spacing:-.01em;cursor:pointer;box-shadow:0 2px 6px rgba(11,95,255,.2),inset 0 1px 0 rgba(255,255,255,.22);transition:background .15s cubic-bezier(.22,1,.36,1),border-color .15s cubic-bezier(.22,1,.36,1),box-shadow .26s cubic-bezier(.22,1,.36,1),transform .15s cubic-bezier(.22,1,.36,1)}.ds-btn-primary:hover{background:linear-gradient(180deg,#2877FF 0%,#0E5AF5 54%,#0046CC 100%);border-color:#0047CC;transform:translateY(-1px);box-shadow:0 8px 22px rgba(11,95,255,.28),inset 0 1px 0 rgba(255,255,255,.24)}.ds-btn-primary:active{transform:translateY(0)}.ds-btn-primary:focus-visible{outline:2px solid #0B5FFF;outline-offset:3px}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Secondary action on elevated white with hairline control border.",
+      "html": "<button class=\"ds-btn-secondary\" type=\"button\">See the radar</button>",
+      "css": ".ds-btn-secondary{display:inline-flex;align-items:center;justify-content:center;height:48px;padding:0 22px;border:1.5px solid #C5D3E4;border-radius:10px;background:#FFFFFF;color:#0B1324;font-family:\"Public Sans\",system-ui,sans-serif;font-size:15px;font-weight:600;line-height:1;letter-spacing:-.01em;cursor:pointer;box-shadow:0 1px 2px rgba(8,18,36,.04);transition:background-color .15s cubic-bezier(.22,1,.36,1),border-color .15s cubic-bezier(.22,1,.36,1),color .15s cubic-bezier(.22,1,.36,1),box-shadow .15s cubic-bezier(.22,1,.36,1)}.ds-btn-secondary:hover{background:#EBF2FB;border-color:#0B5FFF;color:#0047CC;box-shadow:0 4px 12px rgba(11,95,255,.12)}.ds-btn-secondary:focus-visible{outline:2px solid #0B5FFF;outline-offset:3px}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Low-emphasis transparent action for secondary navigation and inline controls.",
+      "html": "<button class=\"ds-btn-ghost\" type=\"button\">View details</button>",
+      "css": ".ds-btn-ghost{display:inline-flex;align-items:center;justify-content:center;height:48px;padding:0 14px;border:1px solid transparent;border-radius:10px;background:transparent;color:#334155;font-family:\"Public Sans\",system-ui,sans-serif;font-size:15px;font-weight:600;line-height:1;cursor:pointer;transition:background-color .15s cubic-bezier(.22,1,.36,1),color .15s cubic-bezier(.22,1,.36,1)}.ds-btn-ghost:hover{background:#EBF2FB;color:#0B1324}.ds-btn-ghost:focus-visible{outline:2px solid #0B5FFF;outline-offset:3px}"
+    },
+    {
+      "name": "Email Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Single-line field with 48px control height, soft focus ring, and a visible label.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Email de trabajo</span><input class=\"ds-input\" type=\"email\" placeholder=\"nombre@empresa.com\"></label>",
+      "css": ".ds-field{display:flex;flex-direction:column;gap:6px;font-family:\"Public Sans\",system-ui,sans-serif}.ds-field-label{font-size:13px;font-weight:600;letter-spacing:.005em;color:#1B2840}.ds-input{display:block;width:100%;height:48px;padding:0 15px;border:1px solid #C5D3E4;border-radius:10px;background:#FFFFFF;color:#0B1324;font:400 15px/1.25 \"Public Sans\",system-ui,sans-serif;box-shadow:0 1px 2px rgba(8,18,36,.04);transition:border-color .15s cubic-bezier(.22,1,.36,1),box-shadow .15s cubic-bezier(.22,1,.36,1)}.ds-input::placeholder{color:#64748B;opacity:1}.ds-input:hover{border-color:#8FA7C6}.ds-input:focus{outline:none;border-color:#0B5FFF;box-shadow:0 0 0 3px rgba(11,95,255,.24)}"
+    },
+    {
+      "name": "Tag / Badge",
+      "kind": "chip",
+      "refersTo": "tag",
+      "description": "Compact metadata marker for CPV codes, source provenance, and status.",
+      "html": "<span class=\"ds-tag\">CPV 72</span>",
+      "css": ".ds-tag{display:inline-block;padding:2px 8px;border:1px solid rgba(11,95,255,.25);border-radius:6px;background:#EBF2FB;color:#0047CC;font:600 12px/1.3 \"Azeret Mono\",\"Cascadia Mono\",monospace;letter-spacing:.05em}"
+    },
+    {
+      "name": "Price Card",
+      "kind": "card",
+      "refersTo": "price-card",
+      "description": "Pricing plan card with editorial header, tabular amount, and hover lift.",
+      "html": "<article class=\"ds-price-card ds-price-card--featured\"><p class=\"ds-price-plan\">RADAR</p><div class=\"ds-price-amount\"><span class=\"ds-price-n\">39 €</span><span class=\"ds-price-u\">/ mes</span></div><p class=\"ds-price-desc\">Radar semanal de renovaciones para tu mercado.</p><a class=\"ds-price-cta\" href=\"#\">Quiero Radar</a></article>",
+      "css": ".ds-price-card{display:flex;flex-direction:column;gap:12px;width:260px;padding:28px;border:1px solid #D8E2EE;border-radius:22px;background:#FFFFFF;color:#0B1324;font-family:\"Public Sans\",system-ui,sans-serif;transition:border-color .26s cubic-bezier(.22,1,.36,1),transform .26s cubic-bezier(.22,1,.36,1),box-shadow .26s cubic-bezier(.22,1,.36,1)}.ds-price-card:hover{transform:translateY(-4px);border-color:rgba(11,95,255,.48);box-shadow:0 14px 30px rgba(8,18,36,.08)}.ds-price-card--featured{border-color:#0B5FFF;background:linear-gradient(180deg,rgba(11,95,255,.04),transparent 42%);box-shadow:0 12px 32px rgba(8,18,36,.08)}.ds-price-plan{margin:0;color:#0047CC;font:600 12px/1.2 \"Azeret Mono\",\"Cascadia Mono\",monospace;letter-spacing:.08em;text-transform:uppercase}.ds-price-amount{display:flex;align-items:baseline;gap:8px;font-variant-numeric:tabular-nums}.ds-price-n{color:#0B1324;font:600 32px/1.1 \"Newsreader\",\"Iowan Old Style\",Georgia,serif;letter-spacing:-.03em}.ds-price-u{color:#526075;font:400 12px/1.2 \"Azeret Mono\",\"Cascadia Mono\",monospace}.ds-price-desc{margin:0;color:#334155;font-size:14px;line-height:1.55}.ds-price-cta{display:inline-flex;align-items:center;justify-content:center;height:48px;margin-top:4px;border:1px solid #0B5FFF;border-radius:10px;background:linear-gradient(180deg,#1E6EFF 0%,#0B5FFF 54%,#004EE0 100%);color:#FFFFFF;font-size:15px;font-weight:600;text-decoration:none}.ds-price-cta:hover{background:linear-gradient(180deg,#2877FF 0%,#0E5AF5 54%,#0046CC 100%)}.ds-price-cta:focus-visible{outline:2px solid #0B5FFF;outline-offset:3px}"
+    },
+    {
+      "name": "Site Navigation",
+      "kind": "nav",
+      "refersTo": "site-header",
+      "description": "Sticky translucent header with Newsreader brand, quiet links, and compact CTA.",
+      "html": "<header class=\"ds-site-header\"><a class=\"ds-brand\" href=\"#\"><svg class=\"ds-brand-mark\" width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" aria-hidden=\"true\"><path d=\"M4 18A11 11 0 0 1 18 4\" stroke=\"currentColor\" stroke-width=\"2.1\" stroke-linecap=\"square\"/><path d=\"M8.5 18A6.5 6.5 0 0 1 18 8.5\" stroke=\"#0B5FFF\" stroke-width=\"2.1\" stroke-linecap=\"square\"/><circle cx=\"17.5\" cy=\"17.5\" r=\"2.6\" fill=\"#0B5FFF\"/></svg>EU Tenders AI</a><nav class=\"ds-nav\"><a href=\"#\">Home</a><a href=\"#\">Radar</a><a href=\"#\">Pricing</a><a class=\"ds-nav-cta\" href=\"#\">Start free</a></nav></header>",
+      "css": ".ds-site-header{display:flex;align-items:center;justify-content:space-between;gap:24px;height:68px;padding:0 24px;border-bottom:1px solid #D8E2EE;background:rgba(255,255,255,.94);backdrop-filter:blur(14px);font-family:\"Public Sans\",system-ui,sans-serif}.ds-brand{display:inline-flex;align-items:center;gap:9px;color:#0B1324;font-family:\"Newsreader\",\"Iowan Old Style\",Georgia,serif;font-size:22px;font-weight:600;letter-spacing:-.015em;text-decoration:none;white-space:nowrap}.ds-nav{display:flex;align-items:center;gap:24px}.ds-nav a{color:#334155;font-size:14px;font-weight:500;text-decoration:none}.ds-nav a:hover{color:#0047CC}.ds-nav .ds-nav-cta{display:inline-flex;align-items:center;justify-content:center;height:40px;padding:0 16px;border-radius:10px;background:linear-gradient(180deg,#1E6EFF 0%,#0B5FFF 54%,#004EE0 100%);color:#FFFFFF;font-weight:600;box-shadow:0 2px 6px rgba(11,95,255,.2)}.ds-nav a:focus-visible{outline:2px solid #0B5FFF;outline-offset:3px}"
+    },
+    {
+      "name": "Evidence Inspector",
+      "kind": "custom",
+      "refersTo": "evidence-band",
+      "description": "Observatory-dark evidence card with mono header, live indicator, and provenance stamp.",
+      "html": "<article class=\"ds-evidence-card\"><div class=\"ds-evidence-head\"><span class=\"ds-live\"><span class=\"ds-live-dot\"></span>LIVE EVIDENCE</span><span class=\"ds-stamp\">SOURCE VERIFIED</span></div><div class=\"ds-evidence-body\"><h3>Contrato de software</h3><p class=\"ds-evidence-meta\">Comprador · CPV 72000000 · 180.000 €</p><p class=\"ds-evidence-note\">Fecha de publicación: 2026-06-20</p></div></article>",
+      "css": ".ds-evidence-card{width:min(100%,520px);overflow:hidden;border:1px solid rgba(148,179,220,.24);border-radius:22px;background:#10203C;color:#E8F0FC;font-family:\"Public Sans\",system-ui,sans-serif;box-shadow:0 20px 44px rgba(4,10,22,.34),inset 0 1px 0 rgba(255,255,255,.08)}.ds-evidence-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;border-bottom:1px solid rgba(148,179,220,.24);background:rgba(8,18,36,.55)}.ds-live{display:inline-flex;align-items:center;gap:8px;color:rgba(226,236,250,.85);font:600 12px/1.2 \"Azeret Mono\",\"Cascadia Mono\",monospace;letter-spacing:.05em;text-transform:uppercase}.ds-live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#34D399}.ds-stamp{padding:2px 8px;border:1px solid rgba(52,211,153,.35);border-radius:6px;color:#6EE7B7;font:600 11px/1.2 \"Azeret Mono\",\"Cascadia Mono\",monospace;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}.ds-evidence-body{padding:20px;border-left:3px solid #0B5FFF}.ds-evidence-body h3{margin:0 0 8px;color:#FFFFFF;font:600 18px/1.25 \"Newsreader\",\"Iowan Old Style\",Georgia,serif}.ds-evidence-meta{margin:0 0 8px;color:rgba(226,236,250,.86);font-size:14px}.ds-evidence-note{margin:0;color:rgba(226,236,250,.86);font-size:14px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "El Expediente Europeo",
+    "overview": "EU Tenders AI behaves like a well-edited European public-procurement dossier: mineral-paper canvas, observatory-dark evidence bands, ink-blue type, cobalt signals, and verdigris proof marks. It should communicate civic authority, traceability, and calm precision to agents and integrators while remaining legible and reassuring to human procurement professionals. Every visual choice should feel authored for evidence-first intelligence, not borrowed from generic AI-generated SaaS.\n\nThe interface is editorial rather than decorative. Hierarchy is typography-led, data is framed as evidence, and motion is restrained to reveal and state changes. Atmospheric gradients and obsidian bands separate live-intelligence and evidence moments from the mineral canvas; they must never become a neon or glassmorphic showcase. Components stay precise and contained: hairline borders, restrained radius, functional shadows, and clear focus states.",
+    "keyCharacteristics": [
+      "Mineral-paper canvas with deep ink type and high-contrast obsidian evidence bands.",
+      "Cobalt as the signal and action color; verdigris reserved for verified provenance and success.",
+      "Typography-led hierarchy with Newsreader editorial display, Public Sans body, and Azeret Mono data labels.",
+      "Hairline rules, restrained radii (6–22px), and functional shadows instead of heavy elevation.",
+      "Editorial data presentation: ledger rows, evidence cards, and dense tables that reflow on mobile."
+    ],
+    "rules": [
+      {
+        "name": "The One Signal Rule",
+        "body": "Cobalt is used on at most a small share of any screen — actions, focus, links, active states, and signal marks. Its rarity is what makes it read as a signal.",
+        "section": "colors"
+      },
+      {
+        "name": "The Proof-Only Green Rule",
+        "body": "Verdigris marks verified provenance, success, and healthy live states. Never use it as decorative contrast or a generic secondary accent.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Display Moment Rule",
+        "body": "Reserve the largest display scale for the primary hero headline; section hierarchy uses headline and title steps rather than repeating hero scale.",
+        "section": "typography"
+      },
+      {
+        "name": "The Quiet Mono Rule",
+        "body": "Azeret Mono is for codes, dates, numbers, provenance, and compact data labels — never for prose or decorative eyebrows. Use `font-variant-numeric: tabular-nums` for data columns and counters.",
+        "section": "typography"
+      },
+      {
+        "name": "The Functional Shadow Rule",
+        "body": "Surfaces are tonal at rest. Shadows explain affordance, hover lift, or evidence elevation — they do not decorate empty space.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Mineral Atmosphere Rule",
+        "body": "Gradients are low-contrast mineral washes within the existing canvas and obsidian bands; no neon halos, purple mesh reveals, or glassmorphism beyond the translucent sticky header.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Hairline-First Rule",
+        "body": "Use 1px hairline rules and tonal contrast to structure the page; reach for 2px rules only to mark the start of a significant editorial block, and reserve heavy shadows for genuine elevation moments.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "**Do** lead with mineral paper and ink, reserving observatory-dark bands for evidence, CTA, and high-contrast moments.",
+      "**Do** use cobalt for action/signal and verdigris only for verified/success states.",
+      "**Do** preserve hairline borders, restrained radii, and the existing functional shadow vocabulary.",
+      "**Do** use tabular numbers and Azeret Mono labels for dates, amounts, CPV/NUTS codes, keys, and provenance.",
+      "**Do** preserve keyboard-accessible focus rings, `aria-live` feedback, reduced-motion handling, and mobile-friendly controls.",
+      "**Do** keep long-form prose columns readable; the 34rem (~65–75 character) measure used by `.band-lead`, FAQ answers, and coverage notes is the reference."
+    ],
+    "donts": [
+      "**Don't** drift into generic AI-generated landing-page grammar: neon glows, purple mesh gradients, glassmorphic panels, or interchangeable startup typography.",
+      "**Don't** use Azeret Mono for prose or apply wide letter-spacing to body copy; keep uppercase tracking for short labels and data/provenance metadata.",
+      "**Don't** turn every surface into a card or add heavy pill shapes; the system relies on editorial rules, tonal bands, and contained components.",
+      "**Don't** use verdigris decoratively or dilute warning/destructive semantics.",
+      "**Don't** fabricate metrics, badges, certifications, coverage claims, or evidence visuals in the UI."
+    ]
+  }
+}

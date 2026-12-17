@@ -21,8 +21,8 @@ describe('landing page redesign — structure, design system, and a11y contracts
   it('loads expressive typography (no Inter/Roboto/Arial defaults) and defines CSS design tokens', async () => {
     const home = await get('/');
     expect(home.statusCode).toBe(200);
-    expect(home.body).toContain('Bricolage+Grotesque');
-    expect(home.body).toContain('Plus+Jakarta+Sans');
+    expect(home.body).toContain('Newsreader');
+    expect(home.body).toContain('Public+Sans');
     // Mono may stay as a system stack fallback for CWV; display face must still load.
     expect(home.body).toMatch(/display=optional/);
     expect(home.body).not.toMatch(/display=swap/);
@@ -31,9 +31,9 @@ describe('landing page redesign — structure, design system, and a11y contracts
     expect(cssRes.statusCode).toBe(200);
     const css = cssRes.body;
     expect(css).toContain('--font-display:');
-    expect(css).toContain('Bricolage Grotesque');
-    expect(css).toContain('Plus Jakarta Sans');
-    expect(css).toContain('JetBrains Mono');
+    expect(css).toContain('Newsreader');
+    expect(css).toContain('Public Sans');
+    expect(css).toContain('Azeret Mono');
     expect(css).toContain('--accent-cobalt:');
     expect(css).toContain('--surface-obsidian:');
     expect(css).toContain('--surface-canvas:');
@@ -51,16 +51,15 @@ describe('landing page redesign — structure, design system, and a11y contracts
       const hero = doc.querySelector('section.landing-hero');
       expect(hero, `${url} full-bleed hero`).not.toBeNull();
 
-      // Brand-first signal, exactly one h1, one subtitle, one CTA group, one dominant SVG visual.
-      expect(hero!.querySelector('.hero-brand')?.textContent).toContain('EU Tenders AI');
+      // Exactly one h1, one subtitle, one CTA group, one dominant SVG visual, and no kicker above the headline.
       expect(hero!.querySelectorAll('h1').length).toBe(1);
+      expect(hero!.querySelector('.hero-brand, .hero-audience'), `${url} no kicker above h1`).toBeNull();
       expect(hero!.querySelectorAll('.hero-subtitle').length).toBe(1);
       expect(hero!.querySelectorAll('.hero-ctas').length).toBe(1);
       expect(hero!.querySelectorAll('.hero-ctas a').length).toBe(2);
       expect(hero!.querySelector('.hero-visual svg'), `${url} hero dominant SVG visual`).not.toBeNull();
 
-      // Audience + caption are intentional; no overlay pills/badges on hero media.
-      expect(hero!.querySelector('.hero-audience'), `${url} audience line`).not.toBeNull();
+      // Caption is intentional; no overlay pills/badges on hero media.
       expect(hero!.querySelector('.hero-caption'), `${url} hero caption`).not.toBeNull();
       expect(hero!.querySelector('.badge, .chip, .tag'), `${url} no overlay badges/chips in hero`).toBeNull();
       dom.window.close();

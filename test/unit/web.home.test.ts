@@ -68,7 +68,7 @@ describe('human homepage (English at /, Spanish at /es)', () => {
       {
         url: '/',
         lang: 'en',
-        hero: 'Prepare for re-tender before the notice is published',
+        hero: 'Prepare for re\u2011tender before the notice is published',
         builtOn: 'Built on primary sources',
         lastIngestion: 'last successful ingestion',
         notReported: 'Not reported',
@@ -105,7 +105,7 @@ describe('human homepage (English at /, Spanish at /es)', () => {
       }
       // No cross-locale hero leak.
       if (l.lang === 'es') {
-        expect(res.body).not.toContain('Prepare for re-tender before the notice is published');
+        expect(res.body).not.toContain('Prepare for re\u2011tender before the notice is published');
       } else {
         expect(res.body).not.toContain('Prepara la relicitación antes de que salga el anuncio');
       }
@@ -171,8 +171,15 @@ describe('human homepage (English at /, Spanish at /es)', () => {
     const interest = await page('/es/pricing?plan=radar&interval=annual', CREEM_ON);
     expect(interest.statusCode).toBe(200);
     expect(interest.body).not.toContain('data-checkout="1"');
-    expect(interest.body).toContain('Guardar mi interés');
-    expect(interest.body).not.toContain('todavía no está activado');
+    expect(interest.body).toContain('Avisarme cuando se abra');
+    expect(interest.body).toContain('El pago todavía no está activo en este entorno');
+    expect(interest.body).toContain('te avisaremos cuando se abra el checkout de Radar');
+    expect(interest.body).toContain('data-success="Listo. Guardamos tu interés en Radar. Te escribiremos a {email} cuando se abra el pago. No se ha pedido tarjeta."');
+    expect(interest.body).toContain('España — índice actual');
+    expect(interest.body).toContain('Resto de la UE — interés de cobertura');
+    expect(interest.body).toContain('value="FR"');
+    expect(interest.body).toContain('Francia');
+    expect(interest.body).toContain('data-success-outside=""');
     expect(interest.body).toContain('plan=radar&amp;interval=annual');
     expect(interest.body).toContain('href="/pricing?plan=radar&amp;interval=annual#alta"');
     expect(interest.body).toContain('aria-current="true"');
@@ -194,14 +201,18 @@ describe('human homepage (English at /, Spanish at /es)', () => {
     });
     expect(teamOff.body).not.toContain('data-checkout="1"');
     expect(teamOff.body).toContain('href="/es/pricing?plan=team&amp;interval=monthly#alta"');
-    expect(teamOff.body).toContain('Save my interest');
-    expect(teamOff.body).not.toContain('not switched on yet');
+    expect(teamOff.body).toContain('Notify me when it opens');
+    expect(teamOff.body).toContain('Paid checkout is not enabled on this deployment yet');
+    expect(teamOff.body).toContain('Rest of the EU — coverage interest');
+    expect(teamOff.body).toContain('value="DE"');
+    expect(teamOff.body).toContain('Germany');
+    expect(teamOff.body).toContain('The live index currently covers Spain');
 
     const creemOff = await page('/es/pricing?plan=pro&interval=monthly', {
       creem: { enabled: false, apiKey: '', webhookSecret: '', productId: '', priceCents: 2900, plans },
     });
     expect(creemOff.body).not.toContain('data-checkout="1"');
-    expect(creemOff.body).toContain('Guardar mi interés');
+    expect(creemOff.body).toContain('Avisarme cuando se abra');
   });
 
   it('moves pay-per-call and the research brief onto /developers', async () => {

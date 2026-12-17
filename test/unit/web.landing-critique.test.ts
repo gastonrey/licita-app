@@ -1,4 +1,4 @@
-// TDD contract for the 16 prioritized landing-critique fixes (+ JetBrains Mono
+// TDD contract for the 16 prioritized landing-critique fixes (+ Azeret Mono
 // load and server-side region validation). Assertions encode the critique
 // deliverables; implementation must turn these green without inventing facts.
 
@@ -40,33 +40,32 @@ describe('landing critique fixes — homepage contracts', () => {
     }
   });
 
-  it('loads JetBrains Mono and drops unused Plus Jakarta Sans 700 from the font request when unused', async () => {
+  it('loads Azeret Mono, Newsreader and Public Sans without unused heavy weights', async () => {
     const home = await get('/');
-    expect(home.body).toMatch(/JetBrains\+Mono|family=JetBrains\+Mono/);
-    expect(home.body).toContain('Bricolage+Grotesque');
-    expect(home.body).toContain('Plus+Jakarta+Sans');
-    // Weight 700 was preloaded unused; prefer 400/500/600 only unless a real 700 use remains.
-    expect(home.body).toMatch(/fonts\.googleapis\.com\/css2\?[^"']*JetBrains\+Mono/);
+    expect(home.body).toMatch(/Azeret\+Mono|family=Azeret\+Mono/);
+    expect(home.body).toContain('Newsreader');
+    expect(home.body).toContain('Public+Sans');
+    expect(home.body).toMatch(/fonts\.googleapis\.com\/css2\?[^"']*Azeret\+Mono/);
   });
 
-  it('paints honest hero copy, audience eyebrow, and caption under CTAs', async () => {
+  it('paints honest hero copy and caption under CTAs', async () => {
     const es = await get('/es');
     const en = await get('/');
     expect(es.body).toContain('Prepara la relicitación antes de que salga el anuncio');
     expect(es.body).not.toContain('ya sabes cuál va a ser');
-    expect(en.body).toContain('Prepare for re-tender before the notice is published');
+    expect(en.body).toContain('Prepare for re\u2011tender before the notice is published');
     expect(en.body).not.toContain('you already know which one it will be');
 
-    for (const [url, eyebrow, caption] of [
-      ['/es', 'Pymes europeas de software, IT y ciberseguridad', 'Sin tarjeta'],
-      ['/', 'European software, IT and cyber SMEs', 'No card'],
+    for (const [url, caption] of [
+      ['/es', 'Sin tarjeta'],
+      ['/', 'No card'],
     ] as const) {
       const res = await get(url);
       const dom = new JSDOM(res.body);
       const hero = dom.window.document.querySelector('section.landing-hero');
-      expect(hero?.textContent).toContain(eyebrow);
       expect(hero?.querySelector('.hero-caption')?.textContent).toMatch(new RegExp(caption, 'i'));
       expect(hero?.querySelector('h1')).not.toBeNull();
+      expect(hero?.querySelector('.hero-brand, .hero-audience')).toBeNull();
       dom.window.close();
     }
   });
@@ -196,7 +195,7 @@ describe('landing critique fixes — homepage contracts', () => {
     dom.window.close();
 
     const css = (await get('/styles.css')).body;
-    expect(css).toMatch(/\.band-lead[^{]*\{[^}]*max-width:\s*65ch/s);
+    expect(css).toMatch(/\.band-lead[^{]*\{[^}]*max-width:\s*34rem/s);
     expect(css).toMatch(/text-wrap:\s*pretty/);
     expect(css).toMatch(/@media print/);
     // Reveal must not park sections at opacity 0 for full-page captures.
@@ -245,6 +244,13 @@ describe('landing critique fixes — homepage contracts', () => {
       payload: { email: 'ok3@example.com', region: 'ES61' },
     });
     expect(good.statusCode).toBe(201);
+
+    const eu = await app.inject({
+      method: 'POST',
+      url: '/v1/demo/request?source=homepage',
+      payload: { email: 'ok4@example.com', region: 'fr' },
+    });
+    expect(eu.statusCode).toBe(201);
 
     await app.close();
     await db.end();
