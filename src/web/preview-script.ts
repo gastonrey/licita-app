@@ -256,13 +256,16 @@ function bootRadar(root){
     return params;
   }
   function paramsFromUrl(){
-    return new URLSearchParams(location.search);
+    var params = new URLSearchParams(location.search);
+    if (!params.get('cpv')) params.set('cpv', '72');
+    if (!params.get('window_months')) params.set('window_months', '12');
+    return params;
   }
   function applyParams(params){
     if (!form) return;
     ['cpv','buyer','region','window_months'].forEach(function(key){
       var field = form.elements[key];
-      if (field) field.value = params.get(key) || (key === 'window_months' ? '12' : '');
+      if (field) field.value = params.get(key) || (key === 'cpv' ? '72' : key === 'window_months' ? '12' : '');
     });
   }
   function load(params, push){
