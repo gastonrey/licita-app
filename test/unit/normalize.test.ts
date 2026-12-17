@@ -45,6 +45,8 @@ describe('scalar helpers', () => {
     expect(isoDate('20260701')).toBe('2026-07-01');
     expect(isoDate(undefined)).toBeNull();
     expect(isoDate('nope')).toBeNull();
+    expect(isoDate('0026-10-27')).toBeNull(); // live PLACSP feed typo year
+    expect(isoDate('2026-02-30')).toBeNull();
   });
 
   it('firstLangValue prefers spa, then eng, then any', () => {
