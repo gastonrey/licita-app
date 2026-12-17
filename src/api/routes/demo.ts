@@ -11,35 +11,14 @@ import { dateStr, envelope, notFound, num, publicNoticeUrl, type RouteCtx, HttpE
 import { openWindowSql, renewalHorizonIso, SIGNAL_ORDER_SQL } from './renewals.js';
 import { z } from 'zod';
 import { notifyLeadAck, notifyNewLead } from '../../obs/notify.js';
+import { DEMO_REGION_CODE_SET } from '../../domain/regions.js';
 
-/** Autonomous-community NUTS prefixes accepted on the public signup form. */
-const DEMO_REGION_CODES = [
-  'ES11',
-  'ES12',
-  'ES13',
-  'ES21',
-  'ES22',
-  'ES23',
-  'ES24',
-  'ES30',
-  'ES41',
-  'ES42',
-  'ES43',
-  'ES51',
-  'ES52',
-  'ES53',
-  'ES61',
-  'ES62',
-  'ES63',
-  'ES64',
-  'ES70',
-] as const;
-
+/** Supported signup-partner NUTS codes (Spanish communities + EU countries). */
 const optionalRegion = z.preprocess((value) => {
   if (typeof value !== 'string') return value;
   const trimmed = value.trim();
   return trimmed === '' ? undefined : trimmed.toUpperCase();
-}, z.enum(DEMO_REGION_CODES).optional());
+}, z.string().refine((value) => DEMO_REGION_CODE_SET.has(value), 'region must be a supported NUTS region').optional());
 
 export const demoRequestSchema = z.object({
   email: z.string().trim().toLowerCase().email('invalid email'),

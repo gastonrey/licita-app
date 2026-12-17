@@ -328,6 +328,27 @@ function relicitaApplyPlan(){
   note.hidden = !text;
   note.textContent = text;
 }
+function relicitaNextMondayLabel(){
+  var d=new Date();
+  var day=d.getDay();
+  var add=day===1?7:(8-day)%7||7;
+  d.setDate(d.getDate()+add);
+  try{return new Intl.DateTimeFormat(document.documentElement.lang||'es',{dateStyle:'medium'}).format(d);}catch(e){return d.toISOString().slice(0,10);}
+}
+function relicitaCpvText(value){
+  return value==='72'||value==='48'?value:'48/72';
+}
+function relicitaFormatMessage(template, f, email){
+  var region='';
+  if(f.region && f.region.value && f.region.selectedIndex>=0){
+    region=String(f.region.options[f.region.selectedIndex].textContent||'').trim();
+  }
+  return String(template||'')
+    .split('{email}').join(email||'')
+    .split('{cpv}').join(relicitaCpvText(f.cpv?f.cpv.value:''))
+    .split('{date}').join(relicitaNextMondayLabel())
+    .split('{region}').join(region);
+}
 function bindExtraSignups(){
   document.querySelectorAll('form[data-signup-source]').forEach(function(f){
     f.addEventListener('submit', function(e){
@@ -345,14 +366,27 @@ function bindExtraSignups(){
         done();
       }
       function registerInterest(){
+        var email = String((f.email && f.email.value) || '').trim();
         var url = '/v1/demo/request?source=' + encodeURIComponent(f.dataset.signupSource || 'signup')
           + '&cpv=' + encodeURIComponent(f.cpv ? f.cpv.value : '')
           + '&region=' + encodeURIComponent(f.region ? f.region.value : '')
           + '&plan=' + encodeURIComponent(f.plan ? f.plan.value : '');
         if (f.interval && f.interval.value) url += '&interval=' + encodeURIComponent(f.interval.value);
-        return fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: f.email.value }) })
+        return fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: email }) })
           .then(function(r){ if (!r.ok) return r.json().catch(function(){ return {}; }).then(function(body){ var msg = r.status === 400 ? (f.dataset.error || 'Error') : ((body.error && (body.error.hint || body.error.message)) || f.dataset.error || 'Error'); throw new Error(msg); }); return r.json(); })
-          .then(function(){ if (m) { m.dataset.tone = 'ok'; m.textContent = f.dataset.success || ''; } f.reset(); relicitaApplyPlan(); done(); })
+          .then(function(){
+            if (m) {
+              var success = f.dataset.success || '';
+              if (f.dataset.successOutside && f.region && f.region.value && String(f.region.value).toUpperCase().indexOf('ES') !== 0) {
+                success = f.dataset.successOutside;
+              }
+              m.dataset.tone = 'ok';
+              m.textContent = relicitaFormatMessage(success, f, email);
+            }
+            f.reset();
+            relicitaApplyPlan();
+            done();
+          })
           .catch(fail);
       }
       if (f.dataset.creditPack === '1') {
@@ -507,18 +541,6 @@ if(sample&&!sample.hidden)bootDemoSample(sample);
     var err=document.getElementById(input.id+'-error');
     if(err){err.hidden=false;err.textContent=text;}
   }
-  function nextMondayLabel(){
-    var d=new Date();
-    var day=d.getDay();
-    var add=day===1?7:(8-day)%7||7;
-    d.setDate(d.getDate()+add);
-    try{return new Intl.DateTimeFormat(document.documentElement.lang||'es',{dateStyle:'medium'}).format(d);}catch(e){return d.toISOString().slice(0,10);}
-  }
-  function cpvLabel(){
-    var v=form.cpv&&form.cpv.value;
-    if(v==='72'||v==='48')return v;
-    return '48/72';
-  }
   form.addEventListener('submit',async function(e){
     e.preventDefault();
     var b=form.querySelector('button[type=submit]');
@@ -536,7 +558,7 @@ if(sample&&!sample.hidden)bootDemoSample(sample);
     }
     try{
       var payload={email:email,region:form.region?form.region.value:'',cpv:form.cpv?form.cpv.value:''};
-      var r=await fetch('/v1/demo/request?source=homepage&plan='+encodeURIComponent(form.plan?form.plan.value:''),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});
+      var r=await fetch('/v1/demo/request?source=homepage&plan='+encodeURIComponent(form.plan?form.plan.value:'')+'&cpv='+encodeURIComponent(form.cpv?form.cpv.value:'')+'&region='+encodeURIComponent(form.region?form.region.value:''),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});
       if(!r.ok){
         var body=await r.json().catch(function(){return {};});
         var fieldMsg='';
@@ -548,10 +570,9 @@ if(sample&&!sample.hidden)bootDemoSample(sample);
         } else fieldMsg=(body.error&&(body.error.hint||body.error.message))||form.dataset.error||'Error';
         throw new Error(fieldMsg);
       }
-      var detail=(form.dataset.success||'')
-        .replace('{email}', email)
-        .replace('{cpv}', cpvLabel())
-        .replace('{date}', nextMondayLabel());
+      var successTemplate=form.dataset.success||'';
+      if(form.dataset.successOutside && form.region && form.region.value && String(form.region.value).toUpperCase().indexOf('ES')!==0) successTemplate=form.dataset.successOutside;
+      var detail=relicitaFormatMessage(successTemplate, form, email);
       if(shell){
         shell.innerHTML='<div class="signup-success" role="status"><p class="cta-message" data-tone="ok">'+relicitaEsc(detail)+'</p></div>';
       } else if(msg){

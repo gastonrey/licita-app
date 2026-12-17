@@ -1035,6 +1035,14 @@ label {
   color: var(--color-foreground-light);
   margin-bottom: 0.375rem;
 }
+.field-hint {
+  margin: 0.35rem 0 0;
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  color: var(--color-muted);
+  max-width: 34rem;
+}
+.cta-section .field-hint { color: rgba(214, 228, 248, 0.72); }
 
 /* ========================================================================
    CTA BAND (#alta) — FULL-BLEED OBSIDIAN ON HOME, FRAMED BLOCK ON SUBPAGES

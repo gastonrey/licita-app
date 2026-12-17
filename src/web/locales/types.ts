@@ -129,6 +129,10 @@ export interface Locale {
       cpvBoth: string;
       regionPlaceholder: string;
       regionAny: string;
+      regionGroupSpain: string;
+      regionGroupEu: string;
+      regionNote: string;
+      successOutside: string;
       pending: string;
       error: string;
       emailError: string;
@@ -339,6 +343,7 @@ export interface Locale {
     chosenRadar: string;
     chosenPro: string;
     chosenTeam: string;
+    interestSuccess: string;
     payRadarMonthly: string;
     payRadarAnnual: string;
     payProMonthly: string;

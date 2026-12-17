@@ -6,6 +6,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { CREDIT_PACKS, ENDPOINT_PRICES, type CreditPack } from '../domain/types.js';
 import { formatPublicEur, PUBLIC_PLAN_EUR } from '../domain/public-plans.js';
+import { SIGNUP_REGION_OPTIONS } from '../domain/regions.js';
 import { absoluteUrl, type AppConfig } from '../config.js';
 import { creditPackProductId, planProductId, type CreemInterval } from '../pay/creem.js';
 import { registerDevFaucet } from '../pay/devProvider.js';
@@ -544,29 +545,6 @@ ${chooser}
 <p class="pricing-note">${t(l, opts.landing ? 'plans.vatLanding' : 'plans.vat')}</p>`;
 }
 
-const REGION_OPTIONS: ReadonlyArray<{ code: string; es: string; en: string }> = [
-  { code: '', es: 'Toda España / UE', en: 'All Spain / EU' },
-  { code: 'ES11', es: 'Galicia', en: 'Galicia' },
-  { code: 'ES12', es: 'Asturias', en: 'Asturias' },
-  { code: 'ES13', es: 'Cantabria', en: 'Cantabria' },
-  { code: 'ES21', es: 'País Vasco', en: 'Basque Country' },
-  { code: 'ES22', es: 'Navarra', en: 'Navarre' },
-  { code: 'ES23', es: 'La Rioja', en: 'La Rioja' },
-  { code: 'ES24', es: 'Aragón', en: 'Aragon' },
-  { code: 'ES30', es: 'Madrid', en: 'Madrid' },
-  { code: 'ES41', es: 'Castilla y León', en: 'Castile and León' },
-  { code: 'ES42', es: 'Castilla-La Mancha', en: 'Castile-La Mancha' },
-  { code: 'ES43', es: 'Extremadura', en: 'Extremadura' },
-  { code: 'ES51', es: 'Cataluña', en: 'Catalonia' },
-  { code: 'ES52', es: 'Comunitat Valenciana', en: 'Valencian Community' },
-  { code: 'ES53', es: 'Illes Balears', en: 'Balearic Islands' },
-  { code: 'ES61', es: 'Andalucía', en: 'Andalusia' },
-  { code: 'ES62', es: 'Murcia', en: 'Murcia' },
-  { code: 'ES63', es: 'Ceuta', en: 'Ceuta' },
-  { code: 'ES64', es: 'Melilla', en: 'Melilla' },
-  { code: 'ES70', es: 'Canarias', en: 'Canary Islands' },
-];
-
 function signupForm(
   locale: LocaleCode,
   opts: {
@@ -583,14 +561,27 @@ function signupForm(
   const extra = opts.source === 'homepage' ? '' : ` data-signup-source="${opts.source}"`;
   const messageAttr = opts.source === 'homepage' ? '' : ' data-signup-message="1"';
   const checkoutAttr = opts.checkout ? ' data-checkout="1"' : '';
+  const isPlanInterest = Boolean(opts.plan && opts.plan !== 'free' && !opts.checkout);
   const buttonKey = opts.checkout ? 'plans.payCta' : opts.plan ? 'plans.interestCta' : 'home.ctaDemo.submit';
-  const regionOptions = REGION_OPTIONS.map((opt) => {
-    const text = opt.code ? (l === 'en' ? opt.en : opt.es) : t(l, 'home.signupExtra.regionAny');
-    return `<option value="${escapeAttr(opt.code)}">${text}</option>`;
-  }).join('');
+  const regionOption = (opt: (typeof SIGNUP_REGION_OPTIONS)[number]) =>
+    `<option value="${escapeAttr(opt.code)}">${escapeAttr(l === 'en' ? opt.en : opt.es)}</option>`;
+  const spainOptions = SIGNUP_REGION_OPTIONS.filter((opt) => opt.group === 'spain').map(regionOption).join('');
+  const euOptions = SIGNUP_REGION_OPTIONS.filter((opt) => opt.group === 'eu').map(regionOption).join('');
+  const regionOptions = [
+    `<option value="">${t(l, 'home.signupExtra.regionAny')}</option>`,
+    `<optgroup label="${escapeAttr(t(l, 'home.signupExtra.regionGroupSpain'))}">${spainOptions}</optgroup>`,
+    `<optgroup label="${escapeAttr(t(l, 'home.signupExtra.regionGroupEu'))}">${euOptions}</optgroup>`,
+  ].join('');
+  const successTemplate = isPlanInterest
+    ? t(l, 'plans.interestSuccess', { plan: t(l, `plans.${opts.plan}.name`), email: '{email}' })
+    : t(l, 'home.ctaDemo.successDetail', { email: '{email}', cpv: '{cpv}', date: '{date}' });
+  const successOutsideTemplate = isPlanInterest
+    ? ''
+    : t(l, 'home.signupExtra.successOutside', { email: '{email}', region: '{region}' });
   return `<form id="${opts.id}" class="cta-form signup-form" method="post" action="/v1/demo/request"${extra}${checkoutAttr}
  data-pending="${escapeAttr(t(l, 'home.signupExtra.pending'))}"
- data-success="${escapeAttr(t(l, 'home.ctaDemo.successDetail', { email: '{email}', cpv: '{cpv}', date: '{date}' }))}"
+ data-success="${escapeAttr(successTemplate)}"
+ data-success-outside="${escapeAttr(successOutsideTemplate)}"
  data-success-fallback="${escapeAttr(t(l, 'home.ctaDemo.success'))}"
  data-error="${escapeAttr(t(l, 'home.signupExtra.error'))}"
  data-email-error="${escapeAttr(t(l, 'home.signupExtra.emailError'))}"
@@ -619,6 +610,7 @@ ${regionOptions}
 <p id="${prefix}-region-error" class="field-error" hidden></p>
 </div>
 </div>
+<p class="field-hint">${t(l, 'home.signupExtra.regionNote')}</p>
 ${opts.plan ? `<input type="hidden" name="plan" value="${escapeAttr(opts.plan)}">` : '<input type="hidden" name="plan" value="">'}
 <input type="hidden" name="interval" value="${opts.interval ?? 'monthly'}">
 <button class="btn btn-lg" type="submit">${t(l, buttonKey)}</button>

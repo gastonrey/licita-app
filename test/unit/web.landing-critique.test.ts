@@ -245,6 +245,13 @@ describe('landing critique fixes — homepage contracts', () => {
     });
     expect(good.statusCode).toBe(201);
 
+    const eu = await app.inject({
+      method: 'POST',
+      url: '/v1/demo/request?source=homepage',
+      payload: { email: 'ok4@example.com', region: 'fr' },
+    });
+    expect(eu.statusCode).toBe(201);
+
     await app.close();
     await db.end();
   });

@@ -102,6 +102,55 @@ describe('forms, inputs, selects, buttons, and radar control row — UX/UI contr
     }
   });
 
+  it('formats plan-interest and weekly radar success messages with real values and EU coverage interest', async () => {
+    const makeDom = (html: string, url: string) =>
+      new JSDOM(html, {
+        url,
+        runScripts: 'dangerously',
+        pretendToBeVisual: true,
+        beforeParse(window) {
+          (window as unknown as { fetch: unknown }).fetch = async () => ({
+            ok: true,
+            status: 201,
+            json: async () => ({ ok: true }),
+          });
+        },
+      });
+
+    const planPage = await get('/es/pricing?plan=radar&interval=annual');
+    const planDom = makeDom(planPage.body, 'http://localhost/es/pricing?plan=radar&interval=annual');
+    const planForm = planDom.window.document.getElementById('plan-signup') as HTMLFormElement;
+    const planEmail = planForm.querySelector('input[name="email"]') as HTMLInputElement;
+    planEmail.value = 'buyer@example.com';
+    Object.defineProperty(planForm, 'email', { value: planEmail, configurable: true });
+    planForm.dispatchEvent(new planDom.window.Event('submit', { bubbles: true, cancelable: true }));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    const planMsg = planDom.window.document.getElementById('plan-message')?.textContent ?? '';
+    expect(planMsg).toContain('buyer@example.com');
+    expect(planMsg).toContain('Radar');
+    expect(planMsg).not.toContain('{');
+    planDom.window.close();
+
+    const homePage = await get('/es');
+    const homeDom = makeDom(homePage.body, 'http://localhost/es');
+    const homeForm = homeDom.window.document.getElementById('demo-request') as HTMLFormElement;
+    const homeEmail = homeForm.querySelector('input[name="email"]') as HTMLInputElement;
+    const homeRegion = homeForm.querySelector('select[name="region"]') as HTMLSelectElement;
+    const homeCpv = homeForm.querySelector('select[name="cpv"]') as HTMLSelectElement;
+    homeEmail.value = 'home@example.com';
+    homeRegion.value = 'FR';
+    Object.defineProperty(homeForm, 'email', { value: homeEmail, configurable: true });
+    Object.defineProperty(homeForm, 'region', { value: homeRegion, configurable: true });
+    Object.defineProperty(homeForm, 'cpv', { value: homeCpv, configurable: true });
+    homeForm.dispatchEvent(new homeDom.window.Event('submit', { bubbles: true, cancelable: true }));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    const homeSuccess = homeDom.window.document.querySelector('.signup-success')?.textContent ?? '';
+    expect(homeSuccess).toContain('home@example.com');
+    expect(homeSuccess).toContain('Francia');
+    expect(homeSuccess).not.toContain('{');
+    homeDom.window.close();
+  });
+
   it('styles pricing interval toggles as a non-wrapping structured segmented control and prevents numeric table wrap', async () => {
     const css = (await get('/styles.css')).body;
     expect(css).toMatch(/\.plan-intervals\s*\{[^}]*display:\s*grid;/s);

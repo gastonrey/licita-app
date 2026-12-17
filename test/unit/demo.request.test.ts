@@ -68,6 +68,8 @@ describe('demo request capture', () => {
 
   it('normalizes the email and attributes the source with precedence', () => {
     expect(demoRequestSchema.parse({ email: ' A@B.com ' })).toEqual({ email: 'a@b.com' });
+    expect(demoRequestSchema.parse({ email: 'a@b.com', region: ' fr ' })).toEqual({ email: 'a@b.com', region: 'FR' });
+    expect(demoRequestSchema.safeParse({ email: 'a@b.com', region: 'zzzzz' }).success).toBe(false);
     expect(channelFor({ source: ' homepage ' }, 'https://example.test')).toBe('homepage');
     expect(channelFor({}, 'https://example.test')).toBe('web');
     expect(channelFor({}, undefined)).toBe('direct');
