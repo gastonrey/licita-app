@@ -1,6 +1,6 @@
 // registerWeb(app, config) — discovery surfaces (SPEC §7): /, /docs, /pricing,
 // /llms.txt, /robots.txt, the MCP server card and the dev faucet. Plain
-// semantic HTML. Customer-facing brand is "Relicita". The MCP server id stays "licita".
+// semantic HTML. Customer-facing brand is "EU Tenders AI". The MCP server id stays "licita".
 // /openapi.json is served by src/api/server.ts (W2); we only link to it.
 
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -10,7 +10,7 @@ import { absoluteUrl, type AppConfig } from '../config.js';
 import { creditPackProductId, planProductId, type CreemInterval } from '../pay/creem.js';
 import { registerDevFaucet } from '../pay/devProvider.js';
 import { HUMAN_CSS } from './site.css.js';
-import { t, href, otherLocale, languageName, type LocaleCode } from './i18n.js';
+import { t, href, otherLocale, languageName, bareHumanPath, type LocaleCode } from './i18n.js';
 import type { TrustPageSlug } from './locales/types.js';
 import { homeScript, radarScript, signupScript } from './preview-script.js';
 import { OG_PNG } from './og-image.js';
@@ -72,14 +72,9 @@ function pageMeta(
   opts: { singleLocale?: boolean } = {},
 ): string {
   const url = escapeAttr(absoluteUrl(config.baseUrl, path));
-  const esHref = absoluteUrl(
-    config.baseUrl,
-    locale === 'es' ? path : path === '/en' ? '/' : path.replace(/^\/en(?=\/|$)/, '') || '/',
-  );
-  const enHref = absoluteUrl(
-    config.baseUrl,
-    locale === 'en' ? path : path === '/' ? '/en' : `/en${path}`,
-  );
+  const bare = bareHumanPath(path);
+  const enHref = absoluteUrl(config.baseUrl, bare);
+  const esHref = absoluteUrl(config.baseUrl, href('es', bare));
   const lines = [`<link rel="canonical" href="${url}">`];
   if (!opts.singleLocale) {
     lines.push(
@@ -93,13 +88,13 @@ function pageMeta(
     lines.push(`<meta property="og:locale:alternate" content="${locale === 'es' ? 'en_US' : 'es_ES'}">`);
   }
   const desc = escapeAttr(description ?? SITE_DESCRIPTION);
-  const socialTitle = escapeAttr(`${title} — Relicita`);
+  const socialTitle = escapeAttr(`${title} — EU Tenders AI`);
   const ogPath = resolveOgImagePath(path);
   const image = escapeAttr(absoluteUrl(config.baseUrl, ogPath));
   const imageAlt = escapeAttr(ogImageAltForPath(path));
   lines.push(
     '<meta property="og:type" content="website">',
-    '<meta property="og:site_name" content="Relicita">',
+    '<meta property="og:site_name" content="EU Tenders AI">',
     `<meta property="og:title" content="${socialTitle}">`,
     `<meta property="og:description" content="${desc}">`,
     `<meta property="og:url" content="${url}">`,
@@ -146,7 +141,7 @@ function page(
       : [
           {
             '@type': 'WebSite',
-            name: 'Relicita',
+            name: 'EU Tenders AI',
             inLanguage: locale,
             description: opts.description ?? t(locale, 'jsonLd.description'),
           },
@@ -167,8 +162,8 @@ ${opts.noindex ? '<meta name="robots" content="noindex">' : ''}
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=optional">
 ${meta}
 ${jsonLd}
-<title>${title} — Relicita</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect width='24' height='24' rx='4' fill='%23081224'/%3E%3Cpath d='M4 18A11 11 0 0 1 18 4' stroke='%23FFFFFF' stroke-width='2.2'/%3E%3Cpath d='M8.5 18A6.5 6.5 0 0 1 18 8.5' stroke='%230B5FFF' stroke-width='2.2'/%3E%3Ccircle cx='17.5' cy='17.5' r='2.6' fill='%230B5FFF'/%3E%3C/svg%3E">
+<title>${title} — EU Tenders AI</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23081224'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='Arial,sans-serif' font-size='13' font-weight='700' fill='%23FFFFFF'%3EEU%3C/text%3E%3Ccircle cx='25' cy='25' r='3.2' fill='%230B5FFF'/%3E%3C/svg%3E">
 <style>${CSS}</style>
 </head>
 <body${bodyAttr}>
@@ -191,15 +186,15 @@ const BRAND_MARK_SVG = `<svg class="brand-mark" width="22" height="22" viewBox="
 function nav(locale: LocaleCode, path: string, withSwitch: boolean, search = ''): string {
   const l = locale;
   const target = otherLocale(l);
-  const switchPath =
-    l === 'en' ? (path === '/en' ? '/' : path.replace(/^\/en(?=\/|$)/, '') || '/') : href('en', path);
+  const bare = bareHumanPath(path);
+  const switchPath = l === 'en' ? href('es', bare) : bare;
   const switchHref = escapeAttr(`${switchPath}${search}`);
   const switcher = withSwitch
     ? `\n<a class="lang-switch" lang="${target}" hreflang="${target}" href="${switchHref}">${languageName(target)}</a>`
     : '';
   const homePath = href(l, '/');
   const normalized = path.split('?')[0] || '/';
-  const onHome = normalized === '/' || normalized === '/en' || normalized === homePath;
+  const onHome = normalized === '/' || normalized === '/es' || normalized === homePath;
   const homeCurrent = onHome ? ' aria-current="page"' : '';
   return `<a class="skip-link" href="#main-content">${t(l, 'nav.skipToContent')}</a>
 <header class="site-header">
@@ -326,6 +321,7 @@ function footer(locale: LocaleCode): string {
   <div class="footer-col">
     <h3>${t(l, 'footer.company')}</h3>
     <ul>
+      <li><a href="${href(l, '/about')}">${t(l, 'footer.about')}</a></li>
       <li><a href="${href(l, '/methodology')}">${t(l, 'footer.methodology')}</a></li>
       <li><a href="${href(l, '/security')}">${t(l, 'footer.security')}</a></li>
       <li><a href="${href(l, '/privacy')}">${t(l, 'footer.privacy')}</a></li>
@@ -346,6 +342,7 @@ function footer(locale: LocaleCode): string {
   <span>${t(l, 'footer.provenance')}</span>
   <span class="footer-machine"><a href="${href(l, '/llms.txt')}">llms.txt</a> · <a href="${href(l, '/llms-full.txt')}">llms-full.txt</a> · <a href="${href(l, '/openapi.json')}">OpenAPI</a> · <a href="${href(l, '/v1/pricing')}">/v1/pricing</a></span>
 </div>
+<p class="footer-disclaimer">${t(l, 'footer.disclaimer')}</p>
 </footer>`;
 }
 
@@ -698,8 +695,8 @@ function heroHorizonSvg(locale: LocaleCode): string {
   <text class="hero-svg-label" x="386" y="102" fill="#475569" font-family="'JetBrains Mono', monospace" font-size="12">${frameworkLabel}</text>
 
   <polyline points="424,244 550,244 570,196" stroke="#0B5FFF" stroke-opacity="0.42" stroke-width="1" stroke-dasharray="3 3" fill="none"/>
-  <text class="hero-svg-label" x="576" y="188" fill="#0B1324" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="600">CPV 48</text>
-  <text class="hero-svg-label" x="576" y="205" fill="#475569" font-family="'JetBrains Mono', monospace" font-size="12">PLACSP</text>
+  <text class="hero-svg-label" x="576" y="188" fill="#0B1324" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="600">CPV 48 · TED</text>
+  <text class="hero-svg-label" x="576" y="205" fill="#475569" font-family="'JetBrains Mono', monospace" font-size="12">${l === 'es' ? 'Índice de España' : 'Spain index'}</text>
 
   <text class="hero-svg-label" x="48" y="38" fill="#475569" font-family="'JetBrains Mono', monospace" font-size="12.5" font-weight="600" letter-spacing="0.08em">${windowLabel}</text>
 
@@ -717,7 +714,7 @@ function heroHorizonSvg(locale: LocaleCode): string {
 </svg>
 <ul class="hero-visual-legend" aria-hidden="true">
   <li><strong>CPV 72 · TED</strong> — ${escapeXml(t(l, 'home.heroVisual.frameworkLabel'))}</li>
-  <li><strong>CPV 48</strong> — PLACSP</li>
+  <li><strong>CPV 48 · TED</strong> — ${l === 'es' ? 'Índice de España' : 'Spain index'}</li>
   <li>${escapeXml(t(l, 'home.heroVisual.axisWindow'))} → ${escapeXml(t(l, 'home.heroVisual.axisTender'))}</li>
 </ul>
 </figure>`;
@@ -945,7 +942,7 @@ function docsPage(config: AppConfig): string {
     'en',
     'Tender API docs: prepaid credits, MCP and discovery',
     `
-<h1>Docs — Relicita</h1>
+<h1>Docs — EU Tenders AI</h1>
 
 <h2>Discovery order (for agents)</h2>
 <ol>
@@ -979,7 +976,7 @@ exposes <code>meta.provenance</code> (deduped <code>{ source, source_ref }</code
 <h2>Demo — GET /v1/demo</h2>
 <p>Free, zero-cost sample of what the paid API returns: the single most recent tender and the single
 most recent renewal signal, each under an explicit <code>sample: true</code> marker, plus the list of
-currently priced endpoints. Values are real rows — never fabricated. Use it to validate Relicita data
+currently priced endpoints. Values are real rows — never fabricated. Use it to validate EU Tenders AI data
 before paying.</p>
 
 <h2>Payment flow — prepaid credits by card (Creem)</h2>
@@ -1017,7 +1014,7 @@ Creem calls <code>POST /v1/creem/webhook</code> (signature-verified) and the acc
 <code>kind=creem</code> for 30 days. The subscriber's API key (<code>lct_...</code>) is generated
 and emailed to the checkout email right after payment — send it as <code>x-client-key</code> to consume
 credits, which are purchased separately with the credit packs above.</p>
-<p class="muted">Creem handles the payment itself; Relicita never sees a card number.</p>`
+<p class="muted">Creem handles the payment itself; EU Tenders AI never sees a card number.</p>`
     : `<p class="muted">Creem billing is <strong>not enabled</strong> on this deployment
 (<code>CREEM_ENABLED=false</code>), so no card checkout is advertised here and
 <code>/v1/creem/*</code> answers <code>404</code>.</p>`
@@ -1061,6 +1058,7 @@ the available prepaid credit packs and the card checkout flow.</li>
 <a href="/.well-known/mcp/server-card.json">/.well-known/mcp/server-card.json</a>: identity,
 streamable-HTTP transport URL and the 11 tools with descriptions and input schemas, for directory crawlers that prefer
 a static card over a live scan.</li>
+
 </ul>
 
 <h2>Conventions</h2>
@@ -1077,7 +1075,7 @@ probabilities. Each signal exposes its full evidence in <code>basis</code>.</li>
       config,
       path: '/docs',
       description:
-        'How to call the Relicita tender API: discovery order, prepaid credits by card via Creem, MCP tools and response conventions.',
+        'How to call the EU Tenders AI tender API: discovery order, prepaid credits by card via Creem, MCP tools and response conventions.',
       switcher: false,
     },
   );
@@ -1220,14 +1218,16 @@ function llmsTxt(config: AppConfig): string {
   const lines = Object.entries(ENDPOINT_PRICES)
     .map(([endpoint, price]) => `- ${endpoint} — ${price === '0.00' ? 'free' : `$${price}/call`}`)
     .join('\n');
-  return `# Relicita — public procurement intelligence for AI agents
+  return `# EU Tenders AI — public procurement intelligence for AI agents
 
 ## Overview
-Relicita (machine id: licita) answers the questions an agent needs to act on EU public procurement: recent tenders,
+EU Tenders AI (machine id: licita) answers the questions an agent needs to act on EU public procurement: recent tenders,
 renewal/re-tender signals, company opportunities and active buyer activity. It sells decisions and
 intelligence, not raw data: every finding carries evidence, a confidence label (low|medium|high) and
-provenance (source + source_ref + upstream url). Data: TED (Tenders Electronic Daily) award notices
-(live, default) plus PLACSP when PLACSP ingestion is enabled. Nulls are never fabricated.
+provenance (source + source_ref + upstream url). TED (Tenders Electronic Daily) is the primary EU source
+(live, default). The TED harvest currently keeps buyer-country Spain. PLACSP is an optional Spanish
+national source when PLACSP ingestion is enabled. Nulls are never fabricated. This service does not
+claim coverage of every EU member state.
 
 ## Try it — POST /v1/research (paid from prepaid credits; current mode: ${config.paymentsMode})
 POST /v1/research  {"query": "health sector IT services", "limit": 5}
@@ -1286,6 +1286,7 @@ ${lines}
 - /llms.txt (this file), /llms-full.txt (expanded human/citation index; additive), /openapi.json
   (OpenAPI 3.1), /v1/pricing (machine-readable price ladder + payment flow), /docs (human docs),
   /pricing (price table), /mcp (MCP endpoint), /.well-known/mcp/server-card.json (MCP server card)
+
 - Use cases: /use-cases (index) and /use-cases/tender-intelligence, /use-cases/company-research,
   /use-cases/buyer-intelligence, /use-cases/renewals-forecasting — agent missions with the exact
   endpoints, costs and real response shapes.
@@ -1316,9 +1317,9 @@ ${lines}
 /** Expanded citation/discovery index. Additive to /llms.txt — does not replace it. */
 function llmsFullTxt(config: AppConfig): string {
   const base = absoluteUrl(config.baseUrl, '/');
-  return `# Relicita — expanded discovery index (llms-full.txt)
+  return `# EU Tenders AI — expanded discovery index (llms-full.txt)
 
-Product brand: Relicita. Machine id: licita. Public host remains the configured BASE_URL
+Product brand: EU Tenders AI. Machine id: licita. Public host remains the configured BASE_URL
 (currently eutendersai.com in production). This file is an additive map for agents and
 answer engines. Prefer /llms.txt for payment, MCP tools, and response-envelope contracts.
 
@@ -1327,6 +1328,7 @@ answer engines. Prefer /llms.txt for payment, MCP tools, and response-envelope c
 
 ## Human docs and trust
 - ${absoluteUrl(config.baseUrl, '/docs')} — developer docs (English, single-locale)
+- ${absoluteUrl(config.baseUrl, '/about')} — product identity and independence disclaimer
 - ${absoluteUrl(config.baseUrl, '/methodology')} — deterministic renewals + confidence honesty
 - ${absoluteUrl(config.baseUrl, '/security')} — security posture (no invented certifications)
 - ${absoluteUrl(config.baseUrl, '/privacy')} · ${absoluteUrl(config.baseUrl, '/terms')} · ${absoluteUrl(config.baseUrl, '/status')}
@@ -1363,7 +1365,7 @@ Site root: ${base}
 }
 
 function robotsTxt(config: AppConfig): string {
-  return `# Relicita robots.txt
+  return `# EU Tenders AI robots.txt
 # AI crawlers (GPTBot, Google-Extended, ClaudeBot, and similar): open by default.
 # No Restrict / Disallow stanzas for those agents until an explicit product decision.
 # Operator UI stays out of the index via Disallow + page-level noindex.
@@ -1381,7 +1383,7 @@ function securityTxt(config: AppConfig): string {
   expires.setUTCFullYear(expires.getUTCFullYear() + 1);
   return `Contact: mailto:${CONTACT_EMAIL}
 Policy: ${absoluteUrl(config.baseUrl, '/security')}
-Preferred-Languages: es, en
+Preferred-Languages: en, es
 Canonical: ${absoluteUrl(config.baseUrl, '/.well-known/security.txt')}
 Expires: ${expires.toISOString()}
 `;
@@ -1736,7 +1738,7 @@ ${tail}`,
   );
 }
 
-const TRUST_SLUGS: TrustPageSlug[] = ['methodology', 'security', 'privacy', 'terms', 'status'];
+const TRUST_SLUGS: TrustPageSlug[] = ['about', 'methodology', 'security', 'privacy', 'terms', 'status'];
 
 function trustPage(config: AppConfig, locale: LocaleCode, slug: TrustPageSlug): string {
   const l = locale;
@@ -1764,7 +1766,7 @@ function serverCard(config: AppConfig): Record<string, unknown> {
     schemaVersion: '2025-12-11',
     name: 'licita',
     description:
-      'Relicita — public procurement intelligence for AI agents: EU tenders, renewal signals, company opportunities and buyer activity. Pay per call from prepaid credits bought by card via Creem. Machine id: licita.',
+      'EU Tenders AI — public procurement intelligence for AI agents: TED as the primary EU source, renewal signals, company opportunities and buyer activity. The live index currently covers TED buyers in Spain. Pay per call from prepaid credits bought by card via Creem. Machine id: licita.',
     url: absoluteUrl(config.apiBaseUrl ?? config.baseUrl, '/mcp'),
     transports: ['streamable-http'],
     tools: SERVER_CARD_TOOLS,
@@ -1838,8 +1840,8 @@ function guidePrioritizePage(config: AppConfig, locale: LocaleCode): string {
 /**
  * Sitemap (spec DR3 + R3): every human pair contributes its own <url> carrying
  * es | en | x-default xhtml:link alternates; /docs is single-locale and emits a
- * bare <loc> entry with no alternates. No /es URLs ever appear. Alternate hrefs
- * are derived from config.baseUrl (root-relative fallback in dev/test).
+ * bare <loc> entry with no alternates. English locs are unprefixed; Spanish locs
+ * are /es-prefixed. Alternate hrefs are derived from config.baseUrl.
  */
 function sitemapUrlEntry(loc: string, alternates?: { es: string; en: string; def: string }): string {
   const links = alternates
@@ -1858,11 +1860,11 @@ function sitemapXml(config: AppConfig): string {
   const def = absoluteUrl(config.baseUrl, '/');
   const entries = human
     .flatMap((path) => {
-      const es = absoluteUrl(config.baseUrl, path);
-      const en = absoluteUrl(config.baseUrl, path === '/' ? '/en' : `/en${path}`);
+      const en = absoluteUrl(config.baseUrl, path);
+      const es = absoluteUrl(config.baseUrl, path === '/' ? '/es' : `/es${path}`);
       const alternates = { es, en, def };
-      // ES + EN each get their own <loc> (P1 discoverability) with shared hreflang pair.
-      return [sitemapUrlEntry(es, alternates), sitemapUrlEntry(en, alternates)];
+      // EN + ES each get their own <loc> with a shared hreflang pair.
+      return [sitemapUrlEntry(en, alternates), sitemapUrlEntry(es, alternates)];
     })
     .join('\n');
   const docs = sitemapUrlEntry(absoluteUrl(config.baseUrl, '/docs'));
@@ -1875,7 +1877,7 @@ ${docs}
 }
 
 /**
- * Locale-aware HTML 404 (spec R4/M2): es at root, en under /en. noindex (never
+ * Locale-aware HTML 404: English by default, Spanish under /es. noindex (never
  * index an error page), no canonical/hreflang/OG — informational head only.
  */
 export function renderWeb404(_config: AppConfig, locale: LocaleCode): string {
@@ -2028,74 +2030,87 @@ ${radarScript()}`,
 }
 
 /**
- * Register web discovery surfaces: bilingual human pages (ES at root, EN under
- * `/en`), /docs (EN root, single-locale), /styles.css, /llms.txt,
+ * Register web discovery surfaces: bilingual human pages (English at root,
+ * Spanish under `/es`), /docs (English, single-locale), /styles.css, /llms.txt,
  * /.well-known/mcp/server-card.json, /robots.txt, /sitemap.xml — all free —
- * plus the dev faucet (POST /v1/dev-faucet).
+ * plus the dev faucet (POST /v1/dev-faucet). Legacy `/en` URLs 301 to English.
  */
 export function registerWeb(app: FastifyInstance, config: AppConfig): void {
   const demoStatus = (req: FastifyRequest) => (req.query as { demo?: string }).demo === 'success';
   const notFound = (locale: LocaleCode) => renderWeb404(config, locale);
+  const redirectLegacyEn = (req: FastifyRequest, reply: { redirect: (url: string, code: number) => unknown }) => {
+    const raw = req.url ?? '/en';
+    const qIndex = raw.indexOf('?');
+    const path = qIndex === -1 ? raw : raw.slice(0, qIndex);
+    const query = qIndex === -1 ? '' : raw.slice(qIndex);
+    const target = path === '/en' || path === '/en/' ? '/' : path.replace(/^\/en(?=\/|$)/, '') || '/';
+    return reply.redirect(`${target}${query}`, 301);
+  };
 
-  app.get('/', async (req, reply) => reply.type('text/html; charset=utf-8').send(homePage(config, 'es', demoStatus(req))));
-  app.get('/en', async (req, reply) => reply.type('text/html; charset=utf-8').send(homePage(config, 'en', demoStatus(req))));
+  app.get('/', async (req, reply) => reply.type('text/html; charset=utf-8').send(homePage(config, 'en', demoStatus(req))));
+  app.get('/es', async (req, reply) => reply.type('text/html; charset=utf-8').send(homePage(config, 'es', demoStatus(req))));
+  app.get('/es/', async (req, reply) => {
+    const qIndex = (req.url ?? '').indexOf('?');
+    const query = qIndex === -1 ? '' : (req.url ?? '').slice(qIndex);
+    return reply.redirect(`/es${query}`, 301);
+  });
   app.get('/styles.css', async (_req, reply) =>
     reply.header('Cache-Control', STATIC_ASSET_CACHE).type('text/css; charset=utf-8').send(HUMAN_CSS),
   );
   app.get('/favicon.ico', async (_req, reply) => reply.code(204).send());
   app.get('/docs', async (_req, reply) => reply.type('text/html; charset=utf-8').send(docsPage(config)));
   app.get('/use-cases', async (_req, reply) =>
-    reply.type('text/html; charset=utf-8').send(useCasesIndex(config, 'es')),
-  );
-  app.get('/en/use-cases', async (_req, reply) =>
     reply.type('text/html; charset=utf-8').send(useCasesIndex(config, 'en')),
   );
+  app.get('/es/use-cases', async (_req, reply) =>
+    reply.type('text/html; charset=utf-8').send(useCasesIndex(config, 'es')),
+  );
   app.get('/use-cases/:slug', async (req, reply) => {
-    const slug = (req.params as { slug: string }).slug;
-    const html = useCasePage(config, 'es', slug);
-    if (!html) return reply.code(404).type('text/html; charset=utf-8').send(notFound('es'));
-    return reply.type('text/html; charset=utf-8').send(html);
-  });
-  app.get('/en/use-cases/:slug', async (req, reply) => {
     const slug = (req.params as { slug: string }).slug;
     const html = useCasePage(config, 'en', slug);
     if (!html) return reply.code(404).type('text/html; charset=utf-8').send(notFound('en'));
     return reply.type('text/html; charset=utf-8').send(html);
   });
+  app.get('/es/use-cases/:slug', async (req, reply) => {
+    const slug = (req.params as { slug: string }).slug;
+    const html = useCasePage(config, 'es', slug);
+    if (!html) return reply.code(404).type('text/html; charset=utf-8').send(notFound('es'));
+    return reply.type('text/html; charset=utf-8').send(html);
+  });
   app.get('/data', async (_req, reply) =>
-    reply.type('text/html; charset=utf-8').send(dataPage(config, 'es', 'overview')),
-  );
-  app.get('/en/data', async (_req, reply) =>
     reply.type('text/html; charset=utf-8').send(dataPage(config, 'en', 'overview')),
   );
-  app.get('/data/spain', async (_req, reply) => reply.type('text/html; charset=utf-8').send(dataPage(config, 'es', 'spain')));
-  app.get('/en/data/spain', async (_req, reply) => reply.type('text/html; charset=utf-8').send(dataPage(config, 'en', 'spain')));
-  app.get('/data/eu', async (_req, reply) => reply.type('text/html; charset=utf-8').send(dataPage(config, 'es', 'eu')));
-  app.get('/en/data/eu', async (_req, reply) => reply.type('text/html; charset=utf-8').send(dataPage(config, 'en', 'eu')));
-  for (const slug of TRUST_SLUGS) {
-    app.get(`/${slug}`, async (_req, reply) => reply.type('text/html; charset=utf-8').send(trustPage(config, 'es', slug)));
-    app.get(`/en/${slug}`, async (_req, reply) => reply.type('text/html; charset=utf-8').send(trustPage(config, 'en', slug)));
-  }
-  app.get('/pricing', async (req, reply) => reply.type('text/html; charset=utf-8').send(pricingPage(config, 'es', chosenPlan(req), chosenInterval(req))));
-  app.get('/en/pricing', async (req, reply) => reply.type('text/html; charset=utf-8').send(pricingPage(config, 'en', chosenPlan(req), chosenInterval(req))));
-  app.get('/radar', async (_req, reply) => reply.type('text/html; charset=utf-8').send(radarPage(config, 'es')));
-  app.get('/en/radar', async (_req, reply) => reply.type('text/html; charset=utf-8').send(radarPage(config, 'en')));
-  app.get('/developers', async (_req, reply) => reply.type('text/html; charset=utf-8').send(developersPage(config, 'es')));
-  app.get('/en/developers', async (_req, reply) => reply.type('text/html; charset=utf-8').send(developersPage(config, 'en')));
-  app.get('/en/', async (_req, reply) => reply.redirect('/en', 301));
-  app.get('/es', async (req, reply) => reply.redirect(req.url.replace(/^\/es(?=\/|$)/, '') || '/', 301));
-  app.get('/es/*', async (req, reply) => reply.redirect(req.url.replace(/^\/es(?=\/|$)/, '') || '/', 301));
-  app.get('/glossary', async (_req, reply) =>
-    reply.type('text/html; charset=utf-8').send(glossaryPage(config, 'es')),
+  app.get('/es/data', async (_req, reply) =>
+    reply.type('text/html; charset=utf-8').send(dataPage(config, 'es', 'overview')),
   );
-  app.get('/en/glossary', async (_req, reply) =>
+  app.get('/data/spain', async (_req, reply) => reply.type('text/html; charset=utf-8').send(dataPage(config, 'en', 'spain')));
+  app.get('/es/data/spain', async (_req, reply) => reply.type('text/html; charset=utf-8').send(dataPage(config, 'es', 'spain')));
+  app.get('/data/eu', async (_req, reply) => reply.type('text/html; charset=utf-8').send(dataPage(config, 'en', 'eu')));
+  app.get('/es/data/eu', async (_req, reply) => reply.type('text/html; charset=utf-8').send(dataPage(config, 'es', 'eu')));
+  for (const slug of TRUST_SLUGS) {
+    app.get(`/${slug}`, async (_req, reply) => reply.type('text/html; charset=utf-8').send(trustPage(config, 'en', slug)));
+    app.get(`/es/${slug}`, async (_req, reply) => reply.type('text/html; charset=utf-8').send(trustPage(config, 'es', slug)));
+  }
+  app.get('/pricing', async (req, reply) => reply.type('text/html; charset=utf-8').send(pricingPage(config, 'en', chosenPlan(req), chosenInterval(req))));
+  app.get('/es/pricing', async (req, reply) => reply.type('text/html; charset=utf-8').send(pricingPage(config, 'es', chosenPlan(req), chosenInterval(req))));
+  app.get('/radar', async (_req, reply) => reply.type('text/html; charset=utf-8').send(radarPage(config, 'en')));
+  app.get('/es/radar', async (_req, reply) => reply.type('text/html; charset=utf-8').send(radarPage(config, 'es')));
+  app.get('/developers', async (_req, reply) => reply.type('text/html; charset=utf-8').send(developersPage(config, 'en')));
+  app.get('/es/developers', async (_req, reply) => reply.type('text/html; charset=utf-8').send(developersPage(config, 'es')));
+  app.get('/en', redirectLegacyEn);
+  app.get('/en/', redirectLegacyEn);
+  app.get('/en/*', redirectLegacyEn);
+  app.get('/glossary', async (_req, reply) =>
     reply.type('text/html; charset=utf-8').send(glossaryPage(config, 'en')),
   );
-  app.get('/guides/prioritize-public-it-renewals', async (_req, reply) =>
-    reply.type('text/html; charset=utf-8').send(guidePrioritizePage(config, 'es')),
+  app.get('/es/glossary', async (_req, reply) =>
+    reply.type('text/html; charset=utf-8').send(glossaryPage(config, 'es')),
   );
-  app.get('/en/guides/prioritize-public-it-renewals', async (_req, reply) =>
+  app.get('/guides/prioritize-public-it-renewals', async (_req, reply) =>
     reply.type('text/html; charset=utf-8').send(guidePrioritizePage(config, 'en')),
+  );
+  app.get('/es/guides/prioritize-public-it-renewals', async (_req, reply) =>
+    reply.type('text/html; charset=utf-8').send(guidePrioritizePage(config, 'es')),
   );
   app.get('/llms.txt', async (_req, reply) => reply.type('text/plain; charset=utf-8').send(llmsTxt(config)));
   app.get('/llms-full.txt', async (_req, reply) =>

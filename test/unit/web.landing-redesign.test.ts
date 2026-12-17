@@ -1,4 +1,4 @@
-// TDD contract for the Relicita marketing re-launch landing page redesign.
+// TDD contract for the EU Tenders AI marketing re-launch landing page redesign.
 // Covers: full-bleed hero budget (no overlays/inset cards), expressive typography,
 // CSS custom properties, bilingual section architecture, developer REST/MCP gateway,
 // intentional motion with reduced-motion fallback, and accessibility semantics.
@@ -41,7 +41,7 @@ describe('landing page redesign — structure, design system, and a11y contracts
   });
 
   it('enforces full-bleed hero budget: brand, one headline, one support sentence, one CTA group, one SVG visual, zero overlays', async () => {
-    for (const url of ['/', '/en']) {
+    for (const url of ['/', '/es']) {
       const res = await get(url);
       expect(res.statusCode, url).toBe(200);
       const dom = new JSDOM(res.body);
@@ -52,7 +52,7 @@ describe('landing page redesign — structure, design system, and a11y contracts
       expect(hero, `${url} full-bleed hero`).not.toBeNull();
 
       // Brand-first signal, exactly one h1, one subtitle, one CTA group, one dominant SVG visual.
-      expect(hero!.querySelector('.hero-brand')?.textContent).toContain('Relicita');
+      expect(hero!.querySelector('.hero-brand')?.textContent).toContain('EU Tenders AI');
       expect(hero!.querySelectorAll('h1').length).toBe(1);
       expect(hero!.querySelectorAll('.hero-subtitle').length).toBe(1);
       expect(hero!.querySelectorAll('.hero-ctas').length).toBe(1);
@@ -70,13 +70,13 @@ describe('landing page redesign — structure, design system, and a11y contracts
   it('presents one job per section in both locales: renewal horizon, 3-step workflow, evidence, plans, signup, FAQ, API one-liner', async () => {
     const cases = [
       {
-        url: '/',
+        url: '/es',
         workflowHeading: 'De señal a oferta en tres pasos',
         apiInline: '¿Integras con agentes? REST + MCP →',
         steps: ['01', '02', '03'],
       },
       {
-        url: '/en',
+        url: '/',
         workflowHeading: 'From signal to bid in three steps',
         apiInline: 'Integrate with agents? REST + MCP →',
         steps: ['01', '02', '03'],

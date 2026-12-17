@@ -1,4 +1,4 @@
-// Relicita Operator Console Client Script — self-contained, zero-dependency, XSS-safe.
+// EU Tenders AI Operator Console Client Script — self-contained, zero-dependency, XSS-safe.
 // IMPORTANT: Never reference location.href / location.assign / location.replace
 // so the console can never trigger client redirect loops.
 

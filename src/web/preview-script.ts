@@ -27,10 +27,10 @@ function relicitaMoney(value, currency, notReported){
   if (value == null || value === '') return relicitaEsc(notReported);
   var n = Number(value);
   if (!isFinite(n)) return relicitaEsc(notReported);
-  var formatted = new Intl.NumberFormat(document.documentElement.lang || 'es', { maximumFractionDigits: 0 }).format(n);
+  var formatted = new Intl.NumberFormat(document.documentElement.lang || 'en', { maximumFractionDigits: 0 }).format(n);
   if (!currency) return relicitaEsc(formatted) + ' · ' + relicitaEsc(notReported);
   try {
-    return relicitaEsc(new Intl.NumberFormat(document.documentElement.lang || 'es', { style: 'currency', currency: currency, maximumFractionDigits: 0 }).format(n));
+    return relicitaEsc(new Intl.NumberFormat(document.documentElement.lang || 'en', { style: 'currency', currency: currency, maximumFractionDigits: 0 }).format(n));
   } catch (e) {
     return relicitaEsc(formatted + ' ' + currency);
   }
@@ -39,7 +39,7 @@ function relicitaDay(iso, notReported){
   if (!iso) return relicitaEsc(notReported);
   var d = new Date(String(iso).slice(0, 10) + 'T00:00:00');
   if (isNaN(d.getTime())) return relicitaEsc(iso);
-  return relicitaEsc(new Intl.DateTimeFormat(document.documentElement.lang || 'es', { dateStyle: 'medium' }).format(d));
+  return relicitaEsc(new Intl.DateTimeFormat(document.documentElement.lang || 'en', { dateStyle: 'medium' }).format(d));
 }
 function relicitaLabels(el){
   var d = el.dataset;
@@ -109,7 +109,7 @@ function relicitaOpportunityTable(rows, labels, heads){
       + relicitaCell(heads.cpv, relicitaEsc(row.cpv || labels.notReported))
       + relicitaCell(heads.value, relicitaMoney(row.estimated_value, row.currency, labels.notReported), 'num')
       + relicitaCell(heads.published, relicitaDay(row.published_at, labels.notReported))
-      + relicitaCell(heads.deadline, row.deadline ? relicitaEsc(new Intl.DateTimeFormat(document.documentElement.lang || 'es', { dateStyle: 'medium' }).format(new Date(row.deadline))) : relicitaEsc(labels.notReported))
+      + relicitaCell(heads.deadline, row.deadline ? relicitaEsc(new Intl.DateTimeFormat(document.documentElement.lang || 'en', { dateStyle: 'medium' }).format(new Date(row.deadline))) : relicitaEsc(labels.notReported))
       + relicitaCell(heads.region, relicitaEsc(row.region || labels.notReported))
       + relicitaCell(heads.source, relicitaSource(row) || relicitaEsc(labels.notReported))
       + '</tr>';

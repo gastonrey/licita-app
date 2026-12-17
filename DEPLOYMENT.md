@@ -93,8 +93,8 @@ Optional with prod defaults (override in `.env` to change):
 | `PAY_HMAC_SECRET` | *(empty)* | local dev faucet secret only; surfaced so it can never be `change-me-in-prod` |
 | `LEAD_NOTIFY_EMAIL` | `eutendersai@gmail.com` | operator inbox for demo-request mail |
 | `RESEND_API_KEY` | *(empty)* | empty disables lead, digest, and trial mail |
-| `RESEND_FROM` | `Relicita Operator <operator@licita.app>` | verified Resend sender |
-| `DEMO_AUTOREPLY_ENABLED` | `true` | Spanish confirmation to the lead; still needs `RESEND_API_KEY` |
+| `RESEND_FROM` | `EU Tenders AI <hola@eutendersai.com>` | verified Resend sender on eutendersai.com |
+| `DEMO_AUTOREPLY_ENABLED` | `true` | English confirmation to the lead; still needs `RESEND_API_KEY` |
 | `DIGEST_ENABLED` | `false` | weekly operator digest and customer radar stay off |
 | `DIGEST_CRON` | `0 9 * * 1` | Monday 09:00 UTC, only if the digest gate is open |
 | `DIGEST_FROM_EMAIL` | *(empty)* | required in production when `DIGEST_ENABLED=true` |

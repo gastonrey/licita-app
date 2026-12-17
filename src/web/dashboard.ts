@@ -1,4 +1,4 @@
-// registerDashboard(app) — Relicita operator console at GET /dashboard.
+// registerDashboard(app) — EU Tenders AI operator console at GET /dashboard.
 // GET /stats and GET /operator are same-origin 302 aliases. The page
 // authenticates with OPERATOR_KEY (stored in sessionStorage only) and polls
 // /v1/stats*, never linked from the public NAV or /llms.txt.
@@ -7,8 +7,8 @@ import type { FastifyInstance } from 'fastify';
 import type { AppConfig } from '../config.js';
 import { renderDashboardHtml } from './dashboard/shell.js';
 
-const PAGE = renderDashboardHtml('Dashboard — Relicita (operator)');
-const DEMO_PAGE = renderDashboardHtml('Demo pipeline — Relicita (operator)');
+const PAGE = renderDashboardHtml('Dashboard — EU Tenders AI (operator)');
+const DEMO_PAGE = renderDashboardHtml('Demo pipeline — EU Tenders AI (operator)');
 
 const CONSOLE_QUERY_KEYS = [
   'from',

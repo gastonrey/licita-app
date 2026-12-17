@@ -1,7 +1,7 @@
 {
   "name": "licita-agent",
   "version": "0.1.0",
-  "description": "Agent-native public procurement intelligence API (Spain: TED/PLACSP award, buyer, competitor and renewal intelligence)",
+  "description": "Agent-native public procurement intelligence API for European software, IT and cyber SMEs (TED primary EU source; PLACSP optional Spanish source)",
   "license": "MIT",
   "type": "module",
   "engines": {

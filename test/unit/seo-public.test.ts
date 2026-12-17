@@ -34,8 +34,8 @@ const ES_PATHS = [
   '/status',
 ];
 
-function enPath(path: string): string {
-  return path === '/' ? '/en' : `/en${path}`;
+function esPath(path: string): string {
+  return path === '/' ? '/es' : `/es${path}`;
 }
 
 async function webApp(baseUrl = BASE) {
@@ -91,7 +91,7 @@ describe('P0 meta description length', () => {
     const app = await webApp();
     const cases = [
       ['/', 150, 160],
-      ['/en', 150, 160],
+      ['/es', 150, 160],
       ['/pricing', 150, 160],
     ] as const;
     for (const [path, min, max] of cases) {
@@ -100,7 +100,7 @@ describe('P0 meta description length', () => {
       expect(description.length, `${path} len=${description.length}`).toBeLessThanOrEqual(max);
     }
     // EN pricing was already healthy; keep it unique and within a sane SERP budget.
-    const enPricing = descriptionOf((await app.inject({ method: 'GET', url: '/en/pricing' })).body);
+    const enPricing = descriptionOf((await app.inject({ method: 'GET', url: '/pricing' })).body);
     expect(enPricing.length).toBeGreaterThan(40);
     expect(enPricing.length).toBeLessThanOrEqual(160);
     await app.close();
@@ -110,7 +110,7 @@ describe('P0 meta description length', () => {
 describe('P0 homepage FAQPage breadth', () => {
   it('exposes 4–6 decision/honesty FAQs in visible markup and matching FAQPage schema', async () => {
     const app = await webApp();
-    for (const path of ['/', '/en']) {
+    for (const path of ['/', '/es']) {
       const html = (await app.inject({ method: 'GET', url: path })).body;
       const details = [...html.matchAll(/<details class="faq-item"/g)];
       expect(details.length, path).toBeGreaterThanOrEqual(4);
@@ -142,11 +142,11 @@ describe('P0 homepage FAQPage breadth', () => {
 describe('P0 human MCP links', () => {
   it('points footer, developers CTA, and home discovery humans at HTML docs — not raw GET /mcp', async () => {
     const app = await webApp();
-    for (const path of ['/', '/en', '/developers', '/en/developers']) {
+    for (const path of ['/', '/es', '/developers', '/es/developers']) {
       const html = (await app.inject({ method: 'GET', url: path })).body;
       // Footer MCP label must not deep-link humans into the protocol endpoint.
       expect(html).not.toMatch(/<a href="\/mcp">/);
-      expect(html).not.toMatch(/<a href="\/en\/mcp">/);
+      expect(html).not.toMatch(/<a href="\/es\/mcp">/);
     }
     const home = (await app.inject({ method: 'GET', url: '/' })).body;
     expect(home).toMatch(/POST \/mcp/);
@@ -218,18 +218,18 @@ describe('unique titles and descriptions', () => {
     const esDescriptions = new Set<string>();
     const enDescriptions = new Set<string>();
     for (const path of ES_PATHS) {
-      const es = await app.inject({ method: 'GET', url: path });
-      const en = await app.inject({ method: 'GET', url: enPath(path) });
+      const en = await app.inject({ method: 'GET', url: path });
+      const es = await app.inject({ method: 'GET', url: esPath(path) });
       const esTitle = titleOf(es.body);
       const enTitle = titleOf(en.body);
       const esDescription = descriptionOf(es.body);
       const enDescription = descriptionOf(en.body);
-      expect(esTitle, path).toMatch(/ — Relicita$/);
-      expect(enTitle, enPath(path)).toMatch(/ — Relicita$/);
-      expect(esTitle.length, path).toBeLessThanOrEqual(70);
-      expect(enTitle.length, enPath(path)).toBeLessThanOrEqual(70);
-      expect(esDescription.length, path).toBeGreaterThan(40);
-      expect(enDescription.length, enPath(path)).toBeGreaterThan(40);
+      expect(esTitle, esPath(path)).toMatch(/ — EU Tenders AI$/);
+      expect(enTitle, path).toMatch(/ — EU Tenders AI$/);
+      expect(esTitle.length, esPath(path)).toBeLessThanOrEqual(70);
+      expect(enTitle.length, path).toBeLessThanOrEqual(70);
+      expect(esDescription.length, esPath(path)).toBeGreaterThan(40);
+      expect(enDescription.length, path).toBeGreaterThan(40);
       expect(esTitles.has(esTitle), esTitle).toBe(false);
       expect(enTitles.has(enTitle), enTitle).toBe(false);
       expect(esDescriptions.has(esDescription), esDescription).toBe(false);
@@ -241,7 +241,7 @@ describe('unique titles and descriptions', () => {
       expect(es.body, path).not.toContain('Use case:');
     }
     const docs = await app.inject({ method: 'GET', url: '/docs' });
-    expect(titleOf(docs.body)).toBe('Tender API docs: prepaid credits, MCP and discovery — Relicita');
+    expect(titleOf(docs.body)).toBe('Tender API docs: prepaid credits, MCP and discovery — EU Tenders AI');
     expect(enTitles.has(titleOf(docs.body))).toBe(false);
     await app.close();
   });
@@ -283,8 +283,8 @@ describe('public price coherence', () => {
         creem: { enabled: true, apiKey: 'creem_test_x', webhookSecret: 'whsec_x', productId: 'prod_x', priceCents: 2900 },
       }),
     );
-    const es = await app.inject({ method: 'GET', url: '/pricing' });
-    const en = await app.inject({ method: 'GET', url: '/en/pricing' });
+    const es = await app.inject({ method: 'GET', url: '/es/pricing' });
+    const en = await app.inject({ method: 'GET', url: '/pricing' });
     expect(es.body).toContain('39 €');
     expect(es.body).toContain('39 €/mes');
     expect(en.body).toContain('€39');
@@ -312,17 +312,17 @@ describe('public price coherence', () => {
 });
 
 describe('public brand versus technical ids', () => {
-  it('renames display titles to Relicita and keeps registry and package ids', () => {
+  it('renames display titles to EU Tenders AI and keeps registry and package ids', () => {
     const server = JSON.parse(readFileSync('server.json', 'utf8')) as { name: string; title: string };
     const glama = JSON.parse(readFileSync('glama.json', 'utf8')) as { name: string; title: string };
     const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { name: string };
-    expect(server.title).toBe('Relicita');
+    expect(server.title).toBe('EU Tenders AI');
     expect(server.name).toBe('io.github.gastonrey/licita-app');
-    expect(glama.title).toContain('Relicita');
+    expect(glama.title).toContain('EU Tenders AI');
     expect(glama.name).toBe('licita');
     expect(pkg.name).toBe('licita-agent');
     const readme = readFileSync('README.md', 'utf8');
-    expect(readme).toContain('Relicita');
+    expect(readme).toContain('EU Tenders AI');
     expect(readme).not.toMatch(/\bLicita is listed\b/);
   });
 });
@@ -332,11 +332,11 @@ describe('P1 BreadcrumbList + HowTo schema', () => {
     const app = await webApp();
     const nested = [
       '/use-cases/renewals-forecasting',
-      '/en/use-cases/tender-intelligence',
+      '/es/use-cases/tender-intelligence',
       '/data/spain',
-      '/en/data/eu',
+      '/es/data/eu',
       '/methodology',
-      '/en/security',
+      '/es/security',
     ];
     for (const path of nested) {
       const graph = jsonLd((await app.inject({ method: 'GET', url: path })).body);
@@ -362,7 +362,7 @@ describe('P1 BreadcrumbList + HowTo schema', () => {
 
   it('emits HowTo for the home three-step workflow matching visible copy', async () => {
     const app = await webApp();
-    for (const path of ['/', '/en']) {
+    for (const path of ['/', '/es']) {
       const html = (await app.inject({ method: 'GET', url: path })).body;
       const graph = jsonLd(html);
       const howTo = graph['@graph'].find((node) => node['@type'] === 'HowTo');
@@ -418,8 +418,8 @@ describe('P1 sitemap lastmod', () => {
       expect(entry).toMatch(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/);
       expect(entry).toMatch(/<loc>/);
     }
-    expect(body).toContain(`<loc>${BASE}/en</loc>`);
-    expect(body).toContain(`<loc>${BASE}/en/pricing</loc>`);
+    expect(body).toContain(`<loc>${BASE}/es</loc>`);
+    expect(body).toContain(`<loc>${BASE}/es/pricing</loc>`);
     expect(body).toContain(`<loc>${BASE}/docs</loc>`);
     // Machine channels stay out.
     expect(body).not.toContain('/llms.txt');
@@ -460,7 +460,7 @@ describe('P1 Cache-Control + font CWV hygiene', () => {
 describe('P1 SSR citation-friendly evidence sample', () => {
   it('includes a static evidence row shape or empty-state sentence without fabricating live values', async () => {
     const app = await webApp();
-    for (const path of ['/', '/en']) {
+    for (const path of ['/', '/es']) {
       const html = (await app.inject({ method: 'GET', url: path })).body;
       expect(html).toMatch(/ssr-evidence|citation-sample|empty-note|No data was invented|No se ha inventado/i);
       // Crawlers see a concrete provenance URL pattern or an explicit empty-state.
@@ -479,7 +479,7 @@ describe('P1 SSR citation-friendly evidence sample', () => {
 describe('P1 citation-grade methodology and data pages', () => {
   it('deepens methodology and data pages with quotable definitions and provenance patterns', async () => {
     const app = await webApp();
-    for (const path of ['/methodology', '/en/methodology']) {
+    for (const path of ['/methodology', '/es/methodology']) {
       const html = (await app.inject({ method: 'GET', url: path })).body;
       const text = html.replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' ');
       const words = text.split(/\s+/).filter(Boolean).length;
@@ -491,7 +491,7 @@ describe('P1 citation-grade methodology and data pages', () => {
       expect(html).toMatch(/provenance|procedencia|source_ref/i);
       expect(html).toMatch(/TED|PLACSP/);
     }
-    for (const path of ['/data', '/en/data', '/data/spain', '/en/data/eu']) {
+    for (const path of ['/data', '/es/data', '/data/spain', '/es/data/eu']) {
       const html = (await app.inject({ method: 'GET', url: path })).body;
       const text = html.replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' ');
       const words = text.split(/\s+/).filter(Boolean).length;
@@ -506,10 +506,10 @@ describe('P1 citation-grade methodology and data pages', () => {
 describe('P2 Use cases in primary nav', () => {
   it('links Use cases from the header on every locale home', async () => {
     const app = await webApp();
-    const es = (await app.inject({ method: 'GET', url: '/' })).body;
-    const en = (await app.inject({ method: 'GET', url: '/en' })).body;
-    expect(es).toMatch(/id="primary-nav"[^>]*>[\s\S]*href="\/use-cases"/);
-    expect(en).toMatch(/id="primary-nav"[^>]*>[\s\S]*href="\/en\/use-cases"/);
+    const en = (await app.inject({ method: 'GET', url: '/' })).body;
+    const es = (await app.inject({ method: 'GET', url: '/es' })).body;
+    expect(es).toMatch(/id="primary-nav"[^>]*>[\s\S]*href="\/es\/use-cases"/);
+    expect(en).toMatch(/id="primary-nav"[^>]*>[\s\S]*href="\/use-cases"/);
     await app.close();
   });
 });
@@ -519,13 +519,13 @@ describe('P2 content cluster (glossary + pillar)', () => {
     const app = await webApp();
     for (const path of [
       '/glossary',
-      '/en/glossary',
+      '/es/glossary',
       '/guides/prioritize-public-it-renewals',
-      '/en/guides/prioritize-public-it-renewals',
+      '/es/guides/prioritize-public-it-renewals',
     ]) {
       const res = await app.inject({ method: 'GET', url: path });
       expect(res.statusCode, path).toBe(200);
-      expect(titleOf(res.body)).toMatch(/ — Relicita$/);
+      expect(titleOf(res.body)).toMatch(/ — EU Tenders AI$/);
       expect(descriptionOf(res.body).length, path).toBeGreaterThan(40);
       expect(res.body).toMatch(/<h1>/);
     }
@@ -535,7 +535,7 @@ describe('P2 content cluster (glossary + pillar)', () => {
     expect(glossary).toMatch(/NUTS/i);
     expect(glossary).toMatch(/framework|acuerdo marco/i);
     expect(glossary).toMatch(/duration_expiry|framework_expiry|recurrence|renovaci/i);
-    expect(glossary).toMatch(/href="\/(en\/)?guides\/prioritize-public-it-renewals"/);
+    expect(glossary).toMatch(/href="\/guides\/prioritize-public-it-renewals"/);
     expect(glossary).not.toMatch(/1[,.]000[,.]000 tenders|we guarantee coverage/i);
 
     const pillar = (await app.inject({ method: 'GET', url: '/guides/prioritize-public-it-renewals' })).body;
@@ -547,9 +547,9 @@ describe('P2 content cluster (glossary + pillar)', () => {
 
     const sitemap = (await app.inject({ method: 'GET', url: '/sitemap.xml' })).body;
     expect(sitemap).toContain(`<loc>${BASE}/glossary</loc>`);
-    expect(sitemap).toContain(`<loc>${BASE}/en/glossary</loc>`);
+    expect(sitemap).toContain(`<loc>${BASE}/es/glossary</loc>`);
     expect(sitemap).toContain(`<loc>${BASE}/guides/prioritize-public-it-renewals</loc>`);
-    expect(sitemap).toContain(`<loc>${BASE}/en/guides/prioritize-public-it-renewals</loc>`);
+    expect(sitemap).toContain(`<loc>${BASE}/es/guides/prioritize-public-it-renewals</loc>`);
     expect(sitemap).not.toContain('/llms-full.txt');
 
     const home = (await app.inject({ method: 'GET', url: '/' })).body;
@@ -578,11 +578,11 @@ describe('P2 per-page OG images', () => {
 
     const cases: Array<[string, string]> = [
       ['/', `${BASE}/og-home.png`],
-      ['/en', `${BASE}/og-home.png`],
+      ['/es', `${BASE}/og-home.png`],
       ['/pricing', `${BASE}/og-pricing.png`],
-      ['/en/pricing', `${BASE}/og-pricing.png`],
+      ['/es/pricing', `${BASE}/og-pricing.png`],
       ['/radar', `${BASE}/og-radar.png`],
-      ['/en/radar', `${BASE}/og-radar.png`],
+      ['/es/radar', `${BASE}/og-radar.png`],
       ['/developers', `${BASE}/og.png`],
     ];
     for (const [path, image] of cases) {
@@ -629,7 +629,7 @@ describe('P2 security.txt', () => {
     expect(res.body).toMatch(/^Contact:\s*mailto:/m);
     expect(res.body).toMatch(/Policy:\s*.*\/security/m);
     expect(res.body).toMatch(/^Expires:\s*\d{4}-\d{2}-\d{2}/m);
-    expect(res.body).toMatch(/Preferred-Languages:\s*es,\s*en/m);
+    expect(res.body).toMatch(/Preferred-Languages:\s*en,\s*es/m);
     await app.close();
   });
 });
@@ -651,14 +651,14 @@ describe('P2 AI crawler robots policy comment', () => {
 });
 
 describe('P2 brand entity naming (no domain migration)', () => {
-  it('keeps Organization name Relicita and does not retarget canonicals off the configured host', async () => {
+  it('keeps Organization name EU Tenders AI and does not retarget canonicals off the configured host', async () => {
     const app = await webApp();
     const home = jsonLd((await app.inject({ method: 'GET', url: '/' })).body);
     const org = home['@graph'].find((node) => {
       const type = node['@type'];
       return type === 'Organization' || (Array.isArray(type) && type.includes('Organization'));
     });
-    expect(org?.name).toBe('Relicita');
+    expect(org?.name).toBe('EU Tenders AI');
     expect(String(org?.url)).toBe(`${BASE}/`);
     // No speculative relicita. TLD migration in code.
     expect(JSON.stringify(org)).not.toMatch(/relicita\.(com|ai|eu|io)/i);

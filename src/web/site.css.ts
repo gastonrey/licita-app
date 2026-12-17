@@ -1,6 +1,6 @@
 export const HUMAN_CSS = `
 /* ========================================================================
-   RELICITA — public procurement intelligence design system.
+   EU Tenders AI — public procurement intelligence design system.
    European civic precision + high-velocity signal engineering.
    Atmospheric mineral canvas, obsidian contrast bands, electric cobalt.
    ======================================================================== */
@@ -500,7 +500,7 @@ html.js-motion .reveal.is-visible .price-card:hover {
   border-radius: var(--radius-sm);
   z-index: 100;
 }
-.skip-link:focus { left: var(--space-4); }
+.skip-link:focus { left: var(--space-4); top: 4.75rem; }
 
 /* ========================================================================
    FULL-BLEED LANDING HERO (ONE COMPOSITION, STRICT HERO BUDGET)
@@ -1727,6 +1727,14 @@ td.num, th.num { font-variant-numeric: tabular-nums; text-align: right; font-fam
   color: var(--color-muted);
 }
 .footer-bottom code { background: none; padding: 0; }
+.footer-disclaimer {
+  max-width: var(--content-width);
+  margin: var(--space-4) auto 0;
+  padding: 0 var(--space-6) var(--space-6);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  color: var(--color-ink-mid);
+}
 .footer-machine a { color: var(--color-ink); text-decoration: underline; text-underline-offset: 2px; }
 
 /* ========================================================================

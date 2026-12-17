@@ -193,9 +193,9 @@ describe('notifyLeadAck (lead auto-reply)', () => {
 
     const body = JSON.parse(String(capturedInit?.body));
     expect(body.to).toEqual(['lead@example.com']);
-    expect(body.subject).toBe('Alta recibida en Relicita');
+    expect(body.subject).toBe('EU Tenders AI signup received');
     expect(body.reply_to).toBe('ops@licita.test');
-    expect(body.html).toContain('Cada semana');
+    expect(body.html).toContain('Each week');
     expect(body.html).toContain('/radar');
     expect(body.html).not.toContain('not switched');
     expect(body.html).not.toContain('no está activado');
@@ -273,7 +273,7 @@ describe('notifySubscriberKey', () => {
     const body = JSON.parse(String(capturedInit?.body));
     expect(body.from).toBe('Licita <operator@licita.test>');
     expect(body.to).toEqual(['sub@example.com']);
-    expect(body.subject).toBe('Your Relicita API key — welcome to the monthly plan');
+    expect(body.subject).toBe('Your EU Tenders AI API key — welcome to the monthly plan');
     expect(body.reply_to).toBe('ops@licita.test');
     // HTML contains the raw key
     expect(body.html).toContain('lct_abc123def456');
@@ -286,7 +286,7 @@ describe('notifySubscriberKey', () => {
     expect(body.html).toContain('balance cannot currently be recovered');
     expect(body.html).toContain('You will not see this key again');
     // Signature
-    expect(body.html).toContain('The Relicita team');
+    expect(body.html).toContain('The EU Tenders AI team');
   });
 
   it('does not throw on non-2xx (logs warn)', async () => {

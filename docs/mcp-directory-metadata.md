@@ -1,9 +1,9 @@
-# Relicita — MCP distribution quick-wins · ready-to-submit assets
+# EU Tenders AI — MCP distribution quick-wins · ready-to-submit assets
 
-Prepared metadata for listing **Relicita** (public procurement intelligence MCP server) in the
+Prepared metadata for listing **EU Tenders AI** (public procurement intelligence MCP server) in the
 major MCP directories. Live instance: `https://api.eutendersai.com/mcp`.
 
-The product name in titles and descriptions is Relicita. The registry `name` fields stay
+The product name in titles and descriptions is EU Tenders AI. The registry `name` fields stay
 technical ids (`licita`, `io.github.gastonrey/licita-app`) so an already published listing
 does not fork. The x402 Bazaar `serviceName` stays `Licita` for the same reason.
 
@@ -16,8 +16,8 @@ done (check the box) so we track which directories have he server.
 
 | Field | Value |
 |---|---|
-| Server name | `licita` (technical id; display title is Relicita) |
-| Title | Relicita — public procurement intelligence for AI agents |
+| Server name | `licita` (technical id; display title is EU Tenders AI) |
+| Title | EU Tenders AI — public procurement intelligence for AI agents |
 | Description | EU (TED) and Spanish (PLACSP) tenders, renewal signals, company opportunities and buyer activity. Pay per call with USDC via x402, or prepaid bundles. Every finding carries evidence, confidence and provenance. |
 | MCP endpoint | `https://api.eutendersai.com/mcp` |
 | Transport | `streamable-http` |
@@ -38,15 +38,15 @@ Repo: `https://github.com/punkpeye/awesome-mcp-servers` (or `appcypher/awesome-m
 *Data & Databases* or *Business*), matching the existing list format:
 
 ```md
-- [Relicita](https://api.eutendersai.com/mcp) - Public procurement intelligence for AI agents: EU (TED) and Spanish (PLACSP) tenders, renewal signals, company opportunities and buyer activity. Pay per call with USDC via x402 or prepaid bundles.
+- [EU Tenders AI](https://api.eutendersai.com/mcp) - Public procurement intelligence for AI agents: EU (TED) and Spanish (PLACSP) tenders, renewal signals, company opportunities and buyer activity. Pay per call with USDC via x402 or prepaid bundles.
 ```
 
-**PR title:** `Add Relicita — public procurement intelligence MCP server`
+**PR title:** `Add EU Tenders AI — public procurement intelligence MCP server`
 
 **PR body:**
 
 ```md
-Adds [Relicita](https://github.com/gastonrey/licita-app), an agent-native public procurement
+Adds [EU Tenders AI](https://github.com/gastonrey/licita-app), an agent-native public procurement
 intelligence server.
 
 - MCP (streamable-HTTP): https://api.eutendersai.com/mcp
@@ -65,7 +65,7 @@ intelligence server.
 
 URL to submit: `https://mcp.so/submit` (or add via the "Publish" flow).
 
-- **Name:** Relicita
+- **Name:** EU Tenders AI
 - **Server URL:** `https://api.eutendersai.com/mcp`
 - **Description:** (use the single source of truth above)
 - **Tags:** procurement, tenders, eu, spain, contracts, ai, business-intelligence
