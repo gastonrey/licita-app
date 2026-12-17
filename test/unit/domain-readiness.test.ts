@@ -62,7 +62,7 @@ describe('page() head: canonical + OG + meta description (DR4)', () => {
     expect(res.body).toContain(`<link rel="canonical" href="${BASE}/">`);
     expect(res.body).toContain(`<meta property="og:url" content="${BASE}/">`);
     expect(res.body).toContain('<meta property="og:type" content="website">');
-    expect(res.body).toContain('<meta property="og:site_name" content="Relicita">');
+    expect(res.body).toContain('<meta property="og:site_name" content="EU Tenders AI">');
     expect(res.body).toContain('<meta property="og:title" content="');
     expect(res.body).toContain('<meta name="description" content="');
     await app.close();
@@ -105,25 +105,25 @@ describe('page() head: canonical + OG + meta description (DR4)', () => {
 describe('per-locale SEO head (R3)', () => {
   it('homepage pair: per-locale canonical, hreflang es/en + x-default→/, og:locale pair, JSON-LD inLanguage', async () => {
     const app = await webApp();
-    const es = await app.inject({ method: 'GET', url: '/' });
-    expect(es.statusCode).toBe(200);
-    expect(es.body).toContain(`<link rel="canonical" href="${BASE}/">`);
-    expect(es.body).toContain(`<link rel="alternate" hreflang="es" href="${BASE}/">`);
-    expect(es.body).toContain(`<link rel="alternate" hreflang="en" href="${BASE}/en">`);
-    expect(es.body).toContain(`<link rel="alternate" hreflang="x-default" href="${BASE}/">`);
-    expect(es.body).toContain('<meta property="og:locale" content="es_ES">');
-    expect(es.body).toContain('<meta property="og:locale:alternate" content="en_US">');
-    expect(es.body).toContain('"inLanguage": "es"');
-
-    const en = await app.inject({ method: 'GET', url: '/en' });
+    const en = await app.inject({ method: 'GET', url: '/' });
     expect(en.statusCode).toBe(200);
-    expect(en.body).toContain(`<link rel="canonical" href="${BASE}/en">`);
-    expect(en.body).toContain(`<link rel="alternate" hreflang="es" href="${BASE}/">`);
-    expect(en.body).toContain(`<link rel="alternate" hreflang="en" href="${BASE}/en">`);
+    expect(en.body).toContain(`<link rel="canonical" href="${BASE}/">`);
+    expect(en.body).toContain(`<link rel="alternate" hreflang="en" href="${BASE}/">`);
+    expect(en.body).toContain(`<link rel="alternate" hreflang="es" href="${BASE}/es">`);
     expect(en.body).toContain(`<link rel="alternate" hreflang="x-default" href="${BASE}/">`);
     expect(en.body).toContain('<meta property="og:locale" content="en_US">');
     expect(en.body).toContain('<meta property="og:locale:alternate" content="es_ES">');
     expect(en.body).toContain('"inLanguage": "en"');
+
+    const es = await app.inject({ method: 'GET', url: '/es' });
+    expect(es.statusCode).toBe(200);
+    expect(es.body).toContain(`<link rel="canonical" href="${BASE}/es">`);
+    expect(es.body).toContain(`<link rel="alternate" hreflang="en" href="${BASE}/">`);
+    expect(es.body).toContain(`<link rel="alternate" hreflang="es" href="${BASE}/es">`);
+    expect(es.body).toContain(`<link rel="alternate" hreflang="x-default" href="${BASE}/">`);
+    expect(es.body).toContain('<meta property="og:locale" content="es_ES">');
+    expect(es.body).toContain('<meta property="og:locale:alternate" content="en_US">');
+    expect(es.body).toContain('"inLanguage": "es"');
     await app.close();
   });
 
@@ -142,19 +142,19 @@ describe('per-locale SEO head (R3)', () => {
 });
 
 describe('sitemap.xml per-locale alternates (R3)', () => {
-  it('emits xhtml:link alternates (es | en | x-default) per human pair, no /es URLs, single-locale /docs entry', async () => {
+  it('emits xhtml:link alternates (es | en | x-default) per human pair, Spanish /es locs, single-locale /docs entry', async () => {
     const app = await webApp();
     const res = await app.inject({ method: 'GET', url: '/sitemap.xml' });
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('xmlns:xhtml="http://www.w3.org/1999/xhtml"');
     // Per-pair alternates on a human route.
-    expect(res.body).toContain(`<xhtml:link rel="alternate" hreflang="es" href="${BASE}/pricing" />`);
-    expect(res.body).toContain(`<xhtml:link rel="alternate" hreflang="en" href="${BASE}/en/pricing" />`);
+    expect(res.body).toContain(`<xhtml:link rel="alternate" hreflang="en" href="${BASE}/pricing" />`);
+    expect(res.body).toContain(`<xhtml:link rel="alternate" hreflang="es" href="${BASE}/es/pricing" />`);
     expect(res.body).toContain(`<xhtml:link rel="alternate" hreflang="x-default" href="${BASE}/" />`);
-    // Home pair: the en alternate is /en, never /en/.
-    expect(res.body).toContain(`<xhtml:link rel="alternate" hreflang="en" href="${BASE}/en" />`);
-    // No /es URLs anywhere — locs or alternative hrefs (301'd out of the sitemap).
-    expect(res.body).not.toContain(`${BASE}/es`);
+    // Home pair: the es alternate is /es, never /es/.
+    expect(res.body).toContain(`<xhtml:link rel="alternate" hreflang="es" href="${BASE}/es" />`);
+    expect(res.body).toContain(`<loc>${BASE}/es</loc>`);
+    expect(res.body).not.toContain(`${BASE}/en`);
     // /docs is single-locale: a loc (+ lastmod) entry with NO hreflang alternates before the close.
     expect(res.body).toMatch(
       new RegExp(`<url><loc>${BASE}/docs</loc>\\s*<lastmod>\\d{4}-\\d{2}-\\d{2}</lastmod>\\s*</url>`),
@@ -179,8 +179,8 @@ describe('sitemap.xml per-locale alternates (R3)', () => {
   it('uses root-relative alternate hrefs when BASE_URL is unset', async () => {
     const app = await webApp('');
     const res = await app.inject({ method: 'GET', url: '/sitemap.xml' });
-    expect(res.body).toContain('<xhtml:link rel="alternate" hreflang="es" href="/pricing" />');
-    expect(res.body).toContain('<xhtml:link rel="alternate" hreflang="en" href="/en/pricing" />');
+    expect(res.body).toContain('<xhtml:link rel="alternate" hreflang="en" href="/pricing" />');
+    expect(res.body).toContain('<xhtml:link rel="alternate" hreflang="es" href="/es/pricing" />');
     expect(res.body).toContain('<xhtml:link rel="alternate" hreflang="x-default" href="/" />');
     // Alternate hrefs never carry a hardcoded host.
     expect(res.body).not.toMatch(/hreflang="[^"]*" href="[^"]*https?:\/\//);

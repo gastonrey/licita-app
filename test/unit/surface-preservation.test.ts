@@ -85,19 +85,19 @@ describe('agent-surface preservation after homepage changes', () => {
     mountMcp(app, config, db);
 
     // Content-flip needle migration matrix (S2.2/S2.3): /docs is a single-locale
-    // English dev page that stays at root; human pages serve ES at / and EN at /en.
+    // English is the default locale; Spanish human pages live under /es.
     const htmlContracts = [
-      ['/docs', '<h1>Docs — Relicita</h1>'],
-      ['/en/use-cases', 'Concrete agent missions'],
-      ['/use-cases', 'Misiones concretas de agente'],
-      ['/en/use-cases/tender-intelligence', 'Tender intelligence — find recent tenders and who won'],
-      ['/use-cases/tender-intelligence', 'Inteligencia de licitaciones — encuentra licitaciones recientes y quién ganó'],
-      ['/en/data', '<h1>Data</h1>'],
-      ['/data', '<h1>Datos</h1>'],
-      ['/en/data/spain', '<h1>Data — Spain (PLACSP)</h1>'],
-      ['/data/spain', '<h1>Datos — España (PLACSP)</h1>'],
-      ['/en/data/eu', '<h1>Data — EU (TED)</h1>'],
-      ['/data/eu', '<h1>Datos — UE (TED)</h1>'],
+      ['/docs', '<h1>Docs — EU Tenders AI</h1>'],
+      ['/use-cases', 'Concrete agent missions'],
+      ['/es/use-cases', 'Misiones concretas de agente'],
+      ['/use-cases/tender-intelligence', 'Tender intelligence — find recent tenders and who won'],
+      ['/es/use-cases/tender-intelligence', 'Inteligencia de licitaciones — encuentra licitaciones recientes y quién ganó'],
+      ['/data', '<h1>Data</h1>'],
+      ['/es/data', '<h1>Datos</h1>'],
+      ['/data/spain', '<h1>Data — Spain (PLACSP)</h1>'],
+      ['/es/data/spain', '<h1>Datos — España (PLACSP)</h1>'],
+      ['/data/eu', '<h1>Data — EU (TED)</h1>'],
+      ['/es/data/eu', '<h1>Datos — UE (TED)</h1>'],
     ] as const;
 
     for (const [url, marker] of htmlContracts) {
@@ -111,7 +111,7 @@ describe('agent-surface preservation after homepage changes', () => {
     expect(demo.statusCode).toBe(200);
     expect(demo.headers['content-type']).toMatch(/^application\/json/);
     expect(demo.json().data).toMatchObject({
-      note: expect.stringContaining('Free sample of Relicita data'),
+      note: expect.stringContaining('Free sample of EU Tenders AI data'),
       tender: null,
       renewal: null,
     });

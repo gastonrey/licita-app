@@ -1064,7 +1064,7 @@ function paths(): Record<string, unknown> {
         operationId: 'postCustomerRadarDigest',
         summary: 'Send this week’s customer radar (operator only)',
         description:
-          'Operator-only. Requires header x-operator-key. Sends the Spanish weekly radar to each demo_requests address that has not unsubscribed, using the same renewal rows as GET /v1/radar/preview (CPV 48 and 72, at most 5). A second call in the same UTC week does not send again. Does not read Creem plan ids.',
+          'Operator-only. Requires header x-operator-key. Sends the weekly radar email to each demo_requests address that has not unsubscribed, using the same renewal rows as GET /v1/radar/preview (CPV 48 and 72, at most 5). A second call in the same UTC week does not send again. Does not read Creem plan ids.',
         parameters: [{ name: 'x-operator-key', in: 'header', required: true, schema: { type: 'string' } }],
         responses: {
           '200': { description: 'Digest run counts', content: { 'application/json': { schema: envelopeOf({ type: 'object' }) } } },
@@ -1320,10 +1320,10 @@ export function buildOpenApi(): Record<string, unknown> {
   return {
     openapi: '3.1.0',
     info: {
-      title: 'Relicita',
+      title: 'EU Tenders AI',
       version: '0.1.0',
       description:
-        'Agent-native procurement intelligence API for the Spanish public sector (TED data, IT/software/cyber CPV vertical). ' +
+        'Agent-native procurement intelligence API for European software, IT and cyber SMEs (TED as the primary EU source; the live index currently covers TED buyers in Spain; IT/software/cyber CPV vertical). ' +
         'All data endpoints return the envelope { data, meta: { request_id, price_usd, paid, provenance[] } }. ' +
         'Errors return { error: { code, message, hint } }. Paid endpoints use x402 v2: an unpaid request gets 402 with a ' +
         'base64 PAYMENT-REQUIRED header; sign the EIP-3009 transferWithAuthorization and retry with the PAYMENT-SIGNATURE ' +

@@ -31,19 +31,19 @@ describe('VAT is excluded from paid plan prices', () => {
   });
 
   it('places + IVA next to paid plan prices in Spanish and leaves the free plan unmarked', async () => {
-    const home = await html('/');
+    const home = await html('/es');
     expect(home.statusCode).toBe(200);
     expect(home.body).toContain('Precios sin IVA');
     // Landing keeps a single VAT note — no per-card + IVA and no checkout math.
     expect(home.body).not.toContain('<span class="u">+ IVA</span>');
 
-    for (const url of ['/pricing', '/terms', '/developers']) {
+    for (const url of ['/es/pricing', '/es/terms', '/es/developers']) {
       const res = await html(url);
       expect(res.statusCode, url).toBe(200);
       expect(res.body, url).toContain('+ IVA');
       expect(res.body, url).toContain('47,19');
     }
-    const pricing = await html('/pricing');
+    const pricing = await html('/es/pricing');
     expect(pricing.body).toContain('<span class="n">39 €</span><span class="u">+ IVA</span>');
     expect(pricing.body).toContain('<span class="n">99 €</span><span class="u">+ IVA</span>');
     expect(pricing.body).toContain('<span class="n">199 €</span><span class="u">+ IVA</span>');
@@ -55,18 +55,18 @@ describe('VAT is excluded from paid plan prices', () => {
   });
 
   it('places + VAT next to paid plan prices in English', async () => {
-    const home = await html('/en');
+    const home = await html('/');
     expect(home.statusCode).toBe(200);
     expect(home.body).toContain('Prices exclude VAT');
     expect(home.body).not.toContain('<span class="u">+ VAT</span>');
 
-    for (const url of ['/en/pricing', '/en/terms', '/en/developers', '/docs']) {
+    for (const url of ['/pricing', '/terms', '/developers', '/docs']) {
       const res = await html(url);
       expect(res.statusCode, url).toBe(200);
       expect(res.body, url).toContain('+ VAT');
       expect(res.body, url).toContain('47.19');
     }
-    const pricing = await html('/en/pricing');
+    const pricing = await html('/pricing');
     expect(pricing.body).toContain('<span class="n">€39</span><span class="u">+ VAT</span>');
     expect(pricing.body).toContain('<span class="n">€99</span><span class="u">+ VAT</span>');
     expect(pricing.body).toContain('<span class="n">€199</span><span class="u">+ VAT</span>');
@@ -85,8 +85,8 @@ describe('VAT is excluded from paid plan prices', () => {
         creem: { enabled: true, apiKey: 'creem_test_x', webhookSecret: 'whsec_x', productId: 'prod_x', priceCents: 4950 },
       }),
     );
-    const es = await app.inject({ method: 'GET', url: '/pricing' });
-    const en = await app.inject({ method: 'GET', url: '/en/pricing' });
+    const es = await app.inject({ method: 'GET', url: '/es/pricing' });
+    const en = await app.inject({ method: 'GET', url: '/pricing' });
     const docs = await app.inject({ method: 'GET', url: '/docs' });
     expect(es.body).toContain('39 €/mes + IVA');
     expect(es.body).not.toContain('€49.50');

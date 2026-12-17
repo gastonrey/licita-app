@@ -239,7 +239,7 @@ export async function demoData(
   const renewal = r.rows[0];
   return {
     note:
-      'Free sample of Relicita data. Paid endpoints require a payment token per call; see GET /v1/pricing for full prices. ' +
+      'Free sample of EU Tenders AI data. Paid endpoints require a payment token per call; see GET /v1/pricing for full prices. ' +
       'The tender and the renewal are real CPV 48/72 rows; the renewal window is still open. A null sample means the index has none — nothing is invented.',
     priced_endpoints: pricedEndpoints(overrides),
     tender: tender

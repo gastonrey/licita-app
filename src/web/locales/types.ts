@@ -9,10 +9,10 @@
 //   {mcpEndpoint}  — absolute URL of the MCP endpoint
 // Additional vars used by embedded copy: {email}, {year}, {paymentsMode}.
 //
-// Design decision (b): dictionaries are self-contained — the EN dict writes
-// /en-prefixed hrefs for human pages and bare /… hrefs for dev surfaces
-// (/docs, /v1/*, /mcp, /llms.txt, /openapi.json, …); the ES dict writes bare
-// /… hrefs throughout (root is Spanish).
+// Dictionaries are self-contained: the EN dict writes bare /… hrefs for human
+// pages (English is the default). The ES dict prefixes human pages with /es.
+// Dev-surface links (/docs, /v1/*, /mcp, /llms.txt, /openapi.json, …) stay bare
+// on both locales.
 
 export type LocaleCode = 'es' | 'en';
 
@@ -22,7 +22,7 @@ export type UseCaseSlug =
   | 'buyer-intelligence'
   | 'renewals-forecasting';
 
-export type TrustPageSlug = 'methodology' | 'security' | 'privacy' | 'terms' | 'status';
+export type TrustPageSlug = 'about' | 'methodology' | 'security' | 'privacy' | 'terms' | 'status';
 
 export interface UseCaseDetailDict {
   title: string;
@@ -298,6 +298,8 @@ export interface Locale {
     provenance: string;
     copyright: string;
     backToLicita: string;
+    about: string;
+    disclaimer: string;
   };
   jsonLd: { description: string };
   plans: {

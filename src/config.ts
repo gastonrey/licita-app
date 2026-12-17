@@ -225,7 +225,7 @@ export function loadConfig(): AppConfig {
     apiBaseUrl: env('API_BASE_URL') || undefined,
     notifyEmail: env('LEAD_NOTIFY_EMAIL', 'eutendersai@gmail.com'),
     resendApiKey: env('RESEND_API_KEY'),
-    resendFrom: env('RESEND_FROM', 'Relicita Operator <operator@licita.app>'),
+    resendFrom: env('RESEND_FROM', 'EU Tenders AI <hola@eutendersai.com>'),
     demoAutoReplyEnabled: env('DEMO_AUTOREPLY_ENABLED', 'true') === 'true',
     trustProxy: parseTrustProxy(env('TRUST_PROXY', 'false')),
     rateLimitMaxKeys: parseInt(env('RATE_LIMIT_MAX_KEYS', '10000'), 10),

@@ -7,7 +7,7 @@ import { PUBLIC_PLAN_EUR } from '../domain/public-plans.js';
 import { href, t, type LocaleCode } from './i18n.js';
 
 export const SITE_DESCRIPTION =
-  'Relicita shows IT and cyber SMEs which public software contracts will be re-tendered, who holds them, and when to move. TED and PLACSP evidence.';
+  'EU Tenders AI shows European software, IT and cyber SMEs which public contracts will be re-tendered. TED is the primary EU source. The live index currently covers TED buyers in Spain.';
 
 export const OG_IMAGE_PATH = '/og.png';
 export const OG_IMAGE_WIDTH = 1200;
@@ -57,7 +57,7 @@ export function jsonLdScript(graph: Record<string, unknown>[]): string {
 export function organizationLd(config: AppConfig, locale: LocaleCode): Record<string, unknown> {
   return {
     '@type': 'Organization',
-    name: 'Relicita',
+    name: 'EU Tenders AI',
     url: absoluteUrl(config.baseUrl, '/'),
     logo: absoluteUrl(config.baseUrl, LOGO_IMAGE_PATH),
     description: t(locale, 'jsonLd.description'),
@@ -105,7 +105,7 @@ export function websiteLd(
 ): Record<string, unknown> {
   return {
     '@type': ['WebSite', 'SoftwareApplication'],
-    name: 'Relicita',
+    name: 'EU Tenders AI',
     url: absoluteUrl(config.baseUrl, path),
     inLanguage: locale,
     description,
@@ -139,9 +139,9 @@ export function pricingProductLd(config: AppConfig, locale: LocaleCode): Record<
   ];
   return {
     '@type': 'Product',
-    name: 'Relicita',
+    name: 'EU Tenders AI',
     description: t(locale, 'pricing.metaDescription'),
-    brand: { '@type': 'Brand', name: 'Relicita' },
+    brand: { '@type': 'Brand', name: 'EU Tenders AI' },
     offers: offers.map((offer) => {
       const price = String(offer.price);
       const listed = {

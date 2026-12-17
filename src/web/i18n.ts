@@ -1,31 +1,23 @@
-// i18n resolver for the bilingual UX refresh (slice S1).
+// i18n resolver for the bilingual public site.
 //
-// Design decision (b) — self-contained dictionaries:
-//   - ES dict (root locale): all hrefs are bare ("/data/spain", "/v1/pricing", …).
-//   - EN dict: human-page hrefs are /en-prefixed (/en/data, /en/pricing, …),
-//     dev-surface hrefs stay bare (/docs, /v1/*, /mcp, /llms.txt, /openapi.json,
-//     /styles.css, /sitemap.xml, /robots.txt, /.well-known, /health).
-//     That makes 'href' the only router-level concern; the EN dict doesn't
-//     need to mirror the router.
+// Design:
+//   - English is the default locale. Human hrefs are bare ("/data/spain", …).
+//   - Spanish human hrefs are /es-prefixed (/es/data, /es/pricing, …).
+//   - Dev-surface hrefs stay bare on both locales (/docs, /v1/*, /mcp, …).
+//   - Additional locales (fr, de, it) can follow the same prefix pattern later.
 //
 // t():  Hard-fails on a missing key AND on a missing variable (fail-fast).
 //       No silent English leak.
 //
-// href(): ES → passthrough; idempotent for /en-prefixed; dev surfaces bare;
-//         "/" → "/en"; "/#…" → "/en" + path.slice(1); else → "/en" + path.
+// href(): EN → passthrough; ES prefixes /es; dev surfaces stay bare.
 import { es } from './locales/es.js';
 import { en } from './locales/en.js';
 import type { Locale } from './locales/types.js';
 
-// ---- types ----------------------------------------------------------------
-
 export type LocaleCode = 'es' | 'en';
-
-// ---- internals ------------------------------------------------------------
 
 export const LOCALES: Record<LocaleCode, Locale> = { es, en };
 
-// Regex patterns for dev-surface paths that should NOT receive /en prefix.
 const DEV_SURFACE_PATTERNS: readonly RegExp[] = [
   /^\/docs(\/|$)/,
   /^\/v1(\/|$)/,
@@ -40,14 +32,9 @@ const DEV_SURFACE_PATTERNS: readonly RegExp[] = [
   /^\/health(\/|$)/,
 ];
 
-/**
- * Walk a dot-separated key path into an object tree.
- * Throws immediately if any intermediate node is missing (fail-fast).
- */
 function leafAt(obj: Locale, dotPath: string): string {
   const parts = dotPath.split('.');
   let cursor: unknown = obj;
-
   for (const part of parts) {
     if (cursor == null || typeof cursor !== 'object') {
       throw new Error(`Missing locale key: ${dotPath}`);
@@ -58,19 +45,12 @@ function leafAt(obj: Locale, dotPath: string): string {
     }
     cursor = next;
   }
-
   if (typeof cursor !== 'string') {
     throw new Error(`Missing locale key: ${dotPath}`);
   }
   return cursor;
 }
 
-/**
- * Replace {placeholder} tokens in a string with the corresponding value from
- * `vars`. Throws if any token referenced in the template is not provided —
- * including when no vars at all were passed. This keeps t() fail-fast: a key
- * that requires variables can never be rendered with placeholders left in.
- */
 function substitute(template: string, vars?: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (_match, token: string) => {
     const value = vars?.[token];
@@ -81,74 +61,51 @@ function substitute(template: string, vars?: Record<string, string | number>): s
   });
 }
 
-// ---- public API -----------------------------------------------------------
-
-/**
- * Return a translated string for the given locale and dot-path.
- *
- * **Fail-fast**: throws if the key is missing OR if any required variable
- * is absent — no silent fallback, no English leak.
- */
 export function t(locale: LocaleCode, key: string, vars?: Record<string, string | number>): string {
   const template = leafAt(LOCALES[locale], key);
   return substitute(template, vars);
 }
 
 /**
- * Prefix a path for English readers; passthrough for ES.
+ * Prefix a path for Spanish readers; passthrough for English (default).
  *
- * Rules (design decision b):
- *   1. ES  → passthrough.
- *   2. `/en` or `/en/…` → passthrough (idempotent).
- *   3. Dev surfaces (/docs, /v1/*, /mcp, /llms.txt, /openapi.json,
- *      /styles.css, /sitemap.xml, /robots.txt, /.well-known, /health)
- *      → passthrough (bare — EN dict already carries the correct hrefs).
- *   4. "/" → "/en".
- *   5. "/#…" → "/en" + path.slice(1)   (e.g. "/#demo" → "/en#demo").
- *   6. Else → "/en" + path.
+ * Rules:
+ *   1. EN → passthrough.
+ *   2. `/es` or `/es/…` → passthrough (idempotent).
+ *   3. Dev surfaces stay bare.
+ *   4. "/" → "/es".
+ *   5. "/#…" → "/es" + path.slice(1).
+ *   6. Else → "/es" + path.
  */
 export function href(locale: LocaleCode, path: string): string {
-  // 1. ES — passthrough.
-  if (locale === 'es') return path;
-
-  // 2. Idempotent: already /en-prefixed.
-  if (path === '/en' || path.startsWith('/en/')) return path;
-
-  // 3. Dev surfaces — bare, no prefix.
+  if (locale === 'en') return path;
+  if (path === '/es' || path.startsWith('/es/')) return path;
   if (DEV_SURFACE_PATTERNS.some((rx) => rx.test(path))) return path;
-
-  // 4. Root.
-  if (path === '/') return '/en';
-
-  // 5. Hash-only fragment.
-  if (path.startsWith('/#')) return `/en${path.slice(1)}`;
-
-  // 6. Human page — add /en prefix.
-  return `/en${path}`;
+  if (path === '/') return '/es';
+  if (path.startsWith('/#')) return `/es${path.slice(1)}`;
+  return `/es${path}`;
 }
 
-/**
- * Derive locale from a request path.
- * `/en`, `/en/…` → 'en'; everything else → 'es'.
- */
+/** `/es`, `/es/…` → 'es'; everything else → 'en'. */
 export function localeFromPath(path: string): LocaleCode {
-  if (path === '/en' || path.startsWith('/en/')) return 'en';
-  return 'es';
+  if (path === '/es' || path.startsWith('/es/')) return 'es';
+  return 'en';
 }
 
-/**
- * Flip the current locale to the other one.
- */
 export function otherLocale(locale: LocaleCode): LocaleCode {
   return locale === 'es' ? 'en' : 'es';
 }
 
-/**
- * Invariant display name of a locale in that locale's own language.
- * Deliberately NOT a dictionary key — it is used by the path-preserving
- * `.lang-switch` element on both locales, so the ES page must render the
- * target language "English" and the EN page "Español".
- */
 export function languageName(locale: LocaleCode): string {
   return locale === 'es' ? 'Español' : 'English';
+}
+
+/** Unprefixed human path for a request path (`/es/radar` → `/radar`, `/radar` → `/radar`). */
+export function bareHumanPath(path: string): string {
+  const bare = path.split('?')[0] || '/';
+  if (bare === '/es' || bare === '/es/') return '/';
+  if (bare.startsWith('/es/')) return bare.slice(3) || '/';
+  if (bare === '/en' || bare === '/en/') return '/';
+  if (bare.startsWith('/en/')) return bare.slice(3) || '/';
+  return bare || '/';
 }

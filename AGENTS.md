@@ -1,8 +1,8 @@
-# Relicita Project Guidelines
+# EU Tenders AI Project Guidelines
 
 ## Product context
 
-Relicita is an agent-native public procurement intelligence product for professional teams. It indexes TED and, when enabled, PLACSP data to expose evidence-backed intelligence about tenders, buyers, suppliers, opportunities, and renewal signals through REST and MCP. The package name stays `licita-agent` and the MCP registry id stays `licita`.
+EU Tenders AI is an agent-native public procurement intelligence product for professional teams. It indexes TED as the primary EU source and, when enabled, PLACSP as an optional Spanish national source, to expose evidence-backed intelligence about tenders, buyers, suppliers, opportunities, and renewal signals through REST and MCP. The live TED harvest currently keeps buyer-country Spain. The package name stays `licita-agent` and the MCP registry id stays `licita`. The public brand is EU Tenders AI.
 
 Primary users:
 

@@ -1,46 +1,53 @@
-# Brand / domain decision (P2.1)
+# Brand / domain decision
 
-**Status:** decided / recorded — **2026-12-06** (Europe/Madrid).
+**Status:** decided / recorded — **2026-12-17** (Europe/Madrid). Supersedes the 2026-12-06 Relicita brand decision.
 
 ## Decision
 
 | Choice | Outcome |
 |---|---|
-| Public host | Keep **eutendersai.com** (and `api.eutendersai.com`) as the permanent public host for **EU** (not Spain-only) reach |
-| Product brand | **Relicita** remains the product brand (UI, titles, JSON-LD `Organization.name`) |
-| Domain migration | **No** DNS / 301 migration to a `relicita.` domain |
+| Public host | Keep **eutendersai.com** (and `api.eutendersai.com`) as the permanent public host |
+| Product brand | **EU Tenders AI** is the product brand (UI, titles, JSON-LD `Organization.name`) |
+| Previous brand | Relicita is retired from user-facing copy. There is no `relicita.` host to migrate |
+| Locale | English at `/`. Spanish at `/es`. Legacy `/en` URLs 301 to the English equivalents |
 | Machine / catalog ids | Unchanged — see table below |
 
-Entity annotation for listings and schema: “Relicita on eutendersai.com”.
+Entity annotation for listings and schema: “EU Tenders AI on eutendersai.com”.
+
+Independence disclaimer, shown in the footer and on About: “EU Tenders AI is an independent service and is not affiliated with the European Union or its institutions.”
 
 ## Recorded state (intentional)
 
 | Layer | Value |
 |---|---|
-| Product brand (UI, titles, JSON-LD `Organization.name`) | **Relicita** |
+| Product brand (UI, titles, JSON-LD `Organization.name`) | **EU Tenders AI** |
 | Public HTML host | **eutendersai.com** (and `api.eutendersai.com`) |
-| Contact mailbox | `eutendersai@gmail.com` |
+| Contact mailbox | `hola@eutendersai.com` |
+| Default mail From | `EU Tenders AI <hola@eutendersai.com>` after Resend domain verification |
 | MCP / registry machine ids | `licita`, `io.github.gastonrey/licita-app` |
+| Package name | `licita-agent` |
 | x402 Bazaar `serviceName` | `Licita` (catalog stability) |
+| TED harvest | `buyer-country=ESP` until ingest is widened |
 
-Code keeps Relicita naming in human copy and schema. Canonicals and OG URLs continue to follow runtime `BASE_URL` (production: eutendersai.com). Do **not** retarget production DNS, certificates, or canonical hosts to a speculative `relicita.` TLD.
+TED is the primary EU source in product copy. Copy must not claim coverage of every member state while harvest stays Spain-scoped. PLACSP remains an optional national source.
 
 ## Alternatives considered (not chosen)
 
-1. ~~Acquire and migrate to a `relicita.` domain with a planned 301 map from eutendersai.com~~ — rejected.
-2. ~~Dual-brand period with a later cutover date~~ — not needed; brand + host split is permanent.
+1. ~~Keep Relicita as the customer brand on eutendersai.com~~ — superseded.
+2. ~~Acquire and migrate to a `relicita.` domain~~ — rejected; no such production host is in use.
 
-## Related ops (out of scope for this decision PR)
+## Related ops (out of scope for this decision)
 
-These remain separate operator workstreams; this doc only notes status:
+These remain separate operator workstreams:
 
 | Workstream | Doc | Status |
 |---|---|---|
-| Google Search Console claim / sitemap | `docs/search-console-checklist.md` | Ops-only checklist; properties not claimed from this PR |
-| MCP directory submissions (mcp.so, Smithery, awesome-mcp-servers) | `docs/mcp-directory-metadata.md` | Metadata ready; Glama already live; remaining submissions are maintainer ops |
+| Google Search Console claim / sitemap | `docs/search-console-checklist.md` | Ops-only checklist |
+| MCP directory submissions | `docs/mcp-directory-metadata.md` | Display titles updated; registry ids stay |
+| Resend sender domain | production env `RESEND_FROM` | Verify `eutendersai.com` in Resend before sending as `hola@eutendersai.com` |
 
 ## Safe prep already in repo
 
-- Human titles / OG site_name / Organization name use Relicita.
+- Human titles / OG site_name / Organization name use EU Tenders AI.
 - Machine ids and Bazaar serviceName unchanged (discovery contract).
-- This document is the gate: host migration PRs are **not** authorized while this decision stands.
+- Canonicals and OG URLs continue to follow runtime `BASE_URL` (production: eutendersai.com).

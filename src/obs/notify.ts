@@ -166,13 +166,14 @@ function buildAckHtml(email: string, baseUrl: string): string {
   const safeEmail = escapeHtml(email);
   const radarUrl = absoluteUrl(baseUrl, '/radar');
   return `<!doctype html>
-<html lang="es"><body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #1a1a1a;">
-<h1 style="font-size: 18px; margin: 0 0 16px;">Tu alta en Relicita está hecha</h1>
-<p>Hola ${safeEmail},</p>
-<p>Gracias por pedir el radar semanal gratuito. No hemos cobrado ninguna tarjeta ni hemos reservado ninguna reunión.</p>
-<p>Cada semana te enviaremos hasta 5 renovaciones reales de contratos públicos de software e IT (CPV 48 y 72), con el comprador, el importe, la fuente (TED o PLACSP) y la fecha estimada. Si al darte de alta indicaste un CPV y una zona, el correo usa ese filtro.</p>
-<p>La muestra pública está en <a href="${escapeHtml(radarUrl)}">${escapeHtml(radarUrl)}</a>.</p>
-<p style="font-size: 13px; color: #666;">El equipo de Relicita</p>
+<html lang="en"><body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #1a1a1a;">
+<h1 style="font-size: 18px; margin: 0 0 16px;">Your EU Tenders AI signup is confirmed</h1>
+<p>Hello ${safeEmail},</p>
+<p>Thank you for requesting the free weekly radar. No card was charged and no meeting was booked.</p>
+<p>Each week we will send up to 5 real software and IT public-contract renewals (CPV 48 and 72), with the buyer, amount, source (TED or PLACSP) and estimated date. If you chose a CPV and a region at signup, the email uses that filter.</p>
+<p>The public sample is at <a href="${escapeHtml(radarUrl)}">${escapeHtml(radarUrl)}</a>.</p>
+<p style="font-size: 13px; color: #666;">The EU Tenders AI team</p>
+<p style="font-size: 12px; color: #666;">EU Tenders AI is an independent service and is not affiliated with the European Union or its institutions.</p>
 </body></html>`;
 }
 
@@ -194,7 +195,7 @@ export function notifyLeadAck(log: NotifyLogger, lead: NotifyLead, cfg: NotifyCo
   resendSend(log, 'lead auto-reply', lead.id, cfg.resendApiKey, {
     from: cfg.resendFrom,
     to: [lead.email],
-    subject: 'Alta recibida en Relicita',
+    subject: 'EU Tenders AI signup received',
     html: buildAckHtml(lead.email, cfg.baseUrl ?? ''),
     reply_to: cfg.notifyEmail,
   });
@@ -239,7 +240,7 @@ function buildSubscriberKeyHtml(clientKey: string, baseUrl: string): string {
   const billingUrl = absoluteUrl(baseUrl, '/v1/billing');
   return `<!doctype html>
 <html><body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #1a1a1a;">
-<h1 style="font-size: 18px; margin: 0 0 16px;">Your Relicita API key — welcome to the monthly plan</h1>
+<h1 style="font-size: 18px; margin: 0 0 16px;">Your EU Tenders AI API key — welcome to the monthly plan</h1>
 <p>Hi,</p>
 <p>Your monthly subscription is active. Below is your API key — <strong>this is the only time you will see it</strong>.</p>
 
@@ -263,7 +264,8 @@ function buildSubscriberKeyHtml(clientKey: string, baseUrl: string): string {
 
 <p style="font-size: 13px; color: #b44; margin: 16px 0;"><strong>Keep this key safe</strong> — it is the only identifier of your balance. If lost, the balance cannot currently be recovered. You will not see this key again.</p>
 
-<p style="font-size: 13px; color: #666;">— The Relicita team · Software and cyber public contracts, before they are re-tendered</p>
+<p style="font-size: 13px; color: #666;">— The EU Tenders AI team · Software and cyber public contracts, before they are re-tendered</p>
+<p style="font-size: 12px; color: #666;">EU Tenders AI is an independent service and is not affiliated with the European Union or its institutions.</p>
 </body></html>`;
 }
 
@@ -285,7 +287,7 @@ export function notifySubscriberKey(
   sendEmail(log, cfg.resendApiKey, {
     from: cfg.resendFrom,
     to: [email],
-    subject: 'Your Relicita API key — welcome to the monthly plan',
+    subject: 'Your EU Tenders AI API key — welcome to the monthly plan',
     html: buildSubscriberKeyHtml(clientKey, cfg.baseUrl ?? ''),
     reply_to: cfg.notifyEmail,
   }, 'subscriber key');

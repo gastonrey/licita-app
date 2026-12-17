@@ -72,23 +72,42 @@ export function rateLimitKey(req: FastifyRequest): string {
 // out of the page bucket; /dashboard/* pages are operator-only, not public.
 const PUBLIC_WEB_EXACT = new Set([
   '/',
-  '/en',
+  '/es',
   '/pricing',
+  '/es/pricing',
   '/docs',
   '/radar',
   '/radar/baja',
   '/developers',
+  '/es/developers',
   '/use-cases',
+  '/es/use-cases',
   '/data',
+  '/es/data',
   '/data/spain',
+  '/es/data/spain',
   '/data/eu',
+  '/es/data/eu',
+  '/about',
+  '/es/about',
   '/methodology',
+  '/es/methodology',
   '/security',
+  '/es/security',
   '/privacy',
+  '/es/privacy',
   '/terms',
+  '/es/terms',
   '/status',
+  '/es/status',
+  '/radar',
+  '/es/radar',
+  '/glossary',
+  '/es/glossary',
+  '/guides/prioritize-public-it-renewals',
+  '/es/guides/prioritize-public-it-renewals',
 ]);
-const PUBLIC_WEB_PREFIX = ['/use-cases/', '/data/', '/en/'];
+const PUBLIC_WEB_PREFIX = ['/use-cases/', '/data/', '/es/'];
 
 function isPublicWebPage(req: FastifyRequest, reply: FastifyReply): boolean {
   if (reply.statusCode !== 200) return false;

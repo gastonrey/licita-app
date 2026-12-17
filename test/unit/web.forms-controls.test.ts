@@ -57,7 +57,7 @@ describe('forms, inputs, selects, buttons, and radar control row — UX/UI contr
   });
 
   it('structures radar filter fields and signup forms cleanly across /, /radar, and /pricing in both locales', async () => {
-    for (const url of ['/radar', '/en/radar']) {
+    for (const url of ['/radar', '/es/radar']) {
       const res = await get(url);
       expect(res.statusCode, url).toBe(200);
       const dom = new JSDOM(res.body);
@@ -74,7 +74,7 @@ describe('forms, inputs, selects, buttons, and radar control row — UX/UI contr
       dom.window.close();
     }
 
-    for (const url of ['/', '/en', '/pricing', '/en/pricing', '/radar', '/en/radar']) {
+    for (const url of ['/', '/es', '/pricing', '/es/pricing', '/radar', '/es/radar']) {
       const res = await get(url);
       expect(res.statusCode, url).toBe(200);
       const dom = new JSDOM(res.body);

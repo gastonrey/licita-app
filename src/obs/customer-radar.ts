@@ -1,6 +1,6 @@
 // Weekly customer radar.
 //
-// One Spanish email per demo_requests address that has not unsubscribed,
+// One English email per demo_requests address that has not unsubscribed,
 // with up to 5 real CPV 48/72 renewals from the same query as
 // GET /v1/radar/preview. A row in radar_digest_sends claims the UTC week
 // so a second run does not send again. A failed delivery releases the claim.
@@ -133,7 +133,7 @@ function escapeHtml(value: string): string {
 }
 
 function sourceLabel(code: string | null): string {
-  if (!code) return 'No consta';
+  if (!code) return 'Not reported';
   const lower = code.toLowerCase();
   if (lower === 'ted') return 'TED';
   if (lower === 'placsp') return 'PLACSP';
@@ -141,34 +141,34 @@ function sourceLabel(code: string | null): string {
 }
 
 function formatMoney(value: number | null, currency: string | null): string {
-  if (value == null) return 'No consta';
-  const number = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 }).format(value);
-  if (!currency) return `${number} (moneda no consta)`;
+  if (value == null) return 'Not reported';
+  const number = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 }).format(value);
+  if (!currency) return `${number} (currency not reported)`;
   try {
-    return new Intl.NumberFormat('es-ES', { style: 'currency', currency, maximumFractionDigits: 0 }).format(value);
+    return new Intl.NumberFormat('en-GB', { style: 'currency', currency, maximumFractionDigits: 0 }).format(value);
   } catch {
     return `${number} ${currency}`;
   }
 }
 
 function confidenceLabel(value: string | null): string {
-  if (value === 'high') return 'Alta';
-  if (value === 'medium') return 'Media';
-  if (value === 'low') return 'Baja · estimación';
-  return 'No consta';
+  if (value === 'high') return 'High';
+  if (value === 'medium') return 'Medium';
+  if (value === 'low') return 'Low · estimate';
+  return 'Not reported';
 }
 
 function formatDay(iso: string | null): string {
-  if (!iso) return 'No consta';
+  if (!iso) return 'Not reported';
   const day = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
-  if (Number.isNaN(day.getTime())) return 'No consta';
-  return new Intl.DateTimeFormat('es-ES', { dateStyle: 'long', timeZone: 'UTC' }).format(day);
+  if (Number.isNaN(day.getTime())) return 'Not reported';
+  return new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(day);
 }
 
 export function customerRadarSubject(count: number): string {
-  if (count === 0) return 'Relicita: sin renovaciones de software e IT esta semana';
-  if (count === 1) return 'Relicita: 1 renovación de software e IT';
-  return `Relicita: ${count} renovaciones de software e IT`;
+  if (count === 0) return 'EU Tenders AI: no software and IT renewals this week';
+  if (count === 1) return 'EU Tenders AI: 1 software and IT renewal';
+  return `EU Tenders AI: ${count} software and IT renewals`;
 }
 
 export function renderCustomerRadarEmail(input: {
@@ -179,56 +179,60 @@ export function renderCustomerRadarEmail(input: {
   unsubscribeUrl: string;
 }): string {
   const filterBits = [
-    input.filter.cpv ? `CPV ${input.filter.cpv}` : 'CPV 48 y 72',
-    input.filter.region ? `zona ${input.filter.region}` : 'todas las zonas',
+    input.filter.cpv ? `CPV ${input.filter.cpv}` : 'CPV 48 and 72',
+    input.filter.region ? `region ${input.filter.region}` : 'all regions in the current index',
   ];
   const items = input.rows
     .map((row) => {
-      const title = escapeHtml(row.title ?? 'Contrato sin título');
+      const title = escapeHtml(row.title ?? 'Untitled contract');
       const notice = absoluteHttpUrl(row.url);
       const noticeLink = notice
-        ? `<br><a href="${escapeHtml(notice)}">Abrir la fuente</a>`
+        ? `<br><a href="${escapeHtml(notice)}">Open the source</a>`
         : '';
       return `<li style="margin: 0 0 14px;">
 <strong>${title}</strong><br>
-Comprador: ${escapeHtml(row.buyer ?? 'No consta')}<br>
-Importe: ${escapeHtml(formatMoney(row.value, row.currency))}<br>
-Fuente: ${escapeHtml(sourceLabel(row.source))}${noticeLink}<br>
-Confianza: ${escapeHtml(confidenceLabel(row.confidence))}<br>
-Fecha estimada de renovación: ${escapeHtml(formatDay(row.windowStart))}
+Buyer: ${escapeHtml(row.buyer ?? 'Not reported')}<br>
+Amount: ${escapeHtml(formatMoney(row.value, row.currency))}<br>
+Source: ${escapeHtml(sourceLabel(row.source))}${noticeLink}<br>
+Confidence: ${escapeHtml(confidenceLabel(row.confidence))}<br>
+Estimated renewal date: ${escapeHtml(formatDay(row.windowStart))}
 </li>`;
     })
     .join('');
   const list = input.rows.length
     ? `<ul style="padding-left: 18px;">${items}</ul>`
-    : '<p>Esta semana no hay renovaciones de software o servicios IT (CPV 48 y 72) en los próximos 12 meses para este filtro.</p>';
+    : '<p>No software or IT service renewals (CPV 48 and 72) in the next 12 months match this filter this week.</p>';
   const countLine = input.total > input.rows.length
-    ? `<p>${input.rows.length} de ${input.total} señales. El resto está en el radar.</p>`
-    : `<p>${input.rows.length} señal${input.rows.length === 1 ? '' : 'es'} en los próximos 12 meses.</p>`;
+    ? `<p>${input.rows.length} of ${input.total} signals. The rest are on the radar.</p>`
+    : `<p>${input.rows.length} signal${input.rows.length === 1 ? '' : 's'} in the next 12 months.</p>`;
   return `<!doctype html>
-<html lang="es"><body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #1a1a1a;">
-<h1 style="font-size: 18px; margin: 0 0 12px;">Tu radar semanal</h1>
-<p>Hasta 5 renovaciones reales de contratos públicos de software e IT. Son las mismas filas que la muestra pública: si el importe o la fecha no están, la fuente no los trajo. La fecha estimada es el inicio de la ventana guardada, no una probabilidad.</p>
-<p>Filtro de tu alta: ${escapeHtml(filterBits.join(', '))}.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Your weekly radar — EU Tenders AI</title></head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #1a1a1a;">
+<p style="font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: #334155; margin: 0 0 8px;">EU Tenders AI</p>
+<h1 style="font-size: 18px; margin: 0 0 12px;">Your weekly radar</h1>
+<p>Up to 5 real software and IT public-contract renewals. These are the same rows as the public sample: if the amount or date is missing, the source did not report it. The estimated date is the start of the stored window, not a probability.</p>
+<p>Signup filter: ${escapeHtml(filterBits.join(', '))}.</p>
 ${countLine}
 ${list}
-<p><a href="${escapeHtml(input.radarUrl)}">Ver el radar</a></p>
-<p style="font-size: 13px; color: #666;">Si no quieres recibir este correo, <a href="${escapeHtml(input.unsubscribeUrl)}">date de baja</a>. Es un solo clic.</p>
-<p style="font-size: 13px; color: #666;">El equipo de Relicita</p>
+<p><a href="${escapeHtml(input.radarUrl)}">View the radar</a></p>
+<p style="font-size: 13px; color: #666;">If you do not want this email, <a href="${escapeHtml(input.unsubscribeUrl)}">unsubscribe</a>. It is one click.</p>
+<p style="font-size: 13px; color: #666;">The EU Tenders AI team</p>
+<p style="font-size: 12px; color: #666;">EU Tenders AI is an independent service and is not affiliated with the European Union or its institutions.</p>
 </body></html>`;
 }
 
 function unsubscribeHtml(ok: boolean): string {
-  const title = ok ? 'Baja hecha' : 'Enlace no válido';
+  const title = ok ? 'Unsubscribed' : 'Invalid link';
   const body = ok
-    ? 'Esta dirección no recibirá más el radar semanal de Relicita.'
-    : 'Este enlace de baja no es válido. Usa el enlace del último correo.';
+    ? 'This address will no longer receive the EU Tenders AI weekly radar.'
+    : 'This unsubscribe link is not valid. Use the link in the latest email.';
   return `<!doctype html>
-<html lang="es"><head><meta charset="utf-8"><title>${title} — Relicita</title></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} — EU Tenders AI</title></head>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 36rem; margin: 4rem auto; padding: 0 1.25rem; color: #1a1a1a;">
 <h1>${title}</h1>
 <p>${body}</p>
-<p><a href="/radar">Volver al radar</a></p>
+<p><a href="/radar">Back to the radar</a></p>
+<p style="font-size: 13px; color: #666;">EU Tenders AI is an independent service and is not affiliated with the European Union or its institutions.</p>
 </body></html>`;
 }
 
