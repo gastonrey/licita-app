@@ -158,8 +158,8 @@ ${opts.noindex ? '<meta name="robots" content="noindex">' : ''}
 <link rel="stylesheet" href="/styles.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&display=optional">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=optional">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,500&family=Public+Sans:wght@400;500;600&family=Azeret+Mono:wght@400;500;600&display=optional">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,500&family=Public+Sans:wght@400;500;600&family=Azeret+Mono:wght@400;500;600&display=optional">
 ${meta}
 ${jsonLd}
 <title>${title} — EU Tenders AI</title>
@@ -691,14 +691,14 @@ function heroHorizonSvg(locale: LocaleCode): string {
 
   <!-- Crisp vector coordinate annotations in completely clear sky (zero arc/line/curve collision) -->
   <line x1="378" y1="172" x2="378" y2="108" stroke="#0B5FFF" stroke-opacity="0.45" stroke-width="1"/>
-  <text class="hero-svg-label" x="386" y="84" fill="#0B1324" font-family="'JetBrains Mono', monospace" font-size="13.5" font-weight="600">CPV 72 · TED</text>
-  <text class="hero-svg-label" x="386" y="102" fill="#475569" font-family="'JetBrains Mono', monospace" font-size="12">${frameworkLabel}</text>
+  <text class="hero-svg-label" x="386" y="84" fill="#0B1324" font-family="'Azeret Mono', ui-monospace, monospace" font-size="13.5" font-weight="600">CPV 72 · TED</text>
+  <text class="hero-svg-label" x="386" y="102" fill="#475569" font-family="'Azeret Mono', ui-monospace, monospace" font-size="12">${frameworkLabel}</text>
 
   <polyline points="424,244 550,244 570,196" stroke="#0B5FFF" stroke-opacity="0.42" stroke-width="1" stroke-dasharray="3 3" fill="none"/>
-  <text class="hero-svg-label" x="576" y="188" fill="#0B1324" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="600">CPV 48 · TED</text>
-  <text class="hero-svg-label" x="576" y="205" fill="#475569" font-family="'JetBrains Mono', monospace" font-size="12">${l === 'es' ? 'Índice de España' : 'Spain index'}</text>
+  <text class="hero-svg-label" x="576" y="188" fill="#0B1324" font-family="'Azeret Mono', ui-monospace, monospace" font-size="13" font-weight="600">CPV 48 · TED</text>
+  <text class="hero-svg-label" x="576" y="205" fill="#475569" font-family="'Azeret Mono', ui-monospace, monospace" font-size="12">${l === 'es' ? 'Índice de España' : 'Spain index'}</text>
 
-  <text class="hero-svg-label" x="48" y="38" fill="#475569" font-family="'JetBrains Mono', monospace" font-size="12.5" font-weight="600" letter-spacing="0.08em">${windowLabel}</text>
+  <text class="hero-svg-label" x="48" y="38" fill="#475569" font-family="'Azeret Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" letter-spacing="0.04em">${windowLabel}</text>
 
   <!-- Horizontal baseline horizon axis -->
   <line x1="36" y1="344" x2="648" y2="344" stroke="#0B1324" stroke-width="1.5"/>
@@ -707,10 +707,10 @@ function heroHorizonSvg(locale: LocaleCode): string {
   <line x1="348" y1="338" x2="348" y2="354" stroke="#0B5FFF" stroke-width="2"/>
   <line x1="532" y1="338" x2="532" y2="354" stroke="#047857" stroke-width="2"/>
 
-  <text class="hero-svg-axis" x="48" y="378" fill="#475569" font-family="'JetBrains Mono', monospace" font-size="12.5">${axisStart}</text>
-  <text class="hero-svg-axis" x="204" y="378" fill="#475569" font-family="'JetBrains Mono', monospace" font-size="12.5">${axisMid}</text>
-  <text class="hero-svg-axis" x="348" y="378" fill="#0B5FFF" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="600">${axisWindow}</text>
-  <text class="hero-svg-axis" x="532" y="378" fill="#047857" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="600">${axisTender}</text>
+  <text class="hero-svg-axis" x="48" y="378" fill="#475569" font-family="'Azeret Mono', ui-monospace, monospace" font-size="12.5">${axisStart}</text>
+  <text class="hero-svg-axis" x="204" y="378" fill="#475569" font-family="'Azeret Mono', ui-monospace, monospace" font-size="12.5">${axisMid}</text>
+  <text class="hero-svg-axis" x="348" y="378" fill="#0B5FFF" font-family="'Azeret Mono', ui-monospace, monospace" font-size="13" font-weight="600">${axisWindow}</text>
+  <text class="hero-svg-axis" x="532" y="378" fill="#047857" font-family="'Azeret Mono', ui-monospace, monospace" font-size="13" font-weight="600">${axisTender}</text>
 </svg>
 <ul class="hero-visual-legend" aria-hidden="true">
   <li><strong>CPV 72 · TED</strong> — ${escapeXml(t(l, 'home.heroVisual.frameworkLabel'))}</li>
@@ -776,8 +776,6 @@ function homePage(config: AppConfig, locale: LocaleCode, demoStatus = false): st
 <section class="landing-hero" aria-labelledby="hero-heading">
   <div class="landing-hero-inner">
     <div class="hero-copy">
-      <p class="hero-brand">${BRAND_MARK_SVG}<span>${t(l, 'nav.brand')}</span></p>
-      <p class="hero-audience">${t(l, 'home.heroEyebrow')}</p>
       <h1 id="hero-heading">${t(l, 'home.heroTitle')}</h1>
       <p class="hero-subtitle">${t(l, 'home.heroSubtitle')}</p>
       <div class="hero-ctas">
@@ -1153,6 +1151,7 @@ function pricingPage(config: AppConfig, locale: LocaleCode, plan: '' | ChosenPla
     `
 <h1>${t(l, 'pricing.title')}</h1>
 <p>${t(l, 'home.plansIntro.body')}</p>
+<h2 class="visually-hidden">${t(l, 'home.plansIntro.title')}</h2>
 ${planGrid(l, plan ? { plan, interval: billingIntervalFor(plan, requestedInterval) } : null)}
 <section class="section cta-section" id="alta">
 <div class="split-cta">

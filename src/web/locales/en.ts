@@ -32,7 +32,7 @@ export const en: Locale = {
       'Which public software, IT and cyber contracts will be re-tendered. TED is the primary EU source. The index currently covers TED buyers in Spain. Start free.',
     heroEyebrow: 'European software, IT and cyber SMEs',
     heroEyebrowTag: 'Evidence, not a guess',
-    heroTitle: 'Prepare for re-tender before the notice is published',
+    heroTitle: 'Prepare for re\u2011tender before the notice is published',
     heroSubtitle:
       'EU Tenders AI tells European software, IT and cyber SMEs which public contracts will be re-tendered, who holds them today and when to move. TED is the primary EU source. The live index currently covers TED buyers in Spain for software and IT (CPV 48 and 72).',
     heroCtas: { demo: 'Start free', sample: 'See the radar (sample)' },

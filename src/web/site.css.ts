@@ -55,18 +55,18 @@ export const HUMAN_CSS = `
   --space-20: 5rem;
 
   /* Expressive Typography */
-  --font-display: "Bricolage Grotesque", "Cantarell", sans-serif;
+  --font-display: "Newsreader", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
   --font-heading: var(--font-display);
-  --font-body: "Plus Jakarta Sans", "Cantarell", sans-serif;
-  --font-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, monospace;
+  --font-body: "Public Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "Azeret Mono", "Cascadia Mono", ui-monospace, monospace;
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
   --text-base: 1rem;
   --text-lg: 1.125rem;
   --text-xl: 1.375rem;
-  --text-2xl: clamp(1.5rem, 2.5vw, 2.05rem);
-  --text-3xl: clamp(2.15rem, 4.4vw, 3.2rem);
-  --text-hero: clamp(2.45rem, 4.9vw, 4.15rem);
+  --text-2xl: clamp(1.75rem, 2.8vw, 2.35rem);
+  --text-3xl: clamp(2.1rem, 4.1vw, 3rem);
+  --text-hero: clamp(2.6rem, 5vw, 4.15rem);
 
   /* Architectural Radii (cohesive progression, tactile, never puffy pills) */
   --radius-xs: 6px;
@@ -209,13 +209,13 @@ img, svg { max-width: 100%; height: auto; display: block; }
    ======================================================================== */
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-display);
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-foreground);
   text-wrap: balance;
   line-height: 1.12;
-  letter-spacing: -0.028em;
+  letter-spacing: -0.015em;
 }
-h1 { font-size: var(--text-3xl); letter-spacing: -0.035em; margin: 0 0 var(--space-4); }
+h1 { font-size: var(--text-3xl); letter-spacing: -0.02em; margin: 0 0 var(--space-4); }
 h2 {
   font-size: var(--text-2xl);
   margin: var(--space-6) 0 var(--space-3);
@@ -223,8 +223,9 @@ h2 {
 }
 main:has(> h1) h2 { border-bottom-color: color-mix(in srgb, var(--color-border) 40%, transparent); }
 h3 { font-size: var(--text-lg); margin: var(--space-5) 0 var(--space-2); line-height: 1.25; }
-h4 { font-size: var(--text-base); font-weight: 650; margin: var(--space-4) 0 var(--space-2); }
-p { margin: 0 0 var(--space-3); }
+h4 { font-size: var(--text-base); font-weight: 600; margin: var(--space-4) 0 var(--space-2); }
+p { margin: 0 0 var(--space-3); text-wrap: pretty; }
+main > p { max-width: 34rem; }
 p:last-child { margin-bottom: 0; }
 strong { font-weight: 600; }
 a { color: var(--link-color); text-decoration: none; transition: color var(--transition-fast); }
@@ -258,8 +259,10 @@ pre code { background: none; padding: 0; color: inherit; }
 .muted { color: var(--color-muted-foreground); }
 .kicker {
   display: inline-block;
-  font: 600 0.75rem var(--font-mono);
-  letter-spacing: 0.1em;
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--accent-cobalt-deep);
   margin: 0 0 var(--space-3);
@@ -330,12 +333,12 @@ body.page-home .site-footer { margin-top: 0; }
   font-size: var(--text-lg);
   color: var(--color-foreground-mid);
   line-height: 1.6;
-  max-width: 65ch;
+  max-width: 34rem;
   text-wrap: pretty;
 }
 .coverage-inline p,
 .faq-item .answer {
-  max-width: 65ch;
+  max-width: 34rem;
   text-wrap: pretty;
 }
 
@@ -427,11 +430,11 @@ html.js-motion .reveal.is-visible .price-card:hover {
   align-items: center;
   gap: 0.55rem;
   font-family: var(--font-display);
-  font-size: 1.25rem;
-  font-weight: 800;
+  font-size: 1.375rem;
+  font-weight: 600;
   color: var(--color-foreground);
   text-decoration: none;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.015em;
   white-space: nowrap;
 }
 .site-brand:hover { color: var(--accent-cobalt-deep); }
@@ -534,23 +537,11 @@ html.js-motion .reveal.is-visible .price-card:hover {
   align-items: center;
 }
 .hero-copy { max-width: 38rem; }
-.hero-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  margin: 0 0 var(--space-6);
-  font-family: var(--font-display);
-  font-size: 1rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: var(--accent-cobalt-deep);
-  animation: heroRise 520ms var(--ease-out-expo) both;
-}
 .landing-hero h1 {
   font-size: var(--text-hero);
-  line-height: 1.04;
-  letter-spacing: -0.04em;
+  font-weight: 500;
+  line-height: 1.06;
+  letter-spacing: -0.018em;
   margin: 0 0 var(--space-5);
   color: var(--color-ink);
   animation: heroRise 620ms var(--ease-out-expo) 70ms both;
@@ -593,7 +584,9 @@ html.js-motion .reveal.is-visible .price-card:hover {
 }
 .hero-eyebrow {
   display: inline-block;
-  font: 600 0.72rem var(--font-mono);
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--accent-cobalt-deep);
@@ -795,7 +788,7 @@ html.js-motion .reveal.is-visible .price-card:hover {
 .ledger-item:hover { color: var(--accent-cobalt-deep); }
 .ledger-item:hover .ledger-arrow { transform: translateX(4px); color: var(--accent-cobalt); }
 .ledger-kicker {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -843,7 +836,7 @@ html.js-motion .reveal.is-visible .price-card:hover {
   padding-top: var(--space-4);
 }
 .api-surface-meta {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-xs);
   font-weight: 600;
   letter-spacing: 0.06em;
@@ -1284,12 +1277,6 @@ label {
 .sticky-alta-cta {
   display: none;
 }
-.hero-audience {
-  margin: 0 0 var(--space-3);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--accent-cobalt-deep);
-}
 .hero-caption {
   margin: var(--space-4) 0 0;
   max-width: 36rem;
@@ -1332,7 +1319,7 @@ label {
 .empty-cta { margin-top: var(--space-4); }
 .methodology-details {
   margin-top: var(--space-3);
-  max-width: 65ch;
+  max-width: 34rem;
 }
 .methodology-details summary {
   cursor: pointer;
@@ -1350,7 +1337,9 @@ label {
   min-height: 44px;
 }
 .price-card h3.plan {
-  font: 600 0.75rem var(--font-mono);
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--accent-cobalt-deep);
@@ -1366,10 +1355,10 @@ label {
 }
 .price-card .amount .n {
   font-family: var(--font-display);
-  font-size: 1.85rem;
-  font-weight: 800;
+  font-size: 2rem;
+  font-weight: 600;
   color: var(--color-ink);
-  letter-spacing: -0.03em;
+  letter-spacing: -0.015em;
 }
 .price-card .amount .u {
   font-size: var(--text-xs);
@@ -1606,7 +1595,7 @@ td.num, th.num { font-variant-numeric: tabular-nums; text-align: right; font-fam
   padding: var(--space-5) 0;
   font-family: var(--font-display);
   font-size: var(--text-lg);
-  font-weight: 650;
+  font-weight: 600;
   color: var(--color-ink);
   transition: color var(--transition-fast);
 }
@@ -1620,7 +1609,7 @@ td.num, th.num { font-variant-numeric: tabular-nums; text-align: right; font-fam
   padding: 0 0 var(--space-5);
   font-size: var(--text-base);
   color: var(--color-foreground-mid);
-  max-width: 46rem;
+  max-width: 34rem;
 }
 
 /* ========================================================================
@@ -1687,10 +1676,10 @@ td.num, th.num { font-variant-numeric: tabular-nums; text-align: right; font-fam
 .footer-brand {
   font-family: var(--font-display);
   font-size: var(--text-xl);
-  font-weight: 800;
+  font-weight: 600;
   color: var(--color-foreground);
   margin-bottom: var(--space-3);
-  letter-spacing: -0.025em;
+  letter-spacing: -0.015em;
 }
 .footer-desc {
   font-size: var(--text-sm);
@@ -1700,11 +1689,10 @@ td.num, th.num { font-variant-numeric: tabular-nums; text-align: right; font-fam
 }
 .footer-col h3,
 .footer-col h4 {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.01em;
   color: var(--color-foreground-mid);
   margin: 0 0 var(--space-3);
 }
@@ -1844,8 +1832,7 @@ td.num, th.num { font-variant-numeric: tabular-nums; text-align: right; font-fam
   .header-cta { display: none; }
   .landing-hero { padding: 1.5rem 0 2rem; }
   .landing-hero-inner { gap: 1.25rem; }
-  .hero-brand { margin-bottom: var(--space-3); font-size: 0.875rem; }
-  .landing-hero h1 { font-size: clamp(1.85rem, 7.6vw, 2.35rem); margin-bottom: var(--space-3); }
+  .landing-hero h1 { font-size: clamp(2rem, 8.2vw, 2.55rem); font-weight: 500; margin-bottom: var(--space-3); }
   .hero-subtitle { font-size: 0.975rem; line-height: 1.5; }
   .hero-ctas { margin-top: var(--space-4); gap: var(--space-2); }
   .hero-ctas .btn-lg { height: var(--control-h); padding: 0 var(--space-4); font-size: 0.9375rem; }

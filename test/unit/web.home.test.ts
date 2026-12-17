@@ -68,7 +68,7 @@ describe('human homepage (English at /, Spanish at /es)', () => {
       {
         url: '/',
         lang: 'en',
-        hero: 'Prepare for re-tender before the notice is published',
+        hero: 'Prepare for re\u2011tender before the notice is published',
         builtOn: 'Built on primary sources',
         lastIngestion: 'last successful ingestion',
         notReported: 'Not reported',
@@ -105,7 +105,7 @@ describe('human homepage (English at /, Spanish at /es)', () => {
       }
       // No cross-locale hero leak.
       if (l.lang === 'es') {
-        expect(res.body).not.toContain('Prepare for re-tender before the notice is published');
+        expect(res.body).not.toContain('Prepare for re\u2011tender before the notice is published');
       } else {
         expect(res.body).not.toContain('Prepara la relicitación antes de que salga el anuncio');
       }

@@ -1,6 +1,6 @@
 // EU Tenders AI Operator Console CSS — Ledger / Registry structural DNA.
 // Mineral canvas (#F5F8FC), Obsidian signal instruments (#081224),
-// Electric Cobalt (#0B5FFF), Verdigris (#047857), Bricolage / Plus Jakarta / JetBrains Mono.
+// Electric Cobalt (#0B5FFF), Verdigris (#047857), Newsreader / Public Sans / Azeret Mono.
 
 export const DASHBOARD_CSS = `
 /* === DESIGN TOKENS (aligned with EU Tenders AI landing system) === */
@@ -42,9 +42,9 @@ export const DASHBOARD_CSS = `
   --op-crimson-border: #FECACA;
 
   /* Typography */
-  --font-display: "Bricolage Grotesque", "Cantarell", ui-sans-serif, system-ui, sans-serif;
-  --font-body: "Plus Jakarta Sans", "Cantarell", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-display: "Newsreader", "Iowan Old Style", Georgia, ui-serif, serif;
+  --font-body: "Public Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "Azeret Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Architectural Radii (tightened for dense ledger scanning) */
   --radius-xs: 4px;
@@ -91,8 +91,8 @@ h1, h2, h3 {
   letter-spacing: -0.025em;
   text-wrap: balance;
 }
-h1 { font-size: 1.125rem; font-weight: 700; line-height: 1.2; }
-h2 { font-size: 0.95rem; font-weight: 700; line-height: 1.25; }
+h1 { font-size: 1.125rem; font-weight: 600; line-height: 1.2; }
+h2 { font-size: 0.95rem; font-weight: 600; line-height: 1.25; }
 h3, .micro-head {
   font-family: var(--font-mono);
   font-size: 0.6875rem;
@@ -248,14 +248,14 @@ body.rail-collapsed .rail { width: var(--rail-w-collapsed); }
 .rail-brand-name {
   font-family: var(--font-display);
   font-size: 0.95rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.1;
   color: #FFFFFF;
 }
 .rail-brand-sub {
   font-family: var(--font-mono);
-  font-size: 0.625rem;
+  font-size: 0.6875rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--op-obsidian-muted);
@@ -281,7 +281,7 @@ body.rail-collapsed .rail-brand { display: none; }
 
 .rail-section-label {
   font-family: var(--font-mono);
-  font-size: 0.625rem;
+  font-size: 0.6875rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.1em;
@@ -338,7 +338,7 @@ body.rail-collapsed .rail-nav [role="tab"] { justify-content: center; padding: 9
 .rail-nav-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rail-nav-key {
   font-family: var(--font-mono);
-  font-size: 0.625rem;
+  font-size: 0.6875rem;
   color: rgba(148, 163, 184, 0.6);
 }
 
@@ -717,7 +717,7 @@ section[role="tabpanel"] {
 .signal-val {
   font-family: var(--font-display);
   font-size: clamp(1.35rem, 2vw, 1.8rem);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
   color: #FFFFFF;
@@ -832,7 +832,7 @@ section[role="tabpanel"] {
 .kpi-val {
   font-family: var(--font-display);
   font-size: 1.18rem;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--op-ink);
   line-height: 1.15;
@@ -865,7 +865,7 @@ section[role="tabpanel"] {
 .payment-tile-val {
   font-family: var(--font-display);
   font-size: 1.25rem;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--op-ink);
 }
