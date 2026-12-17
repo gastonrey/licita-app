@@ -254,7 +254,7 @@ function buildSubscriberKeyHtml(clientKey: string, baseUrl: string): string {
 
 <h2 style="font-size: 15px; margin: 20px 0 8px;">What you can do</h2>
 <ul style="font-size: 14px; line-height: 1.8;">
-  <li>Buy credits: <code>POST /v1/billing/credits/5</code> (or /10, /25) with the same <code>x-client-key</code> header.</li>
+  <li>Buy more credits with card via <code>POST /v1/creem/checkout</code> ({ email, credits: "5" | "10" | "25" }).</li>
   <li>Check balance: <code>GET /v1/billing</code> — send the same key.</li>
   <li>Docs &amp; full API reference: <a href="${docsUrl}">${docsUrl}</a></li>
 </ul>
@@ -289,4 +289,42 @@ export function notifySubscriberKey(
     html: buildSubscriberKeyHtml(clientKey, cfg.baseUrl ?? ''),
     reply_to: cfg.notifyEmail,
   }, 'subscriber key');
+}
+
+function buildCreditPackKeyHtml(clientKey: string, pack: string, balanceUsd: string, baseUrl: string): string {
+  const safeKey = escapeHtml(clientKey);
+  const docsUrl = absoluteUrl(baseUrl, '/docs');
+  const pricingUrl = absoluteUrl(baseUrl, '/pricing');
+  return `<!doctype html>
+<html lang="es"><body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #1a1a1a;">
+<h1 style="font-size: 18px; margin: 0 0 16px;">Tus créditos de Relicita están listos</h1>
+<p>Gracias por tu compra de créditos (pack $${escapeHtml(pack)}). Tu saldo disponible es <strong>$${escapeHtml(balanceUsd)}</strong>.</p>
+<p>Esta es tu clave de API. <strong>Es la única vez que la verás</strong>; guárdala:</p>
+<div style="background: #f5f5f5; border: 1px solid #ddd; border-radius: 6px; padding: 16px; margin: 16px 0;">
+<pre style="margin: 0; font-size: 15px; font-family: 'IBM Plex Mono', monospace; word-break: break-all;"><code>${safeKey}</code></pre>
+</div>
+<p>Envíala como cabecera <code>x-client-key</code> en cada llamada paga; cada llamada descuenta el saldo automáticamente.</p>
+<pre style="background: #f5f5f5; border-radius: 4px; padding: 12px; font-size: 13px; overflow-x: auto;"><code>curl -H "x-client-key: ${safeKey}" \\
+  "${absoluteUrl(baseUrl, '/v1/search?q=software')}"</code></pre>
+<p>Consulta tu saldo en <code>GET /v1/billing</code> con esa misma cabecera. Documentación: <a href="${escapeHtml(docsUrl)}">${escapeHtml(docsUrl)}</a>. Más créditos: <a href="${escapeHtml(pricingUrl)}">${escapeHtml(pricingUrl)}</a>.</p>
+<p style="font-size: 13px; color: #666;">El equipo de Relicita</p>
+</body></html>`;
+}
+
+/** Email the newly issued lct_ API key after a Creem credit-pack purchase. */
+export function notifyCreditPackKey(
+  log: NotifyLogger,
+  email: string,
+  clientKey: string,
+  pack: string,
+  cfg: Pick<NotifyConfig, 'notifyEmail' | 'resendApiKey' | 'resendFrom' | 'baseUrl'> & { balanceUsd?: string },
+): void {
+  if (!cfg.resendApiKey) return;
+  sendEmail(log, cfg.resendApiKey, {
+    from: cfg.resendFrom,
+    to: [email],
+    subject: `Tus créditos de Relicita están listos (pack $${pack})`,
+    html: buildCreditPackKeyHtml(clientKey, pack, cfg.balanceUsd ?? pack, cfg.baseUrl ?? ''),
+    reply_to: cfg.notifyEmail,
+  }, 'credit pack key');
 }

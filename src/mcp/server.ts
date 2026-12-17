@@ -12,7 +12,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import type { AppConfig } from '../config.js';
 import type { Db } from '../db/client.js';
 import type { PaymentProvider } from '../domain/types.js';
-import { CREDIT_BUNDLE_ENDPOINTS, CREDIT_BUNDLES } from '../domain/types.js';
+import { CREDIT_PACKS, type CreditPack } from '../domain/types.js';
 import { buildRefundableCharge, getPaymentProvider, refundCharge, tryCreditDebit } from '../pay/middleware.js';
 import { hashKeyLog } from '../pay/keys.js';
 import { createLogger, type Logger } from '../obs/log.js';
@@ -52,6 +52,8 @@ import {
   type SupplierRow,
 } from '../api/routes/buyers.js';
 import { buildPricing } from '../api/routes/pricing.js';
+import { creditPackProductId, createCheckoutSession } from '../pay/creem.js';
+import { resolveCreditAccount } from '../pay/billing.js';
 
 interface ToolTextResult {
   [key: string]: unknown;
@@ -78,7 +80,20 @@ function paymentRequiredResult(
 ): ToolTextResult {
   const price = provider.price(endpointKey);
   const howToPay =
-    provider.name === 'x402'
+    provider.name === 'credits'
+      ? {
+          protocol: 'prepaid_credits',
+          mode: 'credits',
+          steps: [
+            `1. Buy a prepaid credit pack with card via POST /v1/creem/checkout {email, credits: "5"|"10"|"25"} (Creem card checkout; no crypto needed).`,
+            '2. Creem emails your API key after payment; retry this tool with client_key set to that key.',
+            `3. Each paid tool call debits the prepaid balance for ${endpointKey} ($${price}).`,
+            '4. Check your balance with billing_get_balance; buy more credits any time with billing_purchase_credits.',
+          ],
+          purchase_endpoint: 'POST /v1/creem/checkout',
+          mcp_arg: 'client_key',
+        }
+      : provider.name === 'x402'
       ? {
           protocol: 'x402',
           mode: provider.name,
@@ -397,14 +412,14 @@ const TOOLS: Record<string, ToolDef> = {
     description: 'Machine-readable price ladder for all endpoints/tools plus the payment flow. Always free.',
     hints: { readOnly: true, destructive: false, idempotent: true, openWorld: false },
     schema: {},
-    run: async (_db, _args, config) => buildPricing(config.paymentsMode),
+    run: async (_db, _args, config) => buildPricing(config.paymentsMode, config.creem),
   },
 
   research: {
     endpointKey: 'POST /v1/research',
     description:
       'High-level EU public procurement intelligence for a topic: recent tenders, relevant renewal signals, company opportunities and active buyers, each with evidence and an evidence-strength confidence label. ' +
-      'Deterministic over the licita database (no LLM). Costs $0.50 USDC per call (x402). ' +
+      'Deterministic over the licita database (no LLM). Costs $0.50 per call from prepaid credits. ' +
       'Use when an agent needs a research brief on a topic rather than raw rows from search_tenders/get_renewals.',
     hints: { readOnly: true, destructive: false, idempotent: true, openWorld: true },
     schema: {
@@ -424,90 +439,72 @@ const TOOLS: Record<string, ToolDef> = {
   billing_get_balance: {
     endpointKey: 'GET /v1/billing',
     description:
-      'Check the prepaid credit balance for a client key (in cents and USD). Always free. Returns not_found when no account exists yet — buy credits via billing_purchase_credits to create one.',
+      'Check the prepaid API credit balance for an API key (in cents and USD). Always free. Returns not_found when no credit account exists yet — buy credits via billing_purchase_credits (Creem card checkout).',
     hints: { readOnly: true, destructive: false, idempotent: true, openWorld: false },
     schema: {
       client_key: z
         .string()
         .min(1)
         .max(200)
-        .describe('prepaid credit account key (must match the key used when buying credits)'),
+        .describe('API key received by email after a Creem credit-pack purchase (the same key sent as x-client-key)'),
     },
     run: async (db, args) => {
       const { client_key } = args as { client_key?: string };
       if (typeof client_key !== 'string' || client_key.length === 0) {
         return { error: { code: 'invalid_query', message: 'client_key is required' } };
       }
-      const res = await db.query(
-        'SELECT client_key, balance_cents FROM credit_accounts WHERE client_key = $1',
-        [client_key],
-      );
-      if (res.rows.length === 0) {
+      const account = await resolveCreditAccount(db, client_key);
+      if (!account) {
         return {
           error: {
             code: 'not_found',
-            message: `No credit account for client key "${client_key}". Buy credits via billing_purchase_credits to create one.`,
+            message: `No credit account for API key "${client_key}". Buy credits with card via Creem (POST /v1/creem/checkout {email, credits: "5"|"10"|"25"}).`,
           },
         };
       }
-      const balance_cents = Number(res.rows[0].balance_cents);
       return {
         client_key,
-        balance_cents,
-        balance_usd: (balance_cents / 100).toFixed(2),
+        balance_cents: account.balance_cents,
+        balance_usd: (account.balance_cents / 100).toFixed(2),
       };
     },
   },
 
   billing_purchase_credits: {
-    endpointKey: 'POST /v1/billing/credits/5',
-    endpointKeyFor: (args) => {
-      const key = `POST /v1/billing/credits/${String((args as { amount?: unknown }).amount)}`;
-      return CREDIT_BUNDLES[key] !== undefined ? key : 'POST /v1/billing/credits/5';
-    },
+    endpointKey: 'GET /v1/pricing',
     description:
-      'Buy a prepaid credit bundle (5, 10 or 25 USD) paid per-endpoint via x402 (mirrors REST POST /v1/billing/credits/:amount). ' +
-      'Set amount to the bundle you pay for with payment_token; the proof is verified against that exact bundle, then the account is credited and the balance returned. ' +
-      'Afterwards send client_key on every paid tool to pay from balance instead of per-call proofs.',
+      'Create a Creem card checkout URL to buy a prepaid API credit pack ($5, $10 or $25). Returns the checkout_url; after payment Creem emails the API key (or reuses your existing account key). Send that key as client_key on paid tools.',
     hints: { readOnly: false, destructive: false, idempotent: false, openWorld: false },
     schema: {
-      client_key: z
-        .string()
-        .min(1)
-        .max(200)
-        .describe('prepaid credit account key to credit'),
+      email: z.string().email().describe('email for the Creem checkout and API key delivery'),
       amount: z
         .union([z.literal(5), z.literal(10), z.literal(25), z.literal('5'), z.literal('10'), z.literal('25')])
         .transform((v) => String(v))
-        .describe('bundle amount in USD: 5, 10 or 25'),
+        .describe('credit pack amount in USD: 5, 10 or 25'),
     },
-    run: async (db, args) => {
-      const { client_key, amount } = args as { client_key?: string; amount?: string };
-      const endpointKey = `POST /v1/billing/credits/${String(amount)}`;
-      const amountCents = CREDIT_BUNDLES[endpointKey];
-      if (typeof client_key !== 'string' || client_key.length === 0) {
-        return { error: { code: 'invalid_query', message: 'client_key is required' } };
+    run: async (_db, args, config) => {
+      const { email, amount } = args as { email?: string; amount?: string };
+      const pack = String(amount) as CreditPack;
+      if (!email || !(pack in CREDIT_PACKS)) {
+        return { error: { code: 'invalid_query', message: 'email and amount (5, 10 or 25) are required' } };
       }
-      if (amountCents === undefined) {
-        return {
-          error: { code: 'invalid_query', message: `Unknown bundle amount "${String(amount)}". Use 5, 10 or 25.` },
-        };
+      if (!config.creem?.enabled) {
+        return { error: { code: 'not_found', message: 'Creem credit checkout is not enabled on this deployment.' } };
       }
-      const res = await db.query(
-        `INSERT INTO credit_accounts (client_key, balance_cents)
-         VALUES ($1, $2)
-         ON CONFLICT (client_key) DO UPDATE
-           SET balance_cents = credit_accounts.balance_cents + EXCLUDED.balance_cents,
-               updated_at = now()
-         RETURNING balance_cents`,
-        [client_key, amountCents],
-      );
-      const balance_cents = Number(res.rows[0].balance_cents);
+      const productId = creditPackProductId(config.creem, pack);
+      if (!productId) {
+        return { error: { code: 'invalid_query', message: `Credit pack $${pack} is not connected to checkout.` } };
+      }
+      const url = await createCheckoutSession(config, {
+        email,
+        productId,
+        successUrl: `${config.baseUrl.replace(/\/+$/, '')}/?checkout=success`,
+        cancelUrl: `${config.baseUrl.replace(/\/+$/, '')}/pricing`,
+      });
       return {
-        client_key,
-        added_cents: amountCents,
-        balance_cents,
-        balance_usd: (balance_cents / 100).toFixed(2),
+        checkout_url: url,
+        amount_usd: (CREDIT_PACKS[pack] / 100).toFixed(2),
+        note: 'Open checkout_url to pay by card with Creem; your API key and credits arrive after payment.',
       };
     },
   },
@@ -622,11 +619,10 @@ export function buildMcpServer(
     {
       instructions:
         'Spanish public procurement intelligence (TED award notices, IT/software/cyber CPV 72*/48*). ' +
-        'Most tools are paid per call. If a tool returns {"payment_required": true, ...}, follow its how_to_pay steps: ' +
-        'in x402 mode create the payment with an x402 client from the 402 PAYMENT-REQUIRED requirement (EIP-3009 ' +
-        'transferWithAuthorization of USDC) and retry with payment_token — the same base64 payload a REST client sends ' +
-        'as the PAYMENT-SIGNATURE header (legacy v1 X-PAYMENT still accepted). In dev mode the how_to_pay steps point ' +
-        'to the local POST /v1/dev-faucet. Start with get_pricing (free) and search_tenders to discover ids.',
+        'Most tools are paid per call from a prepaid credit balance. If a tool returns {"payment_required": true, ...}, ' +
+        'follow its how_to_pay steps: buy a credit pack with card through Creem (billing_purchase_credits or POST ' +
+        '/v1/creem/checkout), then send the API key emailed after payment as client_key on every paid tool. ' +
+        'Start with get_pricing (free) and search_tenders to discover ids.',
     },
   );
 
@@ -644,19 +640,21 @@ export function buildMcpServer(
         },
         inputSchema: {
           ...def.schema,
-          payment_token: z
-            .string()
-            .optional()
-            .describe(
-              'Payment proof: dev mode → single-use token from POST /v1/dev-faucet; x402 mode → base64 payment payload (the PAYMENT-SIGNATURE / X-PAYMENT header value)',
-            ),
+          ...(config.paymentsMode !== 'credits'
+            ? {
+                payment_token: z
+                  .string()
+                  .optional()
+                  .describe('Legacy/dev-only payment token seam. Production paid calls use client_key with prepaid credits.'),
+              }
+            : {}),
           ...(paidTool && !def.schema.client_key
             ? {
                 client_key: z
                   .string()
                   .optional()
                   .describe(
-                    'Prepaid credit balance key: when set, paid calls first try to debit this account instead of requiring a per-call proof.',
+                    'Prepaid credit API key emailed after a Creem credit-pack purchase (same value sent as x-client-key on REST). Paid calls debit this account balance.',
                   ),
               }
             : {}),
@@ -678,7 +676,7 @@ export function buildMcpServer(
           const hasClientKey = typeof client_key === 'string' && client_key.length > 0;
           let debited = false;
           if (paid && hasClientKey) {
-            const debit = await tryCreditDebit(db, endpointKey, price, client_key, '', config.trialEnabled);
+            const debit = await tryCreditDebit(db, endpointKey, price, client_key, config.baseUrl, config.trialEnabled);
             if (debit.ok) {
               clientKey = debit.clientKey;
               chargedProvider = debit.provider;

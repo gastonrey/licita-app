@@ -1,8 +1,8 @@
-// Discovery surfaces must teach an external agent the x402 v2 flow end to end
-// (SPEC §10 P0.6): the 402 PAYMENT-REQUIRED header, the PAYMENT-SIGNATURE
-// retry, the local-only dev faucet caveat, and the renewals honesty framing.
-// These are content assertions on /llms.txt, /docs, /v1/pricing and the
-// machine-readable payment_flow — the artifacts an autonomous agent reads.
+// Discovery surfaces must teach an external agent the prepaid-credits flow end
+// to end: buy a $5/$10/$25 pack by card via Creem, send the emailed API key as
+// x-client-key, and handle the plain 402 JSON error envelope. These are content
+// assertions on /llms.txt, /docs, /v1/pricing and the machine-readable
+// payment_flow — the artifacts an autonomous agent reads.
 
 import { describe, expect, it } from 'vitest';
 import Fastify, { type FastifyInstance } from 'fastify';
@@ -19,8 +19,8 @@ async function webApp(mode: AppConfig['paymentsMode'] = 'dev', overrides: Partia
   return app;
 }
 
-describe('discovery surfaces teach the x402 v2 flow', () => {
-  it('/llms.txt documents PAYMENT-REQUIRED + PAYMENT-SIGNATURE and the paid-then-retry contract', async () => {
+describe('discovery surfaces teach the prepaid-credits flow', () => {
+  it('/llms.txt documents the Creem credit-pack purchase and x-client-key debit contract', async () => {
     const app = await webApp();
     const res = await app.inject({ method: 'GET', url: '/llms.txt' });
     expect(res.statusCode).toBe(200);
@@ -29,18 +29,22 @@ describe('discovery surfaces teach the x402 v2 flow', () => {
       'payment_required',
       'GET /v1/search',
       'search_tenders',
-      'PAYMENT-REQUIRED',
-      'PAYMENT-SIGNATURE',
-      '/v1/dev-faucet',
-      'X-PAYMENT',
-      'NOT available in production',
+      'POST /v1/creem/checkout',
+      'POST /v1/creem/webhook',
+      'checkout_url',
       'billing_purchase_credits',
       'billing_get_balance',
-      'POST /v1/billing/credits/5',
       'x-client-key',
+      'GET /v1/billing',
+      '$5',
+      '$10',
+      '$25',
     ]) {
       expect(res.body, `llms.txt missing "${needle}"`).toContain(needle);
     }
+    expect(res.body).not.toContain('USDC');
+    expect(res.body).not.toContain('x402');
+    expect(res.body).not.toContain('PAYMENT-SIGNATURE');
     await app.close();
   });
 
@@ -56,13 +60,16 @@ describe('discovery surfaces teach the x402 v2 flow', () => {
     await app.close();
   });
 
-  it('/docs shows the v2 curl flow with the dev faucet caveat', async () => {
+  it('/docs shows the Creem credit-pack curl flow with x-client-key usage', async () => {
     const app = await webApp();
     const res = await app.inject({ method: 'GET', url: '/docs' });
     expect(res.statusCode).toBe(200);
-    for (const needle of ['curl', 'PAYMENT-REQUIRED', 'PAYMENT-SIGNATURE', '/v1/dev-faucet', 'not available in production', 'X-PAYMENT']) {
+    for (const needle of ['curl', 'POST /v1/creem/checkout', 'x-client-key', 'GET /v1/billing', 'lct_', 'POST /v1/creem/webhook']) {
       expect(res.body, `/docs missing "${needle}"`).toContain(needle);
     }
+    expect(res.body).not.toContain('USDC');
+    expect(res.body).not.toContain('x402');
+    expect(res.body).not.toContain('PAYMENT-SIGNATURE');
     await app.close();
   });
 
@@ -74,10 +81,10 @@ describe('discovery surfaces teach the x402 v2 flow', () => {
       'Creem billing is <strong>not enabled</strong>',
       'CREEM_ENABLED=false',
       'answers <code>404</code>',
-      'credit bundles',
+      'credit packs',
       'Trial/pro keys are <strong>not enabled</strong>',
       'TRIAL_ENABLED=false',
-      'inert',
+      'unaffected',
     ]) {
       expect(res.body, `/docs missing "${needle}"`).toContain(needle);
     }
@@ -106,9 +113,9 @@ describe('discovery surfaces teach the x402 v2 flow', () => {
       '€49.50/month', // derived from the configured cents, never a hardcoded 29.00
       '€39/month', // public Radar plan, independent of the legacy cents field
       'POST /v1/creem/webhook',
-      'one-time credits',
+      'credit packs',
+      'kind=creem',
       '402',
-      'preserved 25 trial calls',
       'never sees a card number',
     ]) {
       expect(res.body, `/docs missing "${needle}"`).toContain(needle);
@@ -118,13 +125,14 @@ describe('discovery surfaces teach the x402 v2 flow', () => {
     await app.close();
   });
 
-  it('/pricing page advertises the v2 payment flow', async () => {
+  it('/pricing page advertises the prepaid-credits card checkout flow', async () => {
     const app = await webApp();
     const res = await app.inject({ method: 'GET', url: '/pricing' });
     expect(res.statusCode).toBe(200);
-    for (const needle of ['PAYMENT-REQUIRED', 'PAYMENT-SIGNATURE', 'GET /v1/renewals', '$0.25']) {
+    for (const needle of ['POST /v1/creem/checkout', 'x-client-key', 'GET /v1/renewals', '$0.25', '$5.00']) {
       expect(res.body, `/pricing missing "${needle}"`).toContain(needle);
     }
+    expect(res.body).not.toContain('PAYMENT-SIGNATURE');
     await app.close();
   });
 
@@ -136,9 +144,7 @@ describe('discovery surfaces teach the x402 v2 flow', () => {
       const res = await app.inject({ method: 'GET', url });
       expect(res.statusCode, `${url} status`).toBe(200);
       for (const needle of [
-        'POST /v1/billing/credits/5',
-        'POST /v1/billing/credits/10',
-        'POST /v1/billing/credits/25',
+        'POST /v1/creem/checkout',
         '$5.00',
         '$10.00',
         '$25.00',
@@ -156,41 +162,44 @@ describe('discovery surfaces teach the x402 v2 flow', () => {
     await app.close();
   });
 
-  it('buildPricing payment_flow is machine-readable x402 v2 with a dev-only faucet', () => {
-    const p = buildPricing('dev');
+  it('buildPricing payment_flow is machine-readable prepaid credits via Creem', () => {
+    const p = buildPricing('credits');
     expect(p.payment_flow).toMatchObject({
-      protocol: 'x402',
-      version: 2,
-      required_header: 'PAYMENT-REQUIRED',
-      signature_header: 'PAYMENT-SIGNATURE',
-      header: 'X-PAYMENT',
-    });
-    const steps = (p.payment_flow.steps as string[]).join(' ');
-    expect(steps).toContain('PAYMENT-REQUIRED');
-    expect(steps).toContain('PAYMENT-SIGNATURE');
-    expect(p.payment_flow.faucet).toContain('/v1/dev-faucet');
-  });
-
-  it('buildPricing in x402 mode drops the faucet instead of advertising it', () => {
-    const p = buildPricing('x402');
-    expect(p.payment_flow.faucet).toBeNull();
-    expect(p.payment_flow.protocol).toBe('x402');
-    expect(p.payment_flow.signature_header).toBe('PAYMENT-SIGNATURE');
-  });
-
-  it('buildPricing advertises prepaid credit bundles (P2)', () => {
-    const p = buildPricing('dev');
-    expect(p.billing).toMatchObject({
-      mechanism: 'prepaid_credits',
+      protocol: 'prepaid_credits',
+      provider: 'creem',
+      purchase_endpoint: 'POST /v1/creem/checkout',
+      client_key_header: 'x-client-key',
       balance_endpoint: 'GET /v1/billing',
     });
-    const bundles = p.billing.bundles as Array<{ amount_usd: string; endpoint: string }>;
-    expect(bundles).toEqual([
-      { amount_usd: '5.00', endpoint: 'POST /v1/billing/credits/5' },
-      { amount_usd: '10.00', endpoint: 'POST /v1/billing/credits/10' },
-      { amount_usd: '25.00', endpoint: 'POST /v1/billing/credits/25' },
+    const steps = (p.payment_flow.steps as string[]).join(' ');
+    expect(steps).toContain('POST /v1/creem/checkout');
+    expect(steps).toContain('x-client-key');
+    expect(steps).toContain('402');
+    expect(steps).not.toContain('USDC');
+    expect(steps).not.toContain('x402');
+  });
+
+  it('buildPricing advertises prepaid credit packs with Creem availability (P2)', () => {
+    const p = buildPricing('credits', {
+      enabled: true,
+      priceCents: 3900,
+      creditPacks: { pack5: 'prod_c5', pack10: 'prod_c10', pack25: 'prod_c25' },
+    });
+    expect(p.billing).toMatchObject({
+      mechanism: 'prepaid_credits',
+      provider: 'creem',
+      balance_endpoint: 'GET /v1/billing',
+      purchase_endpoint: 'POST /v1/creem/checkout',
+    });
+    const packs = p.billing.bundles as Array<{ pack: string; amount_usd: string; available: boolean }>;
+    expect(packs).toEqual([
+      { pack: '5', credits_usd: '5.00', amount_usd: '5.00', available: true, purchase_endpoint: 'POST /v1/creem/checkout' },
+      { pack: '10', credits_usd: '10.00', amount_usd: '10.00', available: true, purchase_endpoint: 'POST /v1/creem/checkout' },
+      { pack: '25', credits_usd: '25.00', amount_usd: '25.00', available: true, purchase_endpoint: 'POST /v1/creem/checkout' },
     ]);
     expect(String(p.billing.usage)).toContain('x-client-key');
+    const disabled = buildPricing('credits');
+    expect((disabled.billing.bundles as Array<{ available: boolean }>).every((b) => !b.available)).toBe(true);
   });
 
   it('buildPricing is pricing-honest about the creem subscription arm (B2.6): disabled → available=false', () => {
@@ -215,7 +224,7 @@ describe('discovery surfaces teach the x402 v2 flow', () => {
     });
     // honesty contract: the displayed price is ALWAYS the configured cents / 100
     expect(p.subscription.price_monthly).toBe((4950 / 100).toFixed(2));
-    expect(String(p.subscription.mechanics)).toContain('one-time credits');
+    expect(String(p.subscription.mechanics)).toContain('separately purchased prepaid credits');
   });
 
   it('/pricing advertises the creem monthly subscription arm when enabled (B2.6)', async () => {

@@ -494,9 +494,9 @@ function failureLabel(error) {
 
 function failureDiagnosis(error) {
   const map = {
-    verify_failed: 'x402 payment proof was rejected during verification (bad signature, expired validity window, or replay). Inspect client wallet and network parameters.',
-    facilitator_unavailable: 'The x402 facilitator or RPC node was unreachable or timed out. Check facilitator health and outbound network logs.',
-    payment_required: 'Client called a priced route without an X-PAYMENT header. Normal for discovery probes; watch for loops from automated agents.',
+    verify_failed: 'Payment proof was rejected during verification (bad signature, expired validity window, or replay).',
+    facilitator_unavailable: 'The payment provider or network was unreachable or timed out. Check provider health and outbound network logs.',
+    payment_required: 'Client called a priced route without sufficient prepaid credits (missing/unknown x-client-key or empty balance). Normal for discovery probes; watch for loops from automated agents.',
   };
   return map[error] || 'Non-2xx response or payment exception recorded by API middleware.';
 }

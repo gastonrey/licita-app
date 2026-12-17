@@ -37,11 +37,10 @@ function isHttpsUrl(raw: string | undefined): boolean {
  * Throws Error with all violations when the config is not bootable:
  * - PAYMENTS_MODE=dev requires PAY_HMAC_SECRET (dev token signing).
  * - OPERATOR_KEY is always required (protects GET /v1/stats).
- * - NODE_ENV=production additionally requires PAYMENTS_MODE=x402, a valid
- *   X402_PAY_TO address, an https X402_FACILITATOR_URL, a CAIP-2 X402_NETWORK
- *   (Base Sepolia / Base mainnet, or an explicit eip155:<chainId> override),
- *   an absolute https BASE_URL, and rejects any secret equal to a known
- *   placeholder.
+ * - NODE_ENV=production additionally requires PAYMENTS_MODE=credits (card
+ *   prepaid credit packs via Creem), an absolute https BASE_URL, and rejects
+ *   any secret equal to a known placeholder. Legacy x402/USDC and the dev
+ *   faucet are disabled in production.
  */
 export function validateConfig(config: AppConfig): void {
   const violations: string[] = [];
@@ -65,22 +64,9 @@ export function validateConfig(config: AppConfig): void {
   }
 
   if (config.nodeEnv === 'production') {
-    if (config.paymentsMode !== 'x402') {
+    if (config.paymentsMode !== 'credits') {
       violations.push(
-        'PAYMENTS_MODE must be "x402" when NODE_ENV=production (the dev faucet and dev HMAC tokens are disabled in production).',
-      );
-    }
-    if (!config.x402.payTo || !ETH_ADDRESS_RE.test(config.x402.payTo)) {
-      violations.push(
-        'X402_PAY_TO is required in production and must be an Ethereum address (0x followed by 40 hex characters).',
-      );
-    }
-    if (!isHttpsUrl(config.x402.facilitatorUrl)) {
-      violations.push('X402_FACILITATOR_URL is required in production and must be an https:// URL.');
-    }
-    if (!isValidX402Network(config.x402.network)) {
-      violations.push(
-        'X402_NETWORK is required in production and must be a CAIP-2 EVM network: "eip155:84532" (Base Sepolia) or "eip155:8453" (Base mainnet); other eip155:<chainId> values are accepted as explicit overrides.',
+        'PAYMENTS_MODE must be "credits" when NODE_ENV=production (card credit packs via Creem; x402/USDC and the dev faucet are disabled in production).',
       );
     }
     // BASE_URL: fail closed in production — every absolute URL the server
@@ -140,6 +126,9 @@ export function validateConfig(config: AppConfig): void {
       ['CREEM_PRODUCT_ID_PRO_MONTHLY', config.creem.plans?.proMonthly ?? ''],
       ['CREEM_PRODUCT_ID_PRO_ANNUAL', config.creem.plans?.proAnnual ?? ''],
       ['CREEM_PRODUCT_ID_TEAM_MONTHLY', config.creem.plans?.teamMonthly ?? ''],
+      ['CREEM_PRODUCT_ID_CREDITS_5', config.creem.creditPacks?.pack5 ?? ''],
+      ['CREEM_PRODUCT_ID_CREDITS_10', config.creem.creditPacks?.pack10 ?? ''],
+      ['CREEM_PRODUCT_ID_CREDITS_25', config.creem.creditPacks?.pack25 ?? ''],
     ];
     for (const [name, value] of planIds) {
       if (value.length > 0 && !/^prod_[A-Za-z0-9]+$/.test(value)) {

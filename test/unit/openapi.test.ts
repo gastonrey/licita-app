@@ -53,7 +53,7 @@ describe('openapi document', () => {
       responses?: Record<string, unknown>;
     };
     expect(op.operationId).toBe('research');
-    expect(op.security).toEqual([{ paymentSignature: [] }]);
+    expect(op.security).toEqual([{ clientKey: [] }]);
     expect(op.requestBody?.required).toBe(true);
     expect(op.requestBody?.content?.['application/json']?.schema?.required).toEqual(['query']);
     expect(op.responses?.['402']).toBeDefined();
@@ -102,30 +102,30 @@ describe('openapi document', () => {
     expect(() => JSON.stringify(doc)).not.toThrow();
   });
 
-  it('declares the x402 v2 PAYMENT-SIGNATURE security scheme and applies it to paid endpoints', () => {
+  it('declares the x-client-key prepaid-credits security scheme and applies it to paid endpoints', () => {
     const schemes = doc.components.securitySchemes as Record<
       string,
       { type: string; in: string; name: string }
     >;
-    expect(schemes.paymentSignature).toBeDefined();
-    expect(schemes.paymentSignature).toMatchObject({
+    expect(schemes.clientKey).toBeDefined();
+    expect(schemes.clientKey).toMatchObject({
       type: 'apiKey',
       in: 'header',
-      name: 'PAYMENT-SIGNATURE',
+      name: 'x-client-key',
     });
     for (const [key, price] of Object.entries(ENDPOINT_PRICES)) {
       const p = pathFor(key);
       const op = doc.paths[p][methodFor(key)] as { security?: unknown[] };
       if (price === '0.00') expect(op.security, key).toBeUndefined();
-      else expect(op.security, key).toEqual([{ paymentSignature: [] }]);
+      else expect(op.security, key).toEqual([{ clientKey: [] }]);
     }
   });
 
-  it('documents the PAYMENT-REQUIRED header on the 402 response', () => {
+  it('documents a plain JSON error envelope on the 402 response (no x402 headers)', () => {
     const responses = doc.paths['/v1/search'].get.responses as Record<string, unknown>;
-    const r402 = responses['402'] as { headers?: Record<string, unknown> };
-    expect(r402.headers).toBeDefined();
-    expect(r402.headers?.['PAYMENT-REQUIRED']).toBeDefined();
+    const r402 = responses['402'] as { headers?: Record<string, unknown>; content?: Record<string, unknown> };
+    expect(r402.headers).toBeUndefined();
+    expect(r402.content?.['application/json']).toBeDefined();
   });
 
   it('documents the free demo capture and operator stats surfaces', () => {

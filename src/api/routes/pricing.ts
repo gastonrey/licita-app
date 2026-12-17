@@ -1,7 +1,8 @@
 // GET /v1/pricing — free, machine-readable price ladder + payment flow (SPEC §5/§6).
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { CREDIT_BUNDLE_ENDPOINTS, CREDIT_BUNDLES, ENDPOINT_PRICES } from '../../domain/types.js';
+import { CREDIT_PACKS, ENDPOINT_PRICES, type CreditPack } from '../../domain/types.js';
+import { creditPackProductId } from '../../pay/creem.js';
 import { envelope, type RouteCtx } from './common.js';
 
 export interface PricingEntry {
@@ -19,7 +20,7 @@ const SUBSCRIPTION_VAT_NOTE =
  *  disabled → available:false; enabled → the CONFIGURED monthly price. */
 export function buildPricing(
   paymentsMode: string,
-  creem?: { enabled: boolean; priceCents: number },
+  creem?: { enabled: boolean; priceCents: number; creditPacks?: { pack5: string; pack10: string; pack25: string } },
 ): {
   currency: string;
   payments_mode: string;
@@ -28,6 +29,16 @@ export function buildPricing(
   billing: Record<string, unknown>;
   subscription: Record<string, unknown>;
 } {
+  const packs = Object.entries(CREDIT_PACKS).map(([pack, cents]) => {
+    const productId = creem?.enabled ? creditPackProductId(creem as never, pack as CreditPack) : '';
+    return {
+      pack,
+      credits_usd: (cents / 100).toFixed(2),
+      amount_usd: (cents / 100).toFixed(2),
+      available: productId.length > 0,
+      purchase_endpoint: 'POST /v1/creem/checkout',
+    };
+  });
   return {
     currency: 'USD',
     payments_mode: paymentsMode,
@@ -38,18 +49,13 @@ export function buildPricing(
     })),
     billing: {
       mechanism: 'prepaid_credits',
-      bundles: CREDIT_BUNDLE_ENDPOINTS.map((endpoint) => ({
-        amount_usd: (CREDIT_BUNDLES[endpoint] / 100).toFixed(2),
-        endpoint,
-      })),
+      provider: 'creem',
+      bundles: packs,
+      purchase_endpoint: 'POST /v1/creem/checkout',
       balance_endpoint: 'GET /v1/billing',
-      usage: 'Send x-client-key on every priced request to pay from balance.',
+      usage: 'Send the API key you receive by email as x-client-key on every priced request to pay from balance.',
+      payment: 'Prepaid credit packs are paid by card through Creem (Merchant of Record); no subscription is required.',
     },
-    // B2.6 pricing honesty: never invent a subscription that is not deployed.
-    // The monthly price is ALWAYS derived from config (CREEM_PRICE_CENTS), never
-    // hardcoded, so the published number matches the Creem line item.
-    // vat_note qualifies that net amount. price_monthly_cents is unchanged:
-    // Creem adds 21% VAT at checkout.
     subscription:
       creem?.enabled === true
         ? {
@@ -61,7 +67,7 @@ export function buildPricing(
             vat_note: SUBSCRIPTION_VAT_NOTE,
             checkout_endpoint: 'POST /v1/creem/checkout',
             mechanics:
-              'Subscribers get one-time credits per payment: calls debit the credit account (X-PAYMENT: <lct key>), never a per-call fee. The preserved 25 trial calls remain usable.',
+              'Creem subscriptions cover the Radar/Pro/Team plans. API calls consume separately purchased prepaid credits with the API key sent as x-client-key.',
           }
         : {
             available: false,
@@ -70,22 +76,17 @@ export function buildPricing(
             reason: 'Creem billing is not enabled on this deployment (CREEM_ENABLED=false).',
           },
     payment_flow: {
-      protocol: 'x402',
-      version: 2,
+      protocol: 'prepaid_credits',
+      provider: 'creem',
       steps: [
-        '1. Call a paid endpoint without payment → HTTP 402 with a base64 PAYMENT-REQUIRED response header (v2): JSON { x402Version: 2, resource, accepts[] } describing the exact USDC requirement (scheme "exact", EIP-3009 transferWithAuthorization).',
-        '2. Sign the EIP-3009 transferWithAuthorization of USDC for accepts[0].amount on the stated network with an x402 client (or viem), producing a base64 payment payload.',
-        '3. Retry the original request with header PAYMENT-SIGNATURE: <payload> (v2). The server verifies AND settles the payment with its facilitator before serving content; proofs are single-use. The legacy v1 X-PAYMENT header is still accepted.',
-        '4. Dev caveat (PAYMENTS_MODE=dev only): POST /v1/dev-faucet {"endpoint": "<METHOD PATH>"} → { proof }; retry with X-PAYMENT: <proof>. The faucet is NOT available in production.',
-        '5. Successful responses include meta.price_usd and meta.paid=true.',
+        '1. Buy a prepaid credit pack with card via POST /v1/creem/checkout { email, credits: "5"|"10"|"25" } (Creem Checkout, Merchant of Record).',
+        '2. After payment Creem calls POST /v1/creem/webhook; the credit pack is added to the account and the API key is emailed on first purchase.',
+        '3. Call any priced endpoint with header x-client-key: <API key>; each call debits the prepaid balance atomically.',
+        '4. Without a valid key or sufficient balance the endpoint answers HTTP 402 with a JSON hint to buy more credits via Creem. Check balance at GET /v1/billing.',
       ],
-      /** v2 response header carrying the base64 payment requirements. */
-      required_header: 'PAYMENT-REQUIRED',
-      /** v2 request header carrying the base64 payment payload. */
-      signature_header: 'PAYMENT-SIGNATURE',
-      /** Legacy v1 request header, still accepted. Kept for machine-shape stability. */
-      header: 'X-PAYMENT',
-      faucet: paymentsMode === 'dev' ? 'POST /v1/dev-faucet {"endpoint": "<METHOD PATH>"}' : null,
+      purchase_endpoint: 'POST /v1/creem/checkout',
+      client_key_header: 'x-client-key',
+      balance_endpoint: 'GET /v1/billing',
     },
   };
 }

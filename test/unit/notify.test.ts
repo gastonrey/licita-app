@@ -280,7 +280,7 @@ describe('notifySubscriberKey', () => {
     // HTML contains usage instructions
     expect(body.html).toContain('/docs');
     expect(body.html).toContain('/v1/billing');
-    expect(body.html).toContain('POST /v1/billing/credits/5');
+    expect(body.html).toContain('POST /v1/creem/checkout');
     expect(body.html).toContain('x-client-key');
     // Security warning
     expect(body.html).toContain('balance cannot currently be recovered');

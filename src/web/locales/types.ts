@@ -273,6 +273,20 @@ export interface Locale {
     monthlyTitle: string;
     monthlyBody: string;
     buyLine: string;
+    creditPack: {
+      emailLabel: string;
+      emailPlaceholder: string;
+      amountLabel: string;
+      option5: string;
+      option10: string;
+      option25: string;
+      submit: string;
+      pending: string;
+      success: string;
+      error: string;
+      unavailable: string;
+      note: string;
+    };
     howPaymentTitle: string;
     steps: [string, string, string, string];
   };

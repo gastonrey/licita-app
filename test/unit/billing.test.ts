@@ -118,15 +118,14 @@ describe('prepaid credit debit (REST paymentPreHandler)', () => {
     expect(res.json().error.message).not.toContain('Prepaid balance insufficient');
   });
 
-  it('bundle endpoints never debit even with x-client-key (proof still required)', async () => {
+  it('removed legacy x402 credit-purchase route answers 404 and never debits', async () => {
     await seedAccount(db, 'agent-1', 5000);
     const res = await app.inject({
       method: 'POST',
       url: '/v1/billing/credits/5',
       headers: { 'x-client-key': 'agent-1' },
     });
-    expect(res.statusCode).toBe(402);
-    expect(res.json().error.code).toBe('payment_required');
+    expect(res.statusCode).toBe(404);
     expect(await balanceOf(db, 'agent-1')).toBe(5000);
     expect((await db.query('SELECT count(*)::int AS n FROM payments')).rows[0].n).toBe(0);
   });
@@ -157,7 +156,6 @@ describe('prepaid credit debit (REST paymentPreHandler)', () => {
 describe('billing routes (REST)', () => {
   let db: Db;
   let app: FastifyInstance;
-  const signer = new DevPaymentProvider({ secret: SECRET });
 
   beforeEach(async () => {
     db = await makeTestDb();
@@ -169,23 +167,8 @@ describe('billing routes (REST)', () => {
     resetPayments();
   });
 
-  it('POST /v1/billing/credits/5 purchases credits; GET /v1/billing reads the balance', async () => {
-    const { token } = signer.createToken('POST /v1/billing/credits/5');
-    const buy = await app.inject({
-      method: 'POST',
-      url: '/v1/billing/credits/5',
-      headers: { 'x-client-key': 'agent-1', 'x-payment': token },
-    });
-    expect(buy.statusCode).toBe(200);
-    const body = buy.json();
-    expect(body.meta).toMatchObject({ paid: true, price_usd: '5.00' });
-    expect(body.data).toMatchObject({
-      client_key: 'agent-1',
-      added_cents: 500,
-      balance_cents: 500,
-      balance_usd: '5.00',
-    });
-
+  it('GET /v1/billing reads the balance for a seeded key', async () => {
+    await seedAccount(db, 'agent-1', 500);
     const check = await app.inject({
       method: 'GET',
       url: '/v1/billing',
@@ -200,30 +183,7 @@ describe('billing routes (REST)', () => {
     expect(check.json().meta.price_usd).toBe('0.00');
   });
 
-  it('a second purchase of the same bundle adds to the existing balance', async () => {
-    const { token } = signer.createToken('POST /v1/billing/credits/10');
-    const first = await app.inject({
-      method: 'POST',
-      url: '/v1/billing/credits/10',
-      headers: { 'x-client-key': 'agent-1', 'x-payment': token },
-    });
-    expect(first.statusCode).toBe(200);
-    const { token: token2 } = signer.createToken('POST /v1/billing/credits/10');
-    const second = await app.inject({
-      method: 'POST',
-      url: '/v1/billing/credits/10',
-      headers: { 'x-client-key': 'agent-1', 'x-payment': token2 },
-    });
-    expect(second.statusCode).toBe(200);
-    expect(second.json().data).toMatchObject({
-      client_key: 'agent-1',
-      added_cents: 1000,
-      balance_cents: 2000,
-      balance_usd: '20.00',
-    });
-  });
-
-  it('GET /v1/billing without an account → 404 with a buy hint', async () => {
+  it('GET /v1/billing without an account -> 404 with a Creem buy hint', async () => {
     const res = await app.inject({
       method: 'GET',
       url: '/v1/billing',
@@ -231,52 +191,24 @@ describe('billing routes (REST)', () => {
     });
     expect(res.statusCode).toBe(404);
     expect(res.json().error.code).toBe('not_found');
-    expect(res.json().error.hint).toContain('POST /v1/billing/credits/5');
+    expect(res.json().error.hint).toContain('POST /v1/creem/checkout');
   });
 
-  it('GET /v1/billing without x-client-key → 422 invalid_query', async () => {
+  it('GET /v1/billing without x-client-key -> 422 invalid_query', async () => {
     const res = await app.inject({ method: 'GET', url: '/v1/billing' });
     expect(res.statusCode).toBe(422);
     expect(res.json().error.code).toBe('invalid_query');
   });
 
-  it('missing x-client-key on a purchase → 422 invalid_query', async () => {
-    const { token } = signer.createToken('POST /v1/billing/credits/5');
-    const res = await app.inject({
-      method: 'POST',
-      url: '/v1/billing/credits/5',
-      headers: { 'x-payment': token },
-    });
-    expect(res.statusCode).toBe(422);
-    expect(res.json().error.code).toBe('invalid_query');
-  });
-
-  it('invalid bundle amount → 400 invalid_query', async () => {
-    const res = await app.inject({
-      method: 'POST',
-      url: '/v1/billing/credits/7',
-      headers: { 'x-client-key': 'agent-1' },
-    });
-    expect(res.statusCode).toBe(400);
-    expect(res.json().error.code).toBe('invalid_query');
-  });
-
-  it('replaying a consumed purchase proof is blocked (unique payments.proof)', async () => {
-    const { token } = signer.createToken('POST /v1/billing/credits/5');
-    const first = await app.inject({
-      method: 'POST',
-      url: '/v1/billing/credits/5',
-      headers: { 'x-client-key': 'agent-1', 'x-payment': token },
-    });
-    expect(first.statusCode).toBe(200);
-    const again = await app.inject({
-      method: 'POST',
-      url: '/v1/billing/credits/5',
-      headers: { 'x-client-key': 'agent-1', 'x-payment': token },
-    });
-    expect(again.statusCode).toBe(402);
-    expect(again.json().error.message).toContain('replay');
-    expect(await balanceOf(db, 'agent-1')).toBe(500);
+  it('legacy POST /v1/billing/credits/:amount route is removed -> 404', async () => {
+    for (const amount of ['5', '10', '25', '7']) {
+      const res = await app.inject({
+        method: 'POST',
+        url: `/v1/billing/credits/${amount}`,
+        headers: { 'x-client-key': 'agent-1' },
+      });
+      expect(res.statusCode).toBe(404);
+    }
   });
 });
 
@@ -346,31 +278,12 @@ describe('MCP billing tools and credit debit', () => {
     expect(parseText(missing).error).toMatchObject({ code: 'not_found' });
   });
 
-  it('billing_purchase_credits verifies the proof for the exact bundle and credits', async () => {
-    const { token } = provider.createToken('POST /v1/billing/credits/10');
+  it('billing_purchase_credits returns not_found when Creem is disabled', async () => {
     const res = (await client.callTool({
       name: 'billing_purchase_credits',
-      arguments: { client_key: 'agent-1', amount: 10, payment_token: token },
+      arguments: { email: 'buyer@example.com', amount: 10 },
     })) as ToolCallResult;
-    expect(res.isError).toBeFalsy();
-    const body = parseText(res);
-    expect(body.meta).toMatchObject({ price_usd: '10.00', paid: true });
-    expect(body.data).toMatchObject({
-      client_key: 'agent-1',
-      added_cents: 1000,
-      balance_cents: 1000,
-      balance_usd: '10.00',
-    });
-  });
-
-  it('billing_purchase_credits without proof → payment_required at the bundle price', async () => {
-    const res = (await client.callTool({
-      name: 'billing_purchase_credits',
-      arguments: { client_key: 'agent-1', amount: 5 },
-    })) as ToolCallResult;
-    expect(res.isError).toBeFalsy();
-    const body = parseText(res);
-    expect(body.payment_required).toBe(true);
-    expect(body.price_usd).toBe('5.00');
+    expect(res.isError).toBe(true);
+    expect(parseText(res).error).toMatchObject({ code: 'not_found' });
   });
 });

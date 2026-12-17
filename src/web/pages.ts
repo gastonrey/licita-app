@@ -4,10 +4,10 @@
 // /openapi.json is served by src/api/server.ts (W2); we only link to it.
 
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { CREDIT_BUNDLES, ENDPOINT_PRICES } from '../domain/types.js';
+import { CREDIT_PACKS, ENDPOINT_PRICES, type CreditPack } from '../domain/types.js';
 import { formatPublicEur, PUBLIC_PLAN_EUR } from '../domain/public-plans.js';
 import { absoluteUrl, type AppConfig } from '../config.js';
-import { planProductId, type CreemInterval } from '../pay/creem.js';
+import { creditPackProductId, planProductId, type CreemInterval } from '../pay/creem.js';
 import { registerDevFaucet } from '../pay/devProvider.js';
 import { HUMAN_CSS } from './site.css.js';
 import { t, href, otherLocale, languageName, type LocaleCode } from './i18n.js';
@@ -237,7 +237,7 @@ ${endpointRows(locale)}
 }
 
 /** Placeholder (never real paid data) demo of POST /v1/research: request → response. */
-const RESEARCH_EXAMPLE = `# POST /v1/research — pay per call (USDC via x402)
+const RESEARCH_EXAMPLE = `# POST /v1/research — pay per call (from prepaid credits)
 {"query": "health sector IT services", "limit": 5}
 
 → 200 OK
@@ -921,34 +921,29 @@ ${homeScript()}`,
 }
 
 
-const DOCS_CURL_SEARCH = `# 1. Try a paid endpoint without payment → HTTP 402 + base64 PAYMENT-REQUIRED header
-curl -i 'http://localhost:3000/v1/search?q=software&type=award'
-# → 402
-#   PAYMENT-REQUIRED: <base64 { x402Version: 2, resource, accepts: [{ scheme: "exact",
-#     network: "eip155:84532", asset: "<USDC>", amount: "<base units>", payTo: "<addr>", ... }] }>
-
-# 2. Sign an EIP-3009 transferWithAuthorization of USDC with an x402 client
-#    (or viem directly) from the PAYMENT-REQUIRED requirement → base64 payload <payload>
-
-# 3. Retry with the payment payload (v2; legacy X-PAYMENT also accepted)
-curl -s 'http://localhost:3000/v1/search?q=software&type=award' \\
-  -H "PAYMENT-SIGNATURE: <payload>"
-# → {"data":[...],"meta":{"paid":true,"price_usd":"0.02",...}}
-
-# 4. Local development only (PAYMENTS_MODE=dev): mint a dev token instead
-curl -s -X POST 'http://localhost:3000/v1/dev-faucet' \\
+const DOCS_CURL_SEARCH = `# 1. Buy a prepaid credit pack ($5, $10 or $25) by card via Creem -> checkout URL
+curl -s -X POST 'http://localhost:3000/v1/creem/checkout' \\
   -H 'content-type: application/json' \\
-  -d '{"endpoint":"GET /v1/search"}'
-# → {"token":"<token>","proof":"<token>","endpoint":"GET /v1/search","amount":"0.02","expires_at":"..."}
+  -d '{"email":"you@example.com","credits":"10"}'
+# -> 303 {"data":{"url":"https://checkout.creem.io/..."}}
+
+# 2. Complete the card payment on Creem. Creem calls POST /v1/creem/webhook
+#    (signature-verified); credits are added and your API key is emailed.
+
+# 3. Call any priced endpoint with the API key emailed after payment
 curl -s 'http://localhost:3000/v1/search?q=software&type=award' \\
-  -H "X-PAYMENT: <token>"`;
+  -H "x-client-key: lct_<your key>"
+# -> {"data":[...],"meta":{"paid":true,"price_usd":"0.02",...}}
+
+# 4. Check your prepaid balance at any time (free)
+curl -s 'http://localhost:3000/v1/billing' -H "x-client-key: lct_<your key>"`;
 
 function docsPage(config: AppConfig): string {
   const radarNet = PUBLIC_PLAN_EUR.radarMonthly;
   const radarGross = (Math.round(radarNet * 121) / 100).toFixed(2);
   return page(
     'en',
-    'Tender API docs: x402, credits, MCP',
+    'Tender API docs: prepaid credits, MCP and discovery',
     `
 <h1>Docs — Relicita</h1>
 
@@ -961,7 +956,7 @@ function docsPage(config: AppConfig): string {
 </ol>
 
 <h2>Research — POST /v1/research</h2>
-<p>One paid call (<code>$${config.researchPriceUsd}</code> USDC via x402, config-driven) turns a topic
+<p>One paid call (<code>$${config.researchPriceUsd}</code> from prepaid credits, config-driven) turns a topic
 into a deterministic research brief. NO LLM and no external APIs: every finding comes from the licita
 database through the same builders as the raw endpoints, so it is reproducible and fully auditable.</p>
 <ul>
@@ -987,48 +982,45 @@ most recent renewal signal, each under an explicit <code>sample: true</code> mar
 currently priced endpoints. Values are real rows — never fabricated. Use it to validate Relicita data
 before paying.</p>
 
-<h2>Payment flow (x402 v2)</h2>
-<p>Priced endpoints require a payment per call. Unpaid requests get <code>HTTP 402</code>
-with the exact requirement in a base64 <code>PAYMENT-REQUIRED</code> response header
-(<code>{ x402Version: 2, resource, accepts: [{ scheme, network, asset, amount, payTo, maxTimeoutSeconds, extra }] }</code>).</p>
+<h2>Payment flow — prepaid credits by card (Creem)</h2>
+<p>Priced endpoints are paid from a prepaid credit balance bought by card through Creem
+(Merchant of Record). Unpaid or underfunded requests get <code>HTTP 402</code> with a plain JSON
+<code>{"error":{"code":"payment_required","message":...,"hint":...}}</code> body; no crypto wallet or
+per-call proof is needed.</p>
 <ol>
-<li>Call a paid endpoint without payment → <code>402</code> + <code>PAYMENT-REQUIRED</code> header.</li>
-<li>Sign an EIP-3009 <code>transferWithAuthorization</code> of USDC for the advertised amount on the
-advertised network (scheme <code>exact</code>) with an x402 client, producing a base64 payment payload.</li>
-<li>Retry the original request with <code>PAYMENT-SIGNATURE: &lt;payload&gt;</code> (v2).
-The legacy v1 header <code>X-PAYMENT</code> is still accepted for backward compatibility.</li>
-<li>The server verifies <strong>and settles</strong> the payment through its facilitator before serving
-content; proofs are single-use.</li>
+<li>Buy a $5, $10 or $25 credit pack: <code>POST /v1/creem/checkout</code> with
+<code>{"email":"you@example.com","credits":"5"|"10"|"25"}</code> returns a Creem checkout URL
+(<code>303 {"data":{"url":"..."}}</code>).</li>
+<li>Creem processes the card payment and calls <code>POST /v1/creem/webhook</code>
+(signature-verified). The credit pack is added to your account and your API key is emailed on first
+purchase.</li>
+<li>Call any priced endpoint with header <code>x-client-key: &lt;your API key&gt;</code>; each call
+atomically debits the amount from your balance.</li>
+<li>Check your balance with <code>GET /v1/billing</code> and the same header. Insufficient balance
+returns <code>402</code> with a hint to buy more credits via <code>POST /v1/creem/checkout</code>.</li>
 </ol>
-<p>Local development only (<code>PAYMENTS_MODE=${config.paymentsMode}</code>): when the payments mode is
-<code>dev</code>, <code>POST /v1/dev-faucet</code> mints a dev token instead — retry with
-<code>X-PAYMENT: &lt;token&gt;</code>. The faucet is <strong>not available in production</strong>.</p>
 <pre>${DOCS_CURL_SEARCH}</pre>
 
 <h2>Billing — prepaid credits &amp; the Creem MoR subscription arm</h2>
-<p>Per-call proofs are the default way to pay. For regular usage, prepaid
-<strong>credit bundles</strong> (5/10/25 USDC, one-time x402 purchase) are cheaper: send
-<code>x-client-key</code> on every priced request and calls debit the balance
-(<code>GET /v1/billing</code> reads it). Credits never expire and never touch the x402
-proof path.</p>
+<p>Prepaid <strong>credit packs</strong> ($5/$10/$25, one-time card purchase via Creem) cover paid API
+calls: send <code>x-client-key</code> on every priced request and calls debit the balance
+(<code>GET /v1/billing</code> reads it). Credits never expire. The monthly plans are independent of
+API credits and do not include any.</p>
 <p>Public plan prices (Radar, Pro and Team) exclude VAT. Creem adds 21% at checkout (Radar €${radarNet} + VAT = €${radarGross}).</p>
 ${
   config.creem.enabled
     ? `<p><strong>Monthly subscription (Creem)</strong>: <code>POST /v1/creem/checkout</code>
-with an email opens a Creem Checkout session for <code>€${(config.creem.priceCents / 100).toFixed(2)}/month + VAT</code>.
-The public plans (Radar at €${radarNet}/month + VAT) are on <a href="/pricing">/pricing</a>. After payment,
+with an email and <code>plan</code> opens a Creem Checkout session for the chosen plan
+(Radar €${radarNet}/month + VAT); without <code>plan</code> it charges the configured single product at
+<code>€${(config.creem.priceCents / 100).toFixed(2)}/month + VAT</code>. The public plans are on <a href="/pricing">/pricing</a>. After payment,
 Creem calls <code>POST /v1/creem/webhook</code> (signature-verified) and the account is marked
 <code>kind=creem</code> for 30 days. The subscriber's API key (<code>lct_...</code>) is generated
-and emailed to the checkout email right after payment — send it as <code>x-client-key</code> to buy
-credits and debit from your balance.</p>
-<p class="muted">How subscriber calls are billed (honest description): a subscription grants
-<strong>one-time credits</strong>, not metered per-call billing — each priced call debits your credit
-balance, and running out simply returns <code>402</code> until you refill. Trial keys that upgrade
-preserve their remaining calls; credits are consumed first and the preserved 25 trial calls stay usable.
-Creem handles the payment itself; Relicita never sees a card number.</p>`
+and emailed to the checkout email right after payment — send it as <code>x-client-key</code> to consume
+credits, which are purchased separately with the credit packs above.</p>
+<p class="muted">Creem handles the payment itself; Relicita never sees a card number.</p>`
     : `<p class="muted">Creem billing is <strong>not enabled</strong> on this deployment
-(<code>CREEM_ENABLED=false</code>), so no subscription is advertised here and
-<code>/v1/creem/*</code> answers <code>404</code>. The prepaid credit path above is fully available.</p>`
+(<code>CREEM_ENABLED=false</code>), so no card checkout is advertised here and
+<code>/v1/creem/*</code> answers <code>404</code>.</p>`
 }
 ${
   config.trialEnabled
@@ -1037,9 +1029,8 @@ ${
 also blocks the very last call — the 25th call answers <code>403 trial_exhausted</code> with 0 calls
 left. Effectively 24 of the 25 calls are usable; this is a conservative safety choice, documented openly.</p>`
     : `<p class="muted">Trial/pro keys are <strong>not enabled</strong> on this deployment
-(<code>TRIAL_ENABLED=false</code>), so no trial quota branch is documented here; <code>lct_</code>
-api_clients keys are inert and fall back to the credit/x402 proof path. Creem-subscriber keys
-(<code>kind=creem</code>) are unaffected — they were purchased, not granted.</p>`
+(<code>TRIAL_ENABLED=false</code>), so no trial quota branch is documented here. Creem API keys
+(<code>kind=creem</code>) are unaffected — they are purchased, not granted.</p>`
 }
 
 <h2>Endpoints</h2>
@@ -1050,36 +1041,26 @@ ${priceTable(config, 'en')}
 
 <h2>MCP</h2>
 <p>Streamable-HTTP MCP server at <code>POST /mcp</code> (transport is free; tools are
-priced like their REST equivalents). Each tool accepts an optional
-<code>payment_token</code> argument — the base64 payment payload (the same value a
-REST client sends as <code>PAYMENT-SIGNATURE</code>). Unpaid calls return
+priced like their REST equivalents). Paid tools accept a <code>client_key</code> argument — the
+API key emailed after a Creem credit-pack purchase (the same value sent as <code>x-client-key</code>
+on REST). Unpaid calls return
 <code>{"payment_required": true, "price_usd": "...", "how_to_pay": {...}}</code>
-as normal content (not an error) — parse it, create the payment with an x402 client
-from the <code>PAYMENT-REQUIRED</code> requirement, and retry with
-<code>payment_token</code> set. In dev mode <code>how_to_pay</code> points at the
-faucet instead.</p>
-<p class="muted">Paid tools also accept <code>client_key</code>: when set, the call first tries to pay
-from the prepaid balance (see <a href="/pricing">/pricing</a> → Credits &amp; billing) before requiring
-a per-call proof. Buy credits via <code>billing_purchase_credits</code> and check the balance via
-<code>billing_get_balance</code>.</p>
+as normal content (not an error) — follow the steps to buy credits by card, then retry with
+<code>client_key</code> set. Use <code>billing_purchase_credits</code> to create a Creem checkout for
+a $5/$10/$25 pack and <code>billing_get_balance</code> to read the balance.</p>
 <pre># tools/list then e.g.
 {"jsonrpc":"2.0","id":1,"method":"tools/call",
  "params":{"name":"search_tenders",
-           "arguments":{"q":"software","type":"award","payment_token":"<token>"}}}</pre>
+           "arguments":{"q":"software","type":"award","client_key":"lct_<your key>"}}}</pre>
 
-<h2>Discovery — Bazaar &amp; the server card</h2>
+<h2>Discovery — pricing &amp; the server card</h2>
 <ul>
-<li><strong>Bazaar extension on 402s</strong> — every paid endpoint and paid MCP tool advertises its
-discovery info via <code>extensions.bazaar</code> on the 402 <code>PAYMENT-REQUIRED</code>, so x402
-facilitators can catalog Relicita in Bazaar search (method, input/output examples, input schema).</li>
+<li><strong>Pricing ladder</strong> — <code>GET /v1/pricing</code> (free) publishes the price ladder,
+the available prepaid credit packs and the card checkout flow.</li>
 <li><strong>Server card</strong> — static MCP server card at
 <a href="/.well-known/mcp/server-card.json">/.well-known/mcp/server-card.json</a>: identity,
 streamable-HTTP transport URL and the 11 tools with descriptions and input schemas, for directory crawlers that prefer
 a static card over a live scan.</li>
-<li><strong>How a facilitator catalogs Relicita</strong> — hit <code>GET /v1/pricing</code> (free) for
-the ladder, then any paid call; the 402 requirement carries <code>extensions.bazaar</code> and the
-sanitized service metadata (serviceName "Licita", the published catalog id; tags <code>procurement/tenders/eu/contracts/ai</code>).
-Read the card at <code>/.well-known/mcp/server-card.json</code> for the MCP surface.</li>
 </ul>
 
 <h2>Conventions</h2>
@@ -1096,7 +1077,7 @@ probabilities. Each signal exposes its full evidence in <code>basis</code>.</li>
       config,
       path: '/docs',
       description:
-        'How to call the Relicita tender API: discovery order, the x402 payment flow, prepaid credits, MCP tools and response conventions.',
+        'How to call the Relicita tender API: discovery order, prepaid credits by card via Creem, MCP tools and response conventions.',
       switcher: false,
     },
   );
@@ -1121,6 +1102,36 @@ function chosenInterval(req: FastifyRequest): CreemInterval {
   return (req.query as { interval?: string }).interval === 'annual' ? 'annual' : 'monthly';
 }
 
+function creditPackCheckoutForm(locale: LocaleCode, config: AppConfig): string {
+  const l = locale;
+  const packs = (Object.keys(CREDIT_PACKS) as CreditPack[]).filter(
+    (pack) => config.creem?.enabled === true && creditPackProductId(config.creem, pack).length > 0,
+  );
+  if (packs.length === 0) {
+    return `<p class="muted" id="credit-pack-unavailable">${t(l, 'pricing.creditPack.unavailable')}</p>`;
+  }
+  const options = packs
+    .map((pack) => `<option value="${pack}">${t(l, `pricing.creditPack.option${pack}`)}</option>`)
+    .join('');
+  return `<form id="credit-pack" class="credit-pack-form signup-form" method="post" action="/v1/creem/checkout"
+ data-signup-source="credits" data-credit-pack="1"
+ data-pending="${escapeAttr(t(l, 'pricing.creditPack.pending'))}"
+ data-success="${escapeAttr(t(l, 'pricing.creditPack.success'))}"
+ data-error="${escapeAttr(t(l, 'pricing.creditPack.error'))}">
+<div class="form-field">
+<label for="credit-pack-email">${t(l, 'pricing.creditPack.emailLabel')}</label>
+<input id="credit-pack-email" name="email" type="email" inputmode="email" autocomplete="email" spellcheck="false" required placeholder="${escapeAttr(t(l, 'pricing.creditPack.emailPlaceholder'))}" pattern="[^@\\s]+@[^@\\s]+\\.[^@\\s]+">
+</div>
+<div class="form-field">
+<label for="credit-pack-amount">${t(l, 'pricing.creditPack.amountLabel')}</label>
+<select id="credit-pack-amount" name="credits">${options}</select>
+</div>
+<button type="submit" class="btn">${t(l, 'pricing.creditPack.submit')}</button>
+<p class="cta-message" data-signup-message="1" aria-live="polite"></p>
+<p class="muted">${t(l, 'pricing.creditPack.note')}</p>
+</form>`;
+}
+
 function pricingPage(config: AppConfig, locale: LocaleCode, plan: '' | ChosenPlan = '', requestedInterval: CreemInterval = 'monthly'): string {
   const l = locale;
   const vars = {
@@ -1132,10 +1143,10 @@ function pricingPage(config: AppConfig, locale: LocaleCode, plan: '' | ChosenPla
     year: String(new Date().getFullYear()),
     mcpEndpoint: absoluteUrl(config.apiBaseUrl ?? config.baseUrl, '/mcp'),
   };
-  const bundles = Object.entries(CREDIT_BUNDLES)
+  const bundles = Object.entries(CREDIT_PACKS)
     .map(
-      ([endpoint, cents]) =>
-        `<tr><td><code>${endpoint}</code></td><td class="num">$${(cents / 100).toFixed(2)}</td></tr>`,
+      ([pack, cents]) =>
+        `<tr><td>${t(l, `pricing.creditPack.option${pack}`)}</td><td class="num">$${(cents / 100).toFixed(2)}</td></tr>`,
     )
     .join('\n');
   return page(
@@ -1183,6 +1194,7 @@ ${config.creem.enabled ? `<p class="muted">${t(l, 'pricing.creditsIntroCreem')}<
 ${bundles}
 </tbody>
 </table>
+${creditPackCheckoutForm(l, config)}
 <p class="muted">${t(l, 'pricing.twoRails')}</p>
 ${config.creem.enabled ? `<h2>${t(l, 'pricing.monthlyTitle')}</h2>\n<p class="muted">${t(l, 'pricing.monthlyBody', vars)}</p>\n` : ''}
 <p class="muted">${t(l, 'pricing.buyLine')}</p>
@@ -1217,7 +1229,7 @@ intelligence, not raw data: every finding carries evidence, a confidence label (
 provenance (source + source_ref + upstream url). Data: TED (Tenders Electronic Daily) award notices
 (live, default) plus PLACSP when PLACSP ingestion is enabled. Nulls are never fabricated.
 
-## Try it — POST /v1/research (paid, ${config.paymentsMode === 'dev' ? 'dev' : 'x402'} mode)
+## Try it — POST /v1/research (paid from prepaid credits; current mode: ${config.paymentsMode})
 POST /v1/research  {"query": "health sector IT services", "limit": 5}
 → 200 {"data": {"topic": "health sector IT services", "confidence": "high",
      "summary": "Recent EU procurement activity for \\"health sector IT services\\": 3 tender(s) ...",
@@ -1245,44 +1257,35 @@ ${lines}
   Tools: search_tenders, get_tender, get_company, get_company_awards, get_company_opportunities,
   get_buyer_history, get_renewals, get_pricing, research, billing_get_balance, billing_purchase_credits.
 - Static server card: /.well-known/mcp/server-card.json (identity, streamable-HTTP URL, tool schemas).
-- Every tool accepts optional payment_token — the base64 payment payload (same value a REST client
-  sends as PAYMENT-SIGNATURE). Unpaid calls return {"payment_required": true, "price_usd": ...,
-  "how_to_pay": {...}} with isError=false (parse as data, then pay + retry with payment_token).
-- Paid tools also accept optional client_key: when set, the call first tries to pay from the prepaid
-  balance instead of requiring a per-call proof.
+- Paid tools accept client_key: the API key emailed after a Creem credit-pack purchase (same value
+  sent as x-client-key on REST). Unpaid calls return {"payment_required": true, "price_usd": ...,
+  "how_to_pay": {...}} with isError=false — follow how_to_pay to top up by card and retry with client_key.
+- MCP billing tools: billing_purchase_credits (args: email + amount 5|10|25; creates a Creem card
+  checkout and returns checkout_url) and billing_get_balance (free; args: client_key).
 
-## Credits (prepaid balance)
-- One-time x402 purchase, no subscription. Buy: POST /v1/billing/credits/5 (or /10 /25) — $5.00 /
-  $10.00 / $25.00. The payment proof is verified and recorded (replay blocked), then the account is
-  credited.
-- Pay from balance: send header x-client-key: <your key> on every priced request (REST) or the
-  client_key argument on paid MCP tools. Insufficient balance falls back to the normal 402 flow.
+## Credits (prepaid balance, card via Creem)
+- Buy a prepaid credit pack by card: POST /v1/creem/checkout {"email": "...", "credits": "5"|"10"|"25"}
+  -> 303 {"data":{"url": "<checkout_url>"}}. Pay on Creem; the signature-verified webhook
+  POST /v1/creem/webhook credits the account and the API key is emailed on first purchase.
+- Pay from balance: send header x-client-key: <your API key> on every priced request (REST) or the
+  client_key argument on paid MCP tools. Each call atomically debits the amount from your balance.
+- Insufficient or missing balance -> HTTP 402 JSON {"error":{"code":"payment_required", ...}} with a
+  hint to buy credits via POST /v1/creem/checkout. No crypto wallet or per-call proof is required.
 - Check balance: GET /v1/billing (free) with header x-client-key; 404 when no account exists yet.
-- MCP: billing_purchase_credits (paid, args: client_key + amount 5|10|25 + payment_token) and
-  billing_get_balance (free, args: client_key).
+- Monthly plans (Radar/Pro/Team) are separate Creem subscriptions and do NOT include API credits.
 
-## Payment (x402 v2; current mode: ${config.paymentsMode})
-1. Call a paid endpoint without payment → HTTP 402 with a base64 PAYMENT-REQUIRED response header.
-   The header value is JSON { x402Version: 2, resource, accepts[] }; accepts[0] is the exact
-   requirement: scheme "exact", network (CAIP-2), USDC asset contract, amount (base units), payTo
-   (recipient), maxTimeoutSeconds, and the EIP-712 domain (extra.name / extra.version) for signing.
-2. Sign an EIP-3009 transferWithAuthorization of USDC for that amount on the stated network with an
-   x402 client (or viem), producing a base64 payment payload.
-3. Retry the request with the base64 payload in the PAYMENT-SIGNATURE header (v2). The server
-   verifies AND settles the payment with its facilitator before serving content; proofs are
-   single-use (replay rejected).
-4. Legacy: the v1 X-PAYMENT header is still accepted for backward compatibility; v1 payloads are
-   clearly marked x402Version: 1.
-5. Local development ONLY (PAYMENTS_MODE=dev): POST /v1/dev-faucet {"endpoint": "<METHOD PATH>"} →
-   {token, expires_at}; retry with header X-PAYMENT: <token>. The faucet route exists only when
-   PAYMENTS_MODE=dev and NODE_ENV is not production — it is NOT available in production (the path 404s).
+## Payment (prepaid credits via Creem; current mode: ${config.paymentsMode})
+1. Buy a $5, $10 or $25 credit pack with card: POST /v1/creem/checkout with {email, credits}.
+2. Creem (Merchant of Record) processes the payment and calls POST /v1/creem/webhook
+   (signature-verified); credits are added and your API key is emailed.
+3. Call priced endpoints with header x-client-key: <your API key>; each call debits your balance.
+4. If the balance is insufficient, the API answers HTTP 402 with a plain JSON error envelope and a
+   hint to buy more credits via POST /v1/creem/checkout. Check balance at GET /v1/billing.
 
 ## Discovery
 - /llms.txt (this file), /llms-full.txt (expanded human/citation index; additive), /openapi.json
   (OpenAPI 3.1), /v1/pricing (machine-readable price ladder + payment flow), /docs (human docs),
   /pricing (price table), /mcp (MCP endpoint), /.well-known/mcp/server-card.json (MCP server card)
-- Paid 402s carry extensions.bazaar (x402 Bazaar discovery extension) so facilitators catalog Relicita.
-  The published Bazaar serviceName stays "Licita" so existing catalog entries keep the same id.
 - Use cases: /use-cases (index) and /use-cases/tender-intelligence, /use-cases/company-research,
   /use-cases/buyer-intelligence, /use-cases/renewals-forecasting — agent missions with the exact
   endpoints, costs and real response shapes.
@@ -1396,13 +1399,13 @@ Expires: ${expires.toISOString()}
 const PAYMENT_TOKEN_SCHEMA = {
   type: 'string',
   description:
-    'Payment proof: dev mode → single-use token from POST /v1/dev-faucet; x402 mode → base64 payment payload (the PAYMENT-SIGNATURE / X-PAYMENT header value)',
+    'Legacy/dev-only payment token seam. Production paid calls use prepaid credits: send the API key emailed after a Creem purchase as client_key.',
 } as const;
 
 const CLIENT_KEY_SCHEMA = {
   type: 'string',
   description:
-    'Prepaid credit balance key: when set, paid calls first try to debit this account instead of requiring a per-call proof.',
+    'Prepaid credit API key emailed after a Creem credit-pack purchase (also sent as x-client-key on REST): paid calls debit this account.',
 } as const;
 
 const ID_INPUT_SCHEMA = {
@@ -1523,7 +1526,7 @@ const SERVER_CARD_TOOLS: Array<{
     name: 'research',
     description:
       'High-level EU public procurement intelligence for a topic: recent tenders, relevant renewal signals, company opportunities and active buyers, each with evidence and an evidence-strength confidence label. ' +
-      'Deterministic over the licita database (no LLM). Costs $0.50 USDC per call (x402). ' +
+      'Deterministic over the licita database (no LLM). Costs $0.50 per call from prepaid credits. ' +
       'Use when an agent needs a research brief on a topic rather than raw rows from search_tenders/get_renewals.',
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     inputSchema: {
@@ -1540,14 +1543,14 @@ const SERVER_CARD_TOOLS: Array<{
   {
     name: 'billing_get_balance',
     description:
-      'Check the prepaid credit balance for a client key (in cents and USD). Always free. Returns not_found when no account exists yet — buy credits via billing_purchase_credits to create one.',
+      'Check the prepaid credit balance for an API key (in cents and USD). Always free. Returns not_found when no account exists yet — buy credits via billing_purchase_credits (Creem card checkout).',
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     inputSchema: {
       type: 'object',
       properties: {
         client_key: {
           type: 'string',
-          description: 'prepaid credit account key (must match the key used when buying credits)',
+          description: 'API key emailed after a Creem credit-pack purchase (same key sent as x-client-key)',
         },
       },
       required: ['client_key'],
@@ -1556,27 +1559,26 @@ const SERVER_CARD_TOOLS: Array<{
   {
     name: 'billing_purchase_credits',
     description:
-      'Buy a prepaid credit bundle (5, 10 or 25 USD) paid per-endpoint via x402 (mirrors REST POST /v1/billing/credits/:amount). ' +
-      'Set amount to the bundle you pay for with payment_token; the proof is verified against that exact bundle, then the account is credited and the balance returned. ' +
-      'Afterwards send client_key on every paid tool to pay from balance instead of per-call proofs.',
+      'Create a Creem card checkout URL to buy a prepaid API credit pack ($5, $10 or $25). ' +
+      'Returns the checkout_url; after payment Creem emails the API key (or reuses your existing account key). ' +
+      'Send that key as client_key on paid tools to pay from balance.',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     inputSchema: {
       type: 'object',
       properties: {
-        client_key: {
+        email: {
           type: 'string',
-          description: 'prepaid credit account key to credit',
+          description: 'email for the Creem checkout and API key delivery',
         },
         amount: {
           anyOf: [
             { type: 'string', enum: ['5', '10', '25'] },
             { type: 'integer', enum: [5, 10, 25] },
           ],
-          description: 'bundle amount in USD: 5, 10 or 25',
+          description: 'credit pack amount in USD: 5, 10 or 25',
         },
-        payment_token: PAYMENT_TOKEN_SCHEMA,
       },
-      required: ['client_key', 'amount'],
+      required: ['email', 'amount'],
     },
   },
 ];
@@ -1593,7 +1595,7 @@ interface UseCase {
 const USECASES: UseCase[] = [
   {
     slug: 'tender-intelligence',
-    example: `# GET /v1/search?q=proteccion+de+datos&type=award  ($0.02 USDC)
+    example: `# GET /v1/search?q=proteccion+de+datos&type=award  ($0.02 from credits)
 → {"data":[{ "id": 8684, "source": "placsp", "source_ref": "2026/CONTRAT/000064",
    "buyer": "Alcaldía del Ayuntamiento de Oleiros", "type": "award",
    "title": "Servizo de desenvolvemento de funcións e obrigas do delegado de protección de datos..." }],
@@ -1601,7 +1603,7 @@ const USECASES: UseCase[] = [
   },
   {
     slug: 'company-research',
-    example: `# GET /v1/companies/:id  ($0.05 USDC)
+    example: `# GET /v1/companies/:id  ($0.05 from credits)
 → {"data": {"name": "APDTIC PROFESIONALES S.L.", "country": "ES", "nif": "...",
    "wins": 1, "total_awarded_eur": 18000, "top_cpvs": [{"cpv": "79000000", "count": 1}],
    "top_buyers": [{"buyer": "Alcaldía del Ayuntamiento de Oleiros", "count": 1}]},
@@ -1609,14 +1611,14 @@ const USECASES: UseCase[] = [
   },
   {
     slug: 'buyer-intelligence',
-    example: `# GET /v1/buyers/:id/history  ($0.05 USDC)
+    example: `# GET /v1/buyers/:id/history  ($0.05 from credits)
 → {"data": {"id": 1680, "name": "Alcaldía del Ayuntamiento de Oleiros", "awards_total": 1,
    "supplier_concentration": 1.0, "recurrence": [{"cpv": "79000000", "median_months": null}]},
    "meta": {"paid": true, "price_usd": "0.05"}}`,
   },
   {
     slug: 'renewals-forecasting',
-    example: `# GET /v1/renewals?window_months=12&cpv=72  ($0.25 USDC)
+    example: `# GET /v1/renewals?window_months=12&cpv=72  ($0.25 from credits)
 → {"data": {"signals": [{"id": 1, "signal_type": "duration_expiry", "cpv": "72000000",
    "buyer": {"name": "Consorci Hospital Clínic de Barcelona"},
    "window_start": "2022-09-18", "window_end": "2023-03-17", "confidence": "low",
@@ -1762,7 +1764,7 @@ function serverCard(config: AppConfig): Record<string, unknown> {
     schemaVersion: '2025-12-11',
     name: 'licita',
     description:
-      'Relicita — public procurement intelligence for AI agents: EU tenders, renewal signals, company opportunities and buyer activity. Pay per call with USDC via x402. Machine id: licita.',
+      'Relicita — public procurement intelligence for AI agents: EU tenders, renewal signals, company opportunities and buyer activity. Pay per call from prepaid credits bought by card via Creem. Machine id: licita.',
     url: absoluteUrl(config.apiBaseUrl ?? config.baseUrl, '/mcp'),
     transports: ['streamable-http'],
     tools: SERVER_CARD_TOOLS,

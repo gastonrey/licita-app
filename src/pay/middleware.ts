@@ -11,7 +11,6 @@ import { encodePaymentRequiredHeader } from '@x402/core/http';
 import type { PaymentRequired } from '@x402/core/types';
 import { randomUUID } from 'node:crypto';
 import {
-  CREDIT_BUNDLE_ENDPOINTS,
   type PaymentProvider,
   type PaymentRequirement,
 } from '../domain/types.js';
@@ -51,6 +50,8 @@ interface PaymentRuntime {
   baseUrl: string;
   /** TRIAL_ENABLED flag (D3): gates the B1.3 trial/pro api_clients seam. */
   trialEnabled: boolean;
+  /** Credits-only production mode: no per-call proof protocol. */
+  creditsMode: boolean;
 }
 
 let runtime: PaymentRuntime | null = null;
@@ -70,6 +71,7 @@ export function initPayments(
     log: createLogger(config.logLevel),
     baseUrl: config.baseUrl,
     trialEnabled: config.trialEnabled,
+    creditsMode: config.paymentsMode === 'credits',
   };
   return runtime.provider;
 }
@@ -155,9 +157,6 @@ export async function tryCreditDebit(
    *  pass config.trialEnabled. */
   trialEnabled = true,
 ): Promise<CreditDebitResult> {
-  if (CREDIT_BUNDLE_ENDPOINTS.includes(endpointKey as (typeof CREDIT_BUNDLE_ENDPOINTS)[number])) {
-    return { ok: false };
-  }
   const costCents = Math.round(Number(price) * 100);
   if (!Number.isFinite(costCents) || costCents <= 0) return { ok: false };
   const proof = randomUUID();
@@ -253,22 +252,36 @@ if (creemClientId === null) {
       }
     }
 
-    const updated = await client.query(
-      `UPDATE credit_accounts
-       SET balance_cents = balance_cents - $2::int, updated_at = now()
-       WHERE client_key = $1 AND balance_cents >= $2::int
-       RETURNING balance_cents`,
-      [clientKey, costCents],
-    );
-    if (updated.rows.length === 0) {
+    // Creem/API-key accounts live at acct:<key_hash>; arbitrary legacy
+    // x-client-key accounts live at the raw key. Try the account key first.
+    const candidateKeys = clientKey.startsWith(KEY_PREFIX)
+      ? [`acct:${hashKey(clientKey)}`, clientKey]
+      : [clientKey];
+    let updated: { rows: unknown[] } | null = null;
+    let balanceKey = clientKey;
+    for (const candidate of candidateKeys) {
+      const res = await client.query(
+        `UPDATE credit_accounts
+         SET balance_cents = balance_cents - $2::int, updated_at = now()
+         WHERE client_key = $1 AND balance_cents >= $2::int
+         RETURNING balance_cents`,
+        [candidate, costCents],
+      );
+      if (res.rows.length > 0) {
+        updated = res;
+        balanceKey = candidate;
+        break;
+      }
+    }
+    if (updated === null) {
       await client.query('ROLLBACK');
       if (creemClientId !== null) {
-        // B2.4: a creem subscriber with no (or insufficient) credits gets a
-        // clear 402 — their choice to refill — instead of a proof-flow error.
+        const hint = `Buy prepaid credits with card via Creem: POST /v1/creem/checkout {"email":"<you>","credits":"5"|"10"|"25"}${baseUrl ? ` (or ${baseUrl.replace(/\/+$/, '')}/pricing)` : ''}. Send the API key you receive by email as x-client-key on each paid call.`;
         return {
           ok: false,
           errorCode: 'creem_insufficient' as const,
-          message: `Payment required: ${endpointKey} costs $${price} per call. Prepaid balance insufficient — buy credits at POST /v1/billing/credits/5 (or /10 /25).`,
+          message: `Payment required: ${endpointKey} costs $${price} per call. Prepaid balance insufficient.`,
+          hint,
         };
       }
       return { ok: false };
@@ -286,7 +299,7 @@ if (creemClientId === null) {
       ...(creemClientId !== null ? { clientId: creemClientId } : {}),
       proof,
       amountCents: costCents,
-      balanceKey: clientKey,
+      balanceKey,
     };
   } catch (err) {
     await client.query('ROLLBACK');
@@ -384,6 +397,12 @@ export async function refundCharge(db: Db, charge: RefundableCharge): Promise<bo
   }
 }
 
+
+function creditPurchaseHint(baseUrl: string): string {
+  const pricing = baseUrl ? `${baseUrl.replace(/\/+$/, '')}/pricing` : '/pricing';
+  return `Buy prepaid credits with card via Creem: POST /v1/creem/checkout {"email":"<you>","credits":"5"|"10"|"25"} (or ${pricing}). Send the API key you receive by email as x-client-key on each paid call.`;
+}
+
 function paymentRequiredBody(requirement: PaymentRequirement, message: string) {
   return {
     ...requirement,
@@ -443,18 +462,15 @@ export function paymentPreHandler(endpointKey: string): preHandlerHookHandler {
     // (no account / insufficient funds) falls through to the per-call proof.
     const clientKeyHeader = req.headers['x-client-key'];
     const clientKey = Array.isArray(clientKeyHeader) ? clientKeyHeader[0] : clientKeyHeader;
-    const canDebit =
-      typeof clientKey === 'string' &&
-      clientKey.length > 0 &&
-      !CREDIT_BUNDLE_ENDPOINTS.includes(endpointKey as (typeof CREDIT_BUNDLE_ENDPOINTS)[number]);
+    const canDebit = typeof clientKey === 'string' && clientKey.length > 0;
     if (canDebit) {
-      const debit = await tryCreditDebit(rt.db, endpointKey, price, clientKey, '', rt.trialEnabled);
+      const debit = await tryCreditDebit(rt.db, endpointKey, price, clientKey, rt.baseUrl, rt.trialEnabled);
       if (debit.ok) {
         rt.log.info('payment_success', {
           endpoint: endpointKey,
           amount: price,
           client_key: debit.clientKey,
-          provider: 'credit',
+          provider: debit.provider ?? 'credit',
         });
         req.payment = {
           paid: true,
@@ -465,6 +481,49 @@ export function paymentPreHandler(endpointKey: string): preHandlerHookHandler {
         };
         return;
       }
+      if (debit.errorCode === 'trial_exhausted' && debit.kind && debit.message) {
+        req.errorCode = 'trial_exhausted';
+        req.paymentFailureKind = debit.kind === 'key_expired' ? 'key_expired' : 'quota_exhausted';
+        rt.log.info('payment_attempt_failed', {
+          endpoint: endpointKey,
+          reason: debit.kind,
+          client_key: hashKeyLog(clientKey),
+        });
+        await reply.code(403).send({
+          error: {
+            code: 'trial_exhausted' as const,
+            message: debit.message,
+            hint: debit.hint,
+          },
+        });
+        return;
+      }
+      if (rt.creditsMode) {
+        req.errorCode = 'payment_required';
+        req.paymentFailureKind = 'payment_required';
+        const message = debit.message ?? `Payment required: ${endpointKey} costs $${price} per call.`;
+        await reply.code(402).send({
+          error: {
+            code: 'payment_required' as const,
+            message,
+            hint: debit.hint ?? creditPurchaseHint(rt.baseUrl),
+          },
+        });
+        return;
+      }
+    }
+
+    if (rt.creditsMode) {
+      req.errorCode = 'payment_required';
+      req.paymentFailureKind = 'payment_required';
+      await reply.code(402).send({
+        error: {
+          code: 'payment_required' as const,
+          message: `Payment required: ${endpointKey} costs $${price} per call.`,
+          hint: creditPurchaseHint(rt.baseUrl),
+        },
+      });
+      return;
     }
 
     const proofHeader = req.headers['payment-signature'] ?? req.headers['x-payment'];
@@ -538,7 +597,7 @@ export function paymentPreHandler(endpointKey: string): preHandlerHookHandler {
       const message =
         `Payment required: ${endpointKey} costs $${price} per call.` +
         (canDebit
-          ? ' Prepaid balance insufficient — buy credits at POST /v1/billing/credits/5 (or /10 /25).'
+          ? ' Prepaid balance insufficient — buy credits with card via Creem at POST /v1/creem/checkout.'
           : '');
       await reply
         .code(402)
