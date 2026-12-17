@@ -14,7 +14,7 @@ afterEach(() => {
   openWindows.length = 0;
 });
 
-async function homeHtml(url: '/' | '/en' = '/') {
+async function homeHtml(url: '/' | '/es' = '/') {
   const app = Fastify({ logger: false });
   registerWeb(app, makeTestConfig({ paymentsMode: 'dev' }));
   const res = await app.inject({ method: 'GET', url });
@@ -32,8 +32,8 @@ function homeScript(html: string): string {
 describe('landing billing interval switch — prices from PUBLIC_PLAN_EUR', () => {
   it('embeds monthly and annual amounts from PUBLIC_PLAN_EUR on landing plan cards', async () => {
     for (const [url, locale] of [
-      ['/', 'es'],
-      ['/en', 'en'],
+      ['/', 'en'],
+      ['/es', 'es'],
     ] as const) {
       const html = await homeHtml(url);
       const dom = new JSDOM(html);
@@ -77,17 +77,17 @@ describe('landing billing interval switch — prices from PUBLIC_PLAN_EUR', () =
     );
     const teamN = dom.window.document.querySelector('.price-card[data-plan="team"] .amount .n');
 
-    expect(radarN?.textContent).toBe(formatPublicEur(PUBLIC_PLAN_EUR.radarAnnual, 'es'));
-    expect(proN?.textContent).toBe(formatPublicEur(PUBLIC_PLAN_EUR.proAnnual, 'es'));
+    expect(radarN?.textContent).toBe(formatPublicEur(PUBLIC_PLAN_EUR.radarAnnual, 'en'));
+    expect(proN?.textContent).toBe(formatPublicEur(PUBLIC_PLAN_EUR.proAnnual, 'en'));
     expect(radarPeriod?.textContent).toMatch(/año|year/i);
     // Team stays monthly.
-    expect(teamN?.textContent).toBe(formatPublicEur(PUBLIC_PLAN_EUR.teamMonthly, 'es'));
+    expect(teamN?.textContent).toBe(formatPublicEur(PUBLIC_PLAN_EUR.teamMonthly, 'en'));
 
     const monthlyBtn = dom.window.document.querySelector(
       '.billing-interval-switch [data-interval="monthly"]',
     ) as HTMLButtonElement;
     monthlyBtn.click();
-    expect(radarN?.textContent).toBe(formatPublicEur(PUBLIC_PLAN_EUR.radarMonthly, 'es'));
-    expect(proN?.textContent).toBe(formatPublicEur(PUBLIC_PLAN_EUR.proMonthly, 'es'));
+    expect(radarN?.textContent).toBe(formatPublicEur(PUBLIC_PLAN_EUR.radarMonthly, 'en'));
+    expect(proN?.textContent).toBe(formatPublicEur(PUBLIC_PLAN_EUR.proMonthly, 'en'));
   });
 });

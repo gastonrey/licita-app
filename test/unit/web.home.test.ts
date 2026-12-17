@@ -1,8 +1,8 @@
 // S2.1 — dual-locale homepage contract tests (bilingual-es-en-ux-refresh).
 //
-// Root (/) serves Spanish; /en serves English. Contract and attribute needles
+// Root (/) serves English; /es serves Spanish. Contract and attribute needles
 // (markup classes, form attributes, endpoint strings, CSS link) assert on BOTH
-// locales; human text needles assert ES at root and EN at /en. The language
+// locales; human text needles assert EN at root and ES at /es. The language
 // switcher and the <html lang> attribute are first-class assertions.
 //
 // Tests are written RED (pass only after S2.2 implements the content flip).
@@ -48,11 +48,11 @@ const CONTRACT_NEEDLES = [
   '/v1/radar/preview?window_months=12',
 ];
 
-describe('human homepage (Spanish at /, English at /en)', () => {
-  it('serves ES at / and EN at /en with correct lang, text, contract and switcher needles', async () => {
+describe('human homepage (English at /, Spanish at /es)', () => {
+  it('serves EN at / and ES at /es with correct lang, text, contract and switcher needles', async () => {
     const locales = [
       {
-        url: '/',
+        url: '/es',
         lang: 'es',
         hero: 'Prepara la relicitación antes de que salga el anuncio',
         builtOn: 'Construido sobre fuentes primarias',
@@ -66,7 +66,7 @@ describe('human homepage (Spanish at /, English at /en)', () => {
         switchLabel: 'English',
       },
       {
-        url: '/en',
+        url: '/',
         lang: 'en',
         hero: 'Prepare for re-tender before the notice is published',
         builtOn: 'Built on primary sources',
@@ -113,22 +113,22 @@ describe('human homepage (Spanish at /, English at /en)', () => {
   });
 
   it('renders a truthful no-JS success state from the redirect query on both locales', async () => {
-    const es = await page('/?demo=success');
+    const es = await page('/es?demo=success');
     expect(es.body).toContain('Alta recibida');
     expect(es.body).toContain('no se ha reservado ninguna reunión');
-    const en = await page('/en?demo=success');
+    const en = await page('/?demo=success');
     expect(en.body).toContain('Signup received');
     expect(en.body).toContain('no meeting was booked');
   });
 
   it('states the real demo-retention rule on the privacy page in both locales', async () => {
-    const esPrivacy = await page('/privacy');
+    const esPrivacy = await page('/es/privacy');
     expect(esPrivacy.statusCode).toBe(200);
     expect(esPrivacy.body).toContain('180 días');
     expect(esPrivacy.body).not.toContain('for 30 days');
     expect(esPrivacy.body).toContain('contactado, usado, pagado o perdido');
 
-    const enPrivacy = await page('/en/privacy');
+    const enPrivacy = await page('/privacy');
     expect(enPrivacy.statusCode).toBe(200);
     expect(enPrivacy.body).toContain('180 days');
     expect(enPrivacy.body).not.toContain('for 30 days');
@@ -136,7 +136,7 @@ describe('human homepage (Spanish at /, English at /en)', () => {
   });
 
   it('homepage leads with the SME plans and keeps pay-per-call off the hero, on both locales', async () => {
-    const es = await page('/', CREEM_ON);
+    const es = await page('/es', CREEM_ON);
     expect(es.body).toContain('39 €');
     expect(es.body).toContain('99 €');
     expect(es.body).toContain('199 €');
@@ -149,7 +149,7 @@ describe('human homepage (Spanish at /, English at /en)', () => {
     expect(es.body).not.toContain('x-client-key');
     expect(es.body).not.toContain('USDC');
 
-    const en = await page('/en', CREEM_ON);
+    const en = await page('/', CREEM_ON);
     expect(en.body).toContain('€39');
     expect(en.body).toContain('€99');
     expect(en.body).toContain('€199');
@@ -168,17 +168,17 @@ describe('human homepage (Spanish at /, English at /en)', () => {
       proAnnual: 'prod_3vkS91sGzp4aueHBuRCNEH',
       teamMonthly: 'prod_5z4JBpuINvsVJNU0avrcy0',
     };
-    const interest = await page('/pricing?plan=radar&interval=annual', CREEM_ON);
+    const interest = await page('/es/pricing?plan=radar&interval=annual', CREEM_ON);
     expect(interest.statusCode).toBe(200);
     expect(interest.body).not.toContain('data-checkout="1"');
     expect(interest.body).toContain('Guardar mi interés');
     expect(interest.body).not.toContain('todavía no está activado');
     expect(interest.body).toContain('plan=radar&amp;interval=annual');
-    expect(interest.body).toContain('href="/en/pricing?plan=radar&amp;interval=annual#alta"');
+    expect(interest.body).toContain('href="/pricing?plan=radar&amp;interval=annual#alta"');
     expect(interest.body).toContain('aria-current="true"');
     expect(interest.body).not.toContain('TODO(owner)');
 
-    const paying = await page('/pricing?plan=radar&interval=annual', {
+    const paying = await page('/es/pricing?plan=radar&interval=annual', {
       creem: { ...CREEM_ON.creem!, plans },
     });
     expect(paying.body).toContain('data-checkout="1"');
@@ -189,15 +189,15 @@ describe('human homepage (Spanish at /, English at /en)', () => {
     expect(paying.body).not.toContain(plans.radarAnnual);
     expect(paying.body).not.toContain('TODO(owner)');
 
-    const teamOff = await page('/en/pricing?plan=team&interval=monthly', {
+    const teamOff = await page('/pricing?plan=team&interval=monthly', {
       creem: { ...CREEM_ON.creem!, plans: { ...plans, teamMonthly: '' } },
     });
     expect(teamOff.body).not.toContain('data-checkout="1"');
-    expect(teamOff.body).toContain('href="/pricing?plan=team&amp;interval=monthly#alta"');
+    expect(teamOff.body).toContain('href="/es/pricing?plan=team&amp;interval=monthly#alta"');
     expect(teamOff.body).toContain('Save my interest');
     expect(teamOff.body).not.toContain('not switched on yet');
 
-    const creemOff = await page('/pricing?plan=pro&interval=monthly', {
+    const creemOff = await page('/es/pricing?plan=pro&interval=monthly', {
       creem: { enabled: false, apiKey: '', webhookSecret: '', productId: '', priceCents: 2900, plans },
     });
     expect(creemOff.body).not.toContain('data-checkout="1"');
@@ -205,12 +205,12 @@ describe('human homepage (Spanish at /, English at /en)', () => {
   });
 
   it('moves pay-per-call and the research brief onto /developers', async () => {
-    const es = await page('/developers');
+    const es = await page('/es/developers');
     expect(es.statusCode).toBe(200);
     expect(es.body).toContain('POST /v1/research');
     expect(es.body).toContain('x-client-key');
     expect(es.body).toContain('Informe de investigación');
-    const en = await page('/en/developers');
+    const en = await page('/developers');
     expect(en.body).toContain('Research brief');
     expect(en.body).toContain('x-client-key');
     const radar = await page('/radar');
@@ -221,8 +221,8 @@ describe('human homepage (Spanish at /, English at /en)', () => {
   });
 
   it('serves the demo sample script byte-identical on both locales', async () => {
-    const es = await page('/');
-    const en = await page('/en');
+    const es = await page('/es');
+    const en = await page('/');
     const extract = (body: string): string => {
       const start = body.indexOf('<script>const sample=document.getElementById');
       expect(start, 'demo sample script start').toBeGreaterThan(-1);

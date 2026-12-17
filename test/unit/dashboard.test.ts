@@ -1,5 +1,5 @@
 // GET /dashboard: self-contained operator console — 200 text/html with the
-// Relicita Mineral/Obsidian/Cobalt/Verdigris Ledger/Registry shell, inline
+// EU Tenders AI Mineral/Obsidian/Cobalt/Verdigris Ledger/Registry shell, inline
 // style/script blocks, and full observability hooks. No DB required.
 
 import { describe, expect, it } from 'vitest';
@@ -22,11 +22,11 @@ describe('GET /dashboard', () => {
     await app.close();
   });
 
-  it('uses Relicita brand tokens and Ledger / Registry architectural chrome', async () => {
+  it('uses EU Tenders AI brand tokens and Ledger / Registry architectural chrome', async () => {
     const app = buildApp();
     const res = await app.inject({ method: 'GET', url: '/dashboard' });
     const html = res.body;
-    expect(html).toContain('<title>Dashboard — Relicita (operator)</title>');
+    expect(html).toContain('<title>Dashboard — EU Tenders AI (operator)</title>');
     expect(html).toContain('#F5F8FC');
     expect(html).toContain('#081224');
     expect(html).toContain('#0B5FFF');

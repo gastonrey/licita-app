@@ -1,4 +1,4 @@
-// Relicita Operator Console HTML Shell — 5 consolidated domains:
+// EU Tenders AI Operator Console HTML Shell — 5 consolidated domains:
 // Overview, Acquisition, Usage & Radar, Revenue, Data Quality.
 
 import { DASHBOARD_CSS } from './styles.js';
@@ -6,7 +6,7 @@ import { DASHBOARD_CLIENT_JS } from './client.js';
 
 const BRAND_MARK = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 18A11 11 0 0 1 18 4" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="square"/><path d="M8.5 18A6.5 6.5 0 0 1 18 8.5" stroke="#0B5FFF" stroke-width="2.1" stroke-linecap="square"/><circle cx="17.5" cy="17.5" r="2.6" fill="#0B5FFF"/></svg>`;
 
-const FAVICON_DATA = `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect width='24' height='24' rx='4' fill='%23081224'/%3E%3Cpath d='M4 18A11 11 0 0 1 18 4' stroke='%23FFFFFF' stroke-width='2.2'/%3E%3Cpath d='M8.5 18A6.5 6.5 0 0 1 18 8.5' stroke='%230B5FFF' stroke-width='2.2'/%3E%3Ccircle cx='17.5' cy='17.5' r='2.6' fill='%230B5FFF'/%3E%3C/svg%3E`;
+const FAVICON_DATA = `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23081224'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='Arial,sans-serif' font-size='13' font-weight='700' fill='%23FFFFFF'%3EEU%3C/text%3E%3Ccircle cx='25' cy='25' r='3.2' fill='%230B5FFF'/%3E%3C/svg%3E`;
 
 interface NavDomain {
   id: string;
@@ -71,7 +71,7 @@ function signalStripSkeleton(id: string): string {
   </div>`;
 }
 
-export function renderDashboardHtml(title = 'Dashboard — Relicita (operator)'): string {
+export function renderDashboardHtml(title = 'Dashboard — EU Tenders AI (operator)'): string {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -94,7 +94,7 @@ export function renderDashboardHtml(title = 'Dashboard — Relicita (operator)')
     <a class="rail-brand" href="/dashboard">
       ${BRAND_MARK}
       <span class="rail-brand-text">
-        <span class="rail-brand-name">Relicita</span>
+        <span class="rail-brand-name">EU Tenders AI</span>
         <span class="rail-brand-sub">Operator console</span>
       </span>
     </a>
@@ -129,7 +129,7 @@ export function renderDashboardHtml(title = 'Dashboard — Relicita (operator)')
         ${BRAND_MARK}
         <div>
           <h1>Operator console</h1>
-          <div class="vault-head-sub">Relicita telemetry ledger</div>
+          <div class="vault-head-sub">EU Tenders AI telemetry ledger</div>
         </div>
       </div>
       <div class="vault-body">
@@ -153,7 +153,7 @@ export function renderDashboardHtml(title = 'Dashboard — Relicita (operator)')
     <!-- Sticky 52px Operator Top Bar -->
     <header id="header-bar" class="header-bar">
       <div class="topbar-left">
-        <span class="topbar-breadcrumb">Relicita</span>
+        <span class="topbar-breadcrumb">EU Tenders AI</span>
         <span class="topbar-sep" aria-hidden="true">/</span>
         <h1 id="domain-title">Overview</h1>
       </div>
@@ -664,7 +664,7 @@ export function renderDashboardHtml(title = 'Dashboard — Relicita (operator)')
     <div id="cmdk-list" class="cmdk-list" role="listbox"></div>
     <div class="cmdk-foot">
       <span>↑↓ navigate · ↵ select</span>
-      <span>Relicita operator palette</span>
+      <span>EU Tenders AI operator palette</span>
     </div>
   </div>
 </div>

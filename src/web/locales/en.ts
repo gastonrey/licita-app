@@ -5,16 +5,16 @@
 // transformations are mechanical and auditable:
 //   - runtime values became {var} placeholders ({creemPrice}, {researchPrice},
 //     {mcpEndpoint}, {email}, {year}, {paymentsMode});
-//   - human-page links are /en-prefixed (design decision b); dev-surface links
-//     (/docs, /v1/*, /mcp, /llms.txt, /openapi.json, /styles.css, /sitemap.xml)
-//     stay bare on purpose.
+//   - human-page links are unprefixed (English is the default locale);
+//     dev-surface links (/docs, /v1/*, /mcp, /llms.txt, /openapi.json,
+//     /styles.css, /sitemap.xml) stay bare on purpose.
 import type { Locale } from './types.js';
 
 export const en: Locale = {
   nav: {
     skipToContent: 'Skip to content',
     navLabel: 'Primary',
-    brand: 'Relicita',
+    brand: 'EU Tenders AI',
     home: 'Home',
     useCases: 'Use cases',
     coverageAndMethodology: 'Coverage & methodology',
@@ -29,12 +29,12 @@ export const en: Locale = {
   home: {
     title: 'Public software contracts before re-tender',
     metaDescription:
-      'Relicita shows IT and cyber SMEs which public software contracts will be re-tendered, who holds them, and when to move. TED and PLACSP evidence. Start free.',
-    heroEyebrow: 'IT and cybersecurity SMEs',
+      'Which public software, IT and cyber contracts will be re-tendered. TED is the primary EU source. The index currently covers TED buyers in Spain. Start free.',
+    heroEyebrow: 'European software, IT and cyber SMEs',
     heroEyebrowTag: 'Evidence, not a guess',
     heroTitle: 'Prepare for re-tender before the notice is published',
     heroSubtitle:
-      'Relicita tells your IT SME which software and cyber public contracts will be re-tendered, who holds them today and when to move, with the evidence behind each signal.',
+      'EU Tenders AI tells European software, IT and cyber SMEs which public contracts will be re-tendered, who holds them today and when to move. TED is the primary EU source. The live index currently covers TED buyers in Spain for software and IT (CPV 48 and 72).',
     heroCtas: { demo: 'Start free', sample: 'See the radar (sample)' },
     heroCaption:
       'Weekly email radar in about two minutes. No card. The table is a real sample of the index, not an illustration.',
@@ -104,16 +104,16 @@ export const en: Locale = {
     },
     signupExtra: {
       cpvLabel: 'CPV you sell',
-      regionLabel: 'Autonomous community (optional)',
+      regionLabel: 'NUTS region (optional)',
       cpvIt: '72 — IT services, including cybersecurity',
       cpvSoftware: '48 — software packages',
       cpvBoth: '48 and 72',
       regionPlaceholder: 'ES61',
-      regionAny: 'All Spain / EU',
+      regionAny: 'Any region in the current index',
       pending: 'Saving your email…',
       error: 'Check the email and try again.',
       emailError: 'Enter a valid work email.',
-      regionError: 'Choose an autonomous community from the list.',
+      regionError: 'Choose a NUTS region from the list.',
       networkError: 'No connection to the server. Please try again.',
       rateLimitError: 'Too many requests. Wait a minute and try again.',
     },
@@ -134,7 +134,7 @@ export const en: Locale = {
       title: 'Get your weekly radar',
       body: 'A weekly summary of 5 renewals for your CPV and region. No card.',
       privacyLine:
-        'We keep the email while the request is new; after contact it is purged within 180 days. <a href="/en/privacy">Privacy</a>.',
+        'We keep the email while the request is new; after contact it is purged within 180 days. <a href="/privacy">Privacy</a>.',
       emailLabel: 'Work email',
       emailPlaceholder: 'name@company.com',
       submit: 'Get my weekly radar',
@@ -175,7 +175,7 @@ export const en: Locale = {
           plan: 'Monthly plan',
           amountN: '€{creemPrice}',
           amountU: 'per month',
-          desc: 'One monthly payment unlocks the paid endpoints: subscriber calls debit one-time credits, and the account stays active for 30 days. Creem handles payment; Relicita never sees a card number.',
+          desc: 'One monthly payment unlocks the paid endpoints: subscriber calls debit one-time credits, and the account stays active for 30 days. Creem handles payment; EU Tenders AI never sees a card number.',
           tag: 'POST /v1/creem/checkout',
         },
         research: {
@@ -204,9 +204,9 @@ export const en: Locale = {
     },
     coverage: {
       title: 'Coverage & methodology',
-      body: 'Coverage is strongest in the indexed IT, software and cyber vertical. See <a href="/en/data">source scope and methodology</a> for enabled sources, date ranges and last successful ingestion. Every finding carries a source reference and upstream link where known.',
+      body: 'TED is the primary EU source. Coverage is strongest in the indexed IT, software and cyber vertical, and the live index currently covers TED buyers in Spain. See <a href="/data">source scope and methodology</a> for enabled sources, date ranges and last successful ingestion. Every finding carries a source reference and upstream link where known.',
       dataLinks:
-        '<a href="/en/data/spain">Spain (PLACSP)</a> · <a href="/en/data/eu">EU (TED)</a> · <a href="/en/data">Data overview</a> · <a href="/en/glossary">Glossary</a> · <a href="/en/guides/prioritize-public-it-renewals">How to prioritize IT renewals</a>',
+        '<a href="/data/spain">Spain (PLACSP)</a> · <a href="/data/eu">EU (TED)</a> · <a href="/data">Data overview</a> · <a href="/glossary">Glossary</a> · <a href="/guides/prioritize-public-it-renewals">How to prioritize IT renewals</a>',
     },
     developers: {
       title: 'For developers',
@@ -216,7 +216,7 @@ export const en: Locale = {
       title: 'FAQ',
       items: {
         whatRelicitaDoes: {
-          question: 'What does Relicita help me decide?',
+          question: 'What does EU Tenders AI help me decide?',
           answer:
             'Where to focus next: which software and cybersecurity public contracts are approaching re-tender, who holds them today, and when the preparation window is still open — with the evidence behind each row.',
         },
@@ -228,18 +228,18 @@ export const en: Locale = {
         tedVsPlacsp: {
           question: 'What is TED vs PLACSP?',
           answer:
-            '<strong>TED</strong> (Tenders Electronic Daily) is the EU award-notice feed Relicita indexes by default. <strong>PLACSP</strong> is Spanish public-sector procurement, ingested when that source is enabled. Each row names its source and links upstream when the notice URL is known.',
+            '<strong>TED</strong> (Tenders Electronic Daily) is the primary EU award-notice source. EU Tenders AI indexes it by default. The live harvest currently keeps TED buyers in Spain. <strong>PLACSP</strong> is the optional Spanish national source, ingested when that source is enabled. Each row names its source and links upstream when the notice URL is known.',
         },
         confidenceHonesty: {
           question: 'Is confidence a probability?',
           answer:
-            'No. Confidence is evidence strength (<code>low</code>, <code>medium</code>, or <code>high</code>), never a calibrated probability. Unknown source values stay null / Not reported — Relicita does not invent dates, amounts, or winners.',
+            'No. Confidence is evidence strength (<code>low</code>, <code>medium</code>, or <code>high</code>), never a calibrated probability. Unknown source values stay null / Not reported — EU Tenders AI does not invent dates, amounts, or winners.',
         },
         accountSubscription: {
           question: 'Do I need an account or subscription?',
           answerCreem:
             'No account needed for pay-per-call — no signup. Prefer a plan? A monthly subscription is available via Creem checkout at <code>POST /v1/creem/checkout</code> — your API key is emailed right after checkout, marked <code>kind=creem</code>, and stays active for 30 days.',
-          answer: 'No. Relicita is pay-per-call — no signup, no seats, no subscriptions.',
+          answer: 'No. EU Tenders AI is pay-per-call — no signup, no seats, no subscriptions.',
         },
         creditsAndKeys: {
           question: 'How do credits or client keys work?',
@@ -249,7 +249,7 @@ export const en: Locale = {
         usdcWallet: {
           question: 'Do I need USDC or a crypto wallet for the monthly subscription?',
           answer:
-            'No. The monthly subscription is paid by card through Creem (Merchant of Record); Relicita never sees your card number. The x402/USDC flow is only for pay-per-call and prepaid credits — no subscription, no crypto wallet needed.',
+            'No. The monthly subscription is paid by card through Creem (Merchant of Record); EU Tenders AI never sees your card number. The x402/USDC flow is only for pay-per-call and prepaid credits — no subscription, no crypto wallet needed.',
         },
         demoRetention: {
           question: 'How long do you keep demo emails?',
@@ -270,14 +270,14 @@ export const en: Locale = {
       axisMid: '6 mo ahead',
       axisWindow: 'Focus window',
       axisTender: 'Notice published',
-      windowLabel: 'TED + PLACSP renewal horizon',
+      windowLabel: 'TED renewal horizon (Spain index)',
       frameworkLabel: 'Framework end',
     },
     workflow: {
       kicker: 'Decision workflow',
       title: 'From signal to bid in three steps',
       intro:
-        'Skip raw portal noise. Relicita narrows European and Spanish public IT contracts down to the accounts worth preparing today.',
+        'Skip raw portal noise. EU Tenders AI narrows public IT contracts down to the accounts worth preparing today. TED is the primary EU source; the live index currently covers TED buyers in Spain.',
       steps: [
         {
           num: '01',
@@ -379,21 +379,21 @@ export const en: Locale = {
       h1: 'Data',
       metaTitle: 'TED and PLACSP procurement data',
       metaDescription:
-        "What Relicita indexes from TED and PLACSP, how to validate it before paying, and where each row's provenance sits.",
+        "What EU Tenders AI indexes from TED and PLACSP, how to validate it before paying, and where each row's provenance sits.",
       intro:
-        'What Relicita indexes, where it comes from, and how agents can validate it before paying. Counts are updated on ingestion — they are operational facts, not projections.',
+        'TED is the primary EU source. What EU Tenders AI currently indexes, where it comes from, and how agents can validate it before paying. The live index currently covers TED buyers in Spain for software and IT. Counts are updated on ingestion — they are operational facts, not projections.',
       bullets: [
         '<strong>Current records and indexed ranges</strong> are returned from live source metadata; no fixed coverage claim is made.',
-        '<strong>TED</strong> (Tenders Electronic Daily) — EU award notices, live by default: <a href="/en/data/eu">EU data page</a>.',
-        '<strong>PLACSP</strong> — Spanish public-sector contracts (<code>2026/CONTRAT/…</code> refs) when PLACSP ingestion is enabled: <a href="/en/data/spain">Spain data page</a>.',
+        '<strong>TED</strong> (Tenders Electronic Daily) — the primary EU award-notice source, live by default. The harvest currently keeps TED buyers in Spain: <a href="/data/eu">TED data page</a>.',
+        '<strong>PLACSP</strong> — optional Spanish national source (<code>2026/CONTRAT/…</code> refs) when PLACSP ingestion is enabled: <a href="/data/spain">Spain data page</a>.',
       ],
       detail: `
 <h2>Provenance contract</h2>
-<p>Every paid row returns <code>meta.provenance</code> as <code>{ source, source_ref, url }</code>. <code>source</code> names the upstream system (TED or PLACSP). <code>source_ref</code> is the publication identifier. <code>url</code> is the upstream notice link when known. Missing fields stay null and render as <strong>Not reported</strong> in HTML — Relicita never fabricates buyers, amounts, or dates.</p>
+<p>Every paid row returns <code>meta.provenance</code> as <code>{ source, source_ref, url }</code>. <code>source</code> names the upstream system (TED or PLACSP). <code>source_ref</code> is the publication identifier. <code>url</code> is the upstream notice link when known. Missing fields stay null and render as <strong>Not reported</strong> in HTML — EU Tenders AI never fabricates buyers, amounts, or dates.</p>
 <h2>How to cite a row</h2>
 <p>Prefer quoting the upstream URL pattern plus the local provenance triad. TED notices look like <code>https://ted.europa.eu/udl?uri=TED:NOTICE:…</code>. PLACSP publication refs look like <code>2026/CONTRAT/000064</code> on contrataciondelestado.es when Spain ingestion is enabled. Free labeled samples are available at <a href="/v1/demo">GET /v1/demo</a> before any payment.</p>
 <h2>Renewals and confidence</h2>
-<p>Renewal windows are deterministic heuristics over historical awards. Confidence is evidence strength (<code>low</code> | <code>medium</code> | <code>high</code>), not a probability. See <a href="/en/methodology">methodology</a> for the quotable definitions agents and reviewers should reuse.</p>`,
+<p>Renewal windows are deterministic heuristics over historical awards. Confidence is evidence strength (<code>low</code> | <code>medium</code> | <code>high</code>), not a probability. See <a href="/methodology">methodology</a> for the quotable definitions agents and reviewers should reuse.</p>`,
       accessTitle: 'Access',
       accessBody:
         'Free: <a href="/v1/demo">GET /v1/demo</a> (labeled sample), <a href="/v1/pricing">price ladder</a>, <a href="/llms.txt">/llms.txt</a>, <a href="/openapi.json">OpenAPI</a>. Paid: every row returns <code>meta.provenance</code> (source + source_ref + upstream url); nulls are never fabricated.',
@@ -413,7 +413,7 @@ export const en: Locale = {
 <h2>Provenance for PLACSP rows</h2>
 <p>When Spain ingestion is enabled, each award carries <code>meta.provenance</code> with <code>source</code> set to PLACSP, a <code>source_ref</code> such as <code>2026/CONTRAT/000064</code>, and an upstream <code>url</code> on contrataciondelestado.es when available. If a value was absent in the source notice, the API returns null and the HTML UI shows <strong>Not reported</strong>.</p>
 <h2>What this page does not claim</h2>
-<p>Relicita does not invent a national coverage percentage or a fixed count of Spanish contracts. Indexed ranges and freshness are operational metadata from the live index. Validate shapes with <a href="/v1/demo">GET /v1/demo</a> and read the shared honesty rules on <a href="/en/methodology">methodology</a>.</p>
+<p>EU Tenders AI does not invent a national coverage percentage or a fixed count of Spanish contracts. Indexed ranges and freshness are operational metadata from the live index. Validate shapes with <a href="/v1/demo">GET /v1/demo</a> and read the shared honesty rules on <a href="/methodology">methodology</a>.</p>
 <h2>Renewal use</h2>
 <p>Spanish awards can feed duration, framework, and recurrence heuristics the same way TED awards do. Confidence remains evidence strength on <code>low|medium|high</code>, never a probability of award or re-win.</p>`,
       overviewLink: 'data overview',
@@ -425,17 +425,17 @@ export const en: Locale = {
       intro:
         'EU public procurement award notices ingested from TED (Tenders Electronic Daily). Provenance links to the original notice (<code>ted.europa.eu/udl?uri=TED:NOTICE:…</code>).',
       bullets: [
-        '<strong>Coverage</strong> — notices with publication-number, buyer, winner, CPV, values, submissions and framework-agreement flags across EU member states.',
+        '<strong>Coverage</strong> — TED award notices with publication number, buyer, winner, CPV, values and framework flags. The live harvest currently keeps TED buyers in Spain. This page does not claim coverage of every member state.',
         '<strong>Renewal signals</strong> — duration-expiry, framework-expiry and recurrence signals are derived from historical awards (deterministic heuristic, confidence low|medium|high).',
         '<strong>Query</strong> — <code>GET /v1/search</code>, <code>GET /v1/tenders/:id</code>, <code>POST /v1/research</code> (topic brief), <code>GET /v1/renewals</code>.',
       ],
       detail: `
 <h2>Provenance for TED rows</h2>
-<p>Each TED-backed row exposes <code>meta.provenance</code> with <code>source</code> TED, a publication <code>source_ref</code>, and an upstream <code>url</code> following <code>https://ted.europa.eu/udl?uri=TED:NOTICE:…</code> when known. Relicita does not rewrite upstream notice text; it indexes structured fields and links back.</p>
+<p>Each TED-backed row exposes <code>meta.provenance</code> with <code>source</code> TED, a publication <code>source_ref</code>, and an upstream <code>url</code> following <code>https://ted.europa.eu/udl?uri=TED:NOTICE:…</code> when known. EU Tenders AI does not rewrite upstream notice text; it indexes structured fields and links back.</p>
 <h2>Citation guidance</h2>
-<p>When quoting Relicita in an answer engine or brief, cite the TED notice URL plus the local provenance triad. If a field is missing, keep it as <strong>Not reported</strong> rather than guessing. Free sample envelopes are at <a href="/v1/demo">GET /v1/demo</a>.</p>
+<p>When quoting EU Tenders AI in an answer engine or brief, cite the TED notice URL plus the local provenance triad. If a field is missing, keep it as <strong>Not reported</strong> rather than guessing. Free sample envelopes are at <a href="/v1/demo">GET /v1/demo</a>.</p>
 <h2>Renewals from TED history</h2>
-<p>Duration-expiry, framework-expiry, and recurrence signals are deterministic heuristics over historical awards. Confidence is evidence strength only. Full definitions live on <a href="/en/methodology">methodology</a>; coverage honesty rules live on the <a href="/en/data">data overview</a>.</p>`,
+<p>Duration-expiry, framework-expiry, and recurrence signals are deterministic heuristics over historical awards. Confidence is evidence strength only. Full definitions live on <a href="/methodology">methodology</a>; coverage honesty rules live on the <a href="/data">data overview</a>.</p>`,
       overviewLink: 'data overview',
     },
   },
@@ -471,36 +471,45 @@ export const en: Locale = {
     ],
   },
   trust: {
+    about: {
+      title: 'About',
+      metaTitle: 'About this service',
+      metaDescription:
+        'EU Tenders AI helps European software, IT and cyber SMEs decide where to focus public procurement. Independent service, not an EU institution.',
+      body: `<p>EU Tenders AI helps European software, IT and cybersecurity SMEs decide which public contracts to prepare for before they are re-tendered. TED is the primary EU source. The live index currently covers TED buyers in Spain. PLACSP is an optional Spanish national source when that ingest is enabled.</p>
+<p>EU Tenders AI is an independent service and is not affiliated with the European Union or its institutions.</p>
+<p>Questions: <a href="mailto:{email}">{email}</a>.</p>`,
+    },
     methodology: {
       title: 'Methodology',
       metaTitle: 'How the renewal signal is calculated',
       metaDescription:
-        'How Relicita estimates a renewal window: a deterministic heuristic, confidence as evidence strength, not a probability.',
+        'How EU Tenders AI estimates a renewal window: a deterministic heuristic, confidence as evidence strength, not a probability.',
       body: `
 <h2>What a renewal signal is</h2>
-<p>A renewal signal is a deterministic heuristic over historical public awards. Relicita looks for contracts whose duration, framework agreement, or buyer recurrence pattern implies a re-tender window that is still open. The product outcome is to help a professional decide where to focus procurement activity next — not to predict a win probability.</p>
+<p>A renewal signal is a deterministic heuristic over historical public awards. EU Tenders AI looks for contracts whose duration, framework agreement, or buyer recurrence pattern implies a re-tender window that is still open. The product outcome is to help a professional decide where to focus procurement activity next — not to predict a win probability.</p>
 <h2>Deterministic heuristics (not machine learning scores)</h2>
 <p>Signals are rule-based. Typical signal types include <code>duration_expiry</code> (award duration implies an end window), <code>framework_expiry</code> (framework ceiling or end date), and <code>recurrence</code> (the same buyer historically retenders a similar CPV on a cadence). Every signal carries a <code>basis</code> object with the rule that fired and the upstream tender reference when known.</p>
 <h2>Confidence scale</h2>
 <p>Confidence is evidence strength on a fixed three-value scale: <strong>low</strong>, <strong>medium</strong>, or <strong>high</strong>. It is <em>not</em> a calibrated probability, a win rate, or a forecast interval. Sparse source fields, missing end dates, or thin recurrence history push confidence down. API responses state this framing in <code>meta.methodology</code> and expose <code>meta.confidence_scale</code> as <code>[low, medium, high]</code> only.</p>
 <h2>Provenance and “Not reported”</h2>
-<p>Paid JSON envelopes return <code>meta.provenance</code> as <code>{ source, source_ref, url }</code>. HTML tables show the same triad when present. When a field was absent upstream, Relicita writes <strong>Not reported</strong> — nulls are never fabricated into amounts, buyers, holders, or dates. Upstream URL patterns look like <code>ted.europa.eu/udl?uri=TED:NOTICE:…</code> for TED and PLACSP publication refs such as <code>2026/CONTRAT/…</code> when Spain ingestion is enabled.</p>
+<p>Paid JSON envelopes return <code>meta.provenance</code> as <code>{ source, source_ref, url }</code>. HTML tables show the same triad when present. When a field was absent upstream, EU Tenders AI writes <strong>Not reported</strong> — nulls are never fabricated into amounts, buyers, holders, or dates. Upstream URL patterns look like <code>ted.europa.eu/udl?uri=TED:NOTICE:…</code> for TED and PLACSP publication refs such as <code>2026/CONTRAT/…</code> when Spain ingestion is enabled.</p>
 <h2>Coverage honesty</h2>
-<p>Coverage counts, indexed date ranges, and last successful ingestion are operational facts from the live index. This page does not invent portal-wide coverage claims. Validate a labeled sample with free <a href="/v1/demo">GET /v1/demo</a> before paying; see also <a href="/en/data">data sources</a> and <a href="/en/status">status</a>.</p>`,
+<p>Coverage counts, indexed date ranges, and last successful ingestion are operational facts from the live index. This page does not invent portal-wide coverage claims. Validate a labeled sample with free <a href="/v1/demo">GET /v1/demo</a> before paying; see also <a href="/data">data sources</a> and <a href="/status">status</a>.</p>`,
     },
     security: {
       title: 'Security',
       metaTitle: 'Access security for leads and metrics',
       metaDescription: 'The operator key protects metrics and leads. Public demo capture is rate limited.',
-      body: '<p>Operator statistics and lead details require the server-side operator key. Public demo capture is rate limited and stores only a normalized email, channel, source URL and lifecycle timestamps. Relicita does not claim a certification or SLA on this page.</p>',
+      body: '<p>Operator statistics and lead details require the server-side operator key. Public demo capture is rate limited and stores only a normalized email, channel, source URL and lifecycle timestamps. EU Tenders AI does not claim a certification or SLA on this page.</p>',
     },
     privacy: {
       title: 'Privacy Policy',
       metaTitle: 'Privacy and how long data is kept',
-      metaDescription: 'What personal data Relicita processes, how long demo emails are kept, and how to ask for deletion.',
+      metaDescription: 'What personal data EU Tenders AI processes, how long demo emails are kept, and how to ask for deletion.',
       body: `
-<h2>What data Relicita holds</h2>
-<p>Relicita is an agent-native public procurement intelligence service. It indexes public data from TED and PLACSP and exposes it through REST and MCP. The personal data we process is limited to what is needed to operate the service:</p>
+<h2>What data EU Tenders AI holds</h2>
+<p>EU Tenders AI is an agent-native public procurement intelligence service. It indexes public data from TED and PLACSP and exposes it through REST and MCP. The personal data we process is limited to what is needed to operate the service:</p>
 <ul>
   <li><strong>Demo requests</strong> — when you request a demo, we store only the email address you provide, plus the channel, the source URL and lifecycle timestamps.</li>
   <li><strong>Subscription emails</strong> — when you subscribe via Creem checkout, we store the checkout email to set up your API key and billing account.</li>
@@ -516,11 +525,11 @@ export const en: Locale = {
     },
     terms: {
       title: 'Terms of Service',
-      metaTitle: 'Relicita terms of service',
+      metaTitle: 'Terms of service',
       metaDescription: 'Terms for using the public procurement index, the prices and the API keys.',
       body: `
 <h2>Service</h2>
-<p>Relicita provides evidence-backed public procurement intelligence: EU (TED) and Spain (PLACSP) tenders, buyers, suppliers and deterministic renewal signals, queryable over REST and MCP. All values come from public sources or deterministic heuristics over them; Relicita never fabricates data.</p>
+<p>EU Tenders AI provides evidence-backed public procurement intelligence: EU (TED) and Spain (PLACSP) tenders, buyers, suppliers and deterministic renewal signals, queryable over REST and MCP. All values come from public sources or deterministic heuristics over them; EU Tenders AI never fabricates data.</p>
 <h2>Use</h2>
 <p>You may use the service for professional evaluation of public procurement opportunities and for integration into your own tools and agents, subject to these terms and to the applicable terms of the upstream sources (TED, PLACSP). You must not use the service to violate law, to abuse or overload the API, to resell the raw index as a competing product, or to circumvent payment.</p>
 <h2>Pricing and payment</h2>
@@ -529,9 +538,9 @@ export const en: Locale = {
 <h2>API keys and credits</h2>
 <p>Your API key is issued once and sent to you by email after checkout; only a hash is stored server-side. Keep the key safe — it is the only identifier of your credit balance, and a lost balance cannot currently be recovered. Prepaid credits never expire.</p>
 <h2>Data quality</h2>
-<p>Indexed values come from public sources with provenance. Renewal and opportunity signals are deterministic heuristics; confidence reflects evidence strength, not a probability. Relicita does not claim a certification, an uptime SLA, or fitness for a particular decision. Verify before relying on the data for a material decision.</p>
+<p>Indexed values come from public sources with provenance. Renewal and opportunity signals are deterministic heuristics; confidence reflects evidence strength, not a probability. EU Tenders AI does not claim a certification, an uptime SLA, or fitness for a particular decision. Verify before relying on the data for a material decision.</p>
 <h2>Intellectual property</h2>
-<p>The Relicita application is open source under the MIT license (<a href="https://github.com/gastonrey/licita-app">github.com/gastonrey/licita-app</a>). The indexed data remains subject to the terms of its upstream sources.</p>
+<p>The EU Tenders AI application is open source under the MIT license (<a href="https://github.com/gastonrey/licita-app">github.com/gastonrey/licita-app</a>). The indexed data remains subject to the terms of its upstream sources.</p>
 <h2>Changes and contact</h2>
 <p>We may update these terms; continued use after a change is posted constitutes acceptance. Questions? Email <a href="mailto:{email}">{email}</a>.</p>
 <p><em>Last updated: September 2026.</em></p>`,
@@ -545,7 +554,7 @@ export const en: Locale = {
   },
   notFound: { title: 'Not found', heading: 'Not found' },
   footer: {
-    desc: 'Relicita tells IT and cybersecurity SMEs which software and cyber public contracts will be re-tendered, with the evidence behind each signal.',
+    desc: 'EU Tenders AI tells European software, IT and cybersecurity SMEs which public contracts will be re-tendered, with the evidence behind each signal.',
     product: 'Product',
     company: 'Company',
     contact: 'Contact',
@@ -563,12 +572,15 @@ export const en: Locale = {
     tenderIntelligence: 'Tender intelligence',
     provenance:
       'Provenance: every data row exposes <code>meta.provenance</code> as <code>[{ source, source_ref, url }]</code>.',
-    copyright: '© {year} Relicita',
-    backToLicita: 'Back to Relicita',
+    copyright: '© {year} EU Tenders AI',
+    backToLicita: 'Back to EU Tenders AI',
+    about: 'About',
+    disclaimer:
+      'EU Tenders AI is an independent service and is not affiliated with the European Union or its institutions.',
   },
   jsonLd: {
     description:
-      'Relicita shows IT and cyber SMEs which public software contracts will be re-tendered, who holds them, and when to move. TED and PLACSP evidence.',
+      'EU Tenders AI shows European software, IT and cyber SMEs which public contracts will be re-tendered. TED is the primary EU source. The live index currently covers TED buyers in Spain.',
   },
   plans: {
     vat: 'Prices exclude VAT. Checkout adds 21% (€39 + VAT = €47.19).',
@@ -660,7 +672,7 @@ export const en: Locale = {
   developersPage: {
     title: 'Public procurement API and MCP',
     metaDescription:
-      'REST calls and MCP tools for the Relicita index, paid per call in USDC. Plans for people are on the pricing page.',
+      'REST calls and MCP tools for the EU Tenders AI index, paid per call in USDC. Plans for people are on the pricing page.',
     h1: 'API and MCP for integrations',
     intro:
       'Teams that want a person to read the radar should start on the pricing page. Paid plans there exclude VAT (+ VAT); Creem adds 21% at checkout (€39 + VAT = €47.19). This page is the machine interface: priced REST calls and MCP tools. Nothing here is required to receive the weekly email.',
@@ -672,28 +684,28 @@ export const en: Locale = {
     title: 'Procurement glossary for IT renewals',
     metaTitle: 'Glossary: CPV, NUTS, renewals',
     metaDescription:
-      'Plain definitions of CPV 48/72, NUTS regions, framework agreements, and Relicita renewal signal types — with honesty notes, not coverage claims.',
+      'Plain definitions of CPV 48/72, NUTS regions, framework agreements, and EU Tenders AI renewal signal types — with honesty notes, not coverage claims.',
     intro:
-      'Short definitions professionals and agents reuse when reading Relicita rows. Upstream TED and PLACSP terms win when they differ; Relicita never invents missing values.',
+      'Short definitions professionals and agents reuse when reading EU Tenders AI rows. Upstream TED and PLACSP terms win when they differ; EU Tenders AI never invents missing values.',
     body: `
 <h2>CPV 48 — software package and information systems</h2>
-<p>Common Procurement Vocabulary division <strong>48</strong> covers software packages and information systems. Relicita’s IT SME focus often filters award and renewal views with CPV prefixes in this family when the source notice reports them. If CPV is absent upstream, Relicita keeps it null / <strong>Not reported</strong>.</p>
+<p>Common Procurement Vocabulary division <strong>48</strong> covers software packages and information systems. EU Tenders AI’s IT SME focus often filters award and renewal views with CPV prefixes in this family when the source notice reports them. If CPV is absent upstream, EU Tenders AI keeps it null / <strong>Not reported</strong>.</p>
 <h2>CPV 72 — IT services</h2>
-<p>Division <strong>72</strong> covers IT services: consulting, development, support, and related services. Many public software and cyber contracts sit here or under neighbouring IT divisions. Prefix filters on <a href="/en/radar">Radar</a> and the API use the reported CPV string; they do not reclassify notices.</p>
+<p>Division <strong>72</strong> covers IT services: consulting, development, support, and related services. Many public software and cyber contracts sit here or under neighbouring IT divisions. Prefix filters on <a href="/radar">Radar</a> and the API use the reported CPV string; they do not reclassify notices.</p>
 <h2>NUTS region codes</h2>
-<p><strong>NUTS</strong> (Nomenclature of Territorial Units for Statistics) codes locate buyers and awards geographically (for example ES511). Relicita stores the region when the source provides it. Empty region fields stay empty — they are not inferred from buyer names.</p>
+<p><strong>NUTS</strong> (Nomenclature of Territorial Units for Statistics) codes locate buyers and awards geographically (for example ES511). EU Tenders AI stores the region when the source provides it. Empty region fields stay empty — they are not inferred from buyer names.</p>
 <h2>Framework agreement</h2>
-<p>A <strong>framework agreement</strong> sets terms (often a ceiling value and duration) under which call-offs can be awarded. Relicita may surface framework-expiry renewal signals when historical awards and dates imply an open re-tender window. Framework amounts in source data are ceiling figures, not proven spend.</p>
+<p>A <strong>framework agreement</strong> sets terms (often a ceiling value and duration) under which call-offs can be awarded. EU Tenders AI may surface framework-expiry renewal signals when historical awards and dates imply an open re-tender window. Framework amounts in source data are ceiling figures, not proven spend.</p>
 <h2>Renewal signal types</h2>
-<p>Relicita emits three deterministic heuristic types over historical awards:</p>
+<p>EU Tenders AI emits three deterministic heuristic types over historical awards:</p>
 <ul>
 <li><code>duration_expiry</code> — contract duration suggests a re-tender window that is still open.</li>
 <li><code>framework_expiry</code> — framework agreement timing implies an approaching or open window.</li>
 <li><code>recurrence</code> — buyer award cadence implies a likely next cycle without claiming a win probability.</li>
 </ul>
-<p>Confidence is evidence strength (<code>low</code> | <code>medium</code> | <code>high</code>), never a calibrated probability. Full method: <a href="/en/methodology">methodology</a>.</p>
+<p>Confidence is evidence strength (<code>low</code> | <code>medium</code> | <code>high</code>), never a calibrated probability. Full method: <a href="/methodology">methodology</a>.</p>
 <h2>Next reading</h2>
-<p>Apply these terms in the pillar guide <a href="/en/guides/prioritize-public-it-renewals">How to prioritize public IT renewals</a>, inspect live-shaped samples on <a href="/en/radar">Radar</a>, or open agent missions under <a href="/en/use-cases">Use cases</a>.</p>`,
+<p>Apply these terms in the pillar guide <a href="/guides/prioritize-public-it-renewals">How to prioritize public IT renewals</a>, inspect live-shaped samples on <a href="/radar">Radar</a>, or open agent missions under <a href="/use-cases">Use cases</a>.</p>`,
   },
   guidePrioritize: {
     title: 'How to prioritize public IT renewals',
@@ -701,18 +713,18 @@ export const en: Locale = {
     metaDescription:
       'A practical pillar for IT and cyber SMEs: spot renewal windows, inspect incumbents with provenance, and focus the next bid — without inventing coverage counts.',
     intro:
-      'Public portals bury timing. This guide explains how Relicita helps a professional decide where to focus procurement activity next — using deterministic renewal signals and upstream evidence.',
+      'Public portals bury timing. This guide explains how EU Tenders AI helps a professional decide where to focus procurement activity next — using deterministic renewal signals and upstream evidence.',
     body: `
 <h2>1. Start from the decision, not from every notice</h2>
-<p>The job is to choose which software, IT, or cybersecurity accounts deserve preparation before a re-tender is published. Relicita indexes TED award notices by default and PLACSP when that source is enabled. It does not claim a fixed national coverage percentage or invent missing buyers, amounts, or dates.</p>
+<p>The job is to choose which software, IT, or cybersecurity accounts deserve preparation before a re-tender is published. EU Tenders AI indexes TED award notices by default and PLACSP when that source is enabled. It does not claim a fixed national coverage percentage or invent missing buyers, amounts, or dates.</p>
 <h2>2. Spot contracts entering a renewal window</h2>
-<p>Use <a href="/en/radar">Radar</a> or <code>GET /v1/renewals</code> to list signals with an open window. Each signal carries a type (<code>duration_expiry</code>, <code>framework_expiry</code>, or <code>recurrence</code>), a confidence label as evidence strength, and a basis object. Definitions live in the <a href="/en/glossary">glossary</a> and <a href="/en/methodology">methodology</a>.</p>
+<p>Use <a href="/radar">Radar</a> or <code>GET /v1/renewals</code> to list signals with an open window. Each signal carries a type (<code>duration_expiry</code>, <code>framework_expiry</code>, or <code>recurrence</code>), a confidence label as evidence strength, and a basis object. Definitions live in the <a href="/glossary">glossary</a> and <a href="/methodology">methodology</a>.</p>
 <h2>3. Inspect the incumbent and the upstream notice</h2>
 <p>For each candidate, read who holds the contract today, the reported value, the window, and <code>meta.provenance</code> (<code>source</code>, <code>source_ref</code>, <code>url</code>). Prefer quoting the TED or PLACSP URL. When a field was absent upstream, keep <strong>Not reported</strong> — do not fill gaps for a pitch deck.</p>
 <h2>4. Rank focus for the team or the agent</h2>
-<p>Prioritize rows where the window is open, confidence is higher because more evidence types support the signal, and the CPV/region match your offer. Wire the same envelopes into agents via <a href="/en/use-cases">use cases</a> and the <a href="/en/developers">developers</a> surface. Free shape checks: <a href="/v1/demo">GET /v1/demo</a>.</p>
+<p>Prioritize rows where the window is open, confidence is higher because more evidence types support the signal, and the CPV/region match your offer. Wire the same envelopes into agents via <a href="/use-cases">use cases</a> and the <a href="/developers">developers</a> surface. Free shape checks: <a href="/v1/demo">GET /v1/demo</a>.</p>
 <h2>5. What this guide refuses to claim</h2>
-<p>Relicita does not predict win probability, invent index sizes, or replace legal review of the official notice. Renewal signals are deterministic heuristics over historical public awards. Cite upstream sources when republishing.</p>
-<p class="muted"><a href="/en/glossary">Glossary</a> · <a href="/en/radar">Radar</a> · <a href="/en/use-cases/renewals-forecasting">Renewals forecasting use case</a> · <a href="/en/data">Data overview</a></p>`,
+<p>EU Tenders AI does not predict win probability, invent index sizes, or replace legal review of the official notice. Renewal signals are deterministic heuristics over historical public awards. Cite upstream sources when republishing.</p>
+<p class="muted"><a href="/glossary">Glossary</a> · <a href="/radar">Radar</a> · <a href="/use-cases/renewals-forecasting">Renewals forecasting use case</a> · <a href="/data">Data overview</a></p>`,
   },
 };

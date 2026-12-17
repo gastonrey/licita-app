@@ -16,7 +16,7 @@ import { RENEWALS_METHODOLOGY, openWindowSql, renewalHorizonIso, SIGNAL_ORDER_SQ
 
 export const RADAR_PREVIEW_LIMIT = 8;
 export const RADAR_NOTE =
-  'Free public sample of the Relicita index for CPV 48 (software) and 72 (IT services, including cybersecurity). ' +
+  'Free public sample of the EU Tenders AI index for CPV 48 (software) and 72 (IT services, including cybersecurity). ' +
   'At most 8 renewal signals and 8 recent tenders. Values are real rows; null means the source did not report it. ' +
   'The calculation cites stored basis fields and is not a model narrative. ' +
   'The full feed remains GET /v1/renewals.';

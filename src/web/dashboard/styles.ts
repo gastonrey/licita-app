@@ -1,9 +1,9 @@
-// Relicita Operator Console CSS — Ledger / Registry structural DNA.
+// EU Tenders AI Operator Console CSS — Ledger / Registry structural DNA.
 // Mineral canvas (#F5F8FC), Obsidian signal instruments (#081224),
 // Electric Cobalt (#0B5FFF), Verdigris (#047857), Bricolage / Plus Jakarta / JetBrains Mono.
 
 export const DASHBOARD_CSS = `
-/* === DESIGN TOKENS (aligned with Relicita landing system) === */
+/* === DESIGN TOKENS (aligned with EU Tenders AI landing system) === */
 :root {
   color-scheme: light;
 

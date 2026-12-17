@@ -3,8 +3,9 @@
 //  - es<->en key-set parity, placeholder parity: a missing/extra key or a
 //    mismatched {placeholder} fails the suite (no silent English leak).
 //  - t() hard-fails on missing keys and on missing variables.
-//  - href() maps human pages to /en for the en locale and keeps dev surfaces
-//    (/docs, /v1/*, /mcp, /llms.txt, /openapi.json, ...) bare on both locales.
+//  - href() keeps English human pages unprefixed, prefixes Spanish human pages
+//    with /es, and keeps dev surfaces (/docs, /v1/*, /mcp, /llms.txt,
+//    /openapi.json, ...) bare on both locales.
 //  - en dict keeps byte-fidelity of the current English copy for the protected
 //    text needles (spec N1 matrix).
 import { describe, expect, it } from 'vitest';
@@ -83,11 +84,12 @@ describe('web.locales — dictionary parity es <-> en', () => {
     expect(t('en', 'home.pricing.intro')).toContain('no subscriptions, no signup');
   });
 
-  it('en dict writes /en prefixed hrefs for human links and bare hrefs for dev surfaces', () => {
-    // Human targets are /en-prefixed inside the self-contained en dict (design decision b).
-    expect(t('en', 'home.coverage.body')).toContain('href="/en/data"');
-    expect(t('en', 'home.coverage.dataLinks')).toContain('href="/en/data/spain"');
-    expect(t('en', 'data.overview.bullets.1')).toContain('href="/en/data/eu"');
+  it('en dict writes unprefixed hrefs for human links and bare hrefs for dev surfaces', () => {
+    expect(t('en', 'home.coverage.body')).toContain('href="/data"');
+    expect(t('en', 'home.coverage.dataLinks')).toContain('href="/data/spain"');
+    expect(t('en', 'data.overview.bullets.1')).toContain('href="/data/eu"');
+    expect(t('es', 'home.coverage.body')).toContain('href="/es/data"');
+    expect(t('es', 'data.overview.bullets.1')).toContain('href="/es/data/eu"');
     expect(t('en', 'data.spain.overviewLink')).toBe('data overview');
     // Dev surfaces stay bare even on the en dict.
     expect(t('en', 'home.pricing.note')).toContain('href="/v1/pricing"');
@@ -106,7 +108,7 @@ describe('web.locales — resolver t()', () => {
     expect(t('en', 'home.connect.body', { mcpEndpoint: 'https://licita.example/mcp' })).toContain(
       'https://licita.example/mcp',
     );
-    expect(t('en', 'footer.copyright', { year: 2026 })).toBe('© 2026 Relicita');
+    expect(t('en', 'footer.copyright', { year: 2026 })).toBe('© 2026 EU Tenders AI');
     expect(t('en', 'trust.privacy.body', { email: 'eutendersai@gmail.com' })).toContain(
       'mailto:eutendersai@gmail.com',
     );
@@ -128,12 +130,12 @@ describe('web.locales — resolver t()', () => {
 });
 
 describe('web.locales — resolver href()', () => {
-  it('en prefixes human pages with /en', () => {
-    expect(href('en', '/pricing')).toBe('/en/pricing');
-    expect(href('en', '/use-cases/tender-intelligence')).toBe('/en/use-cases/tender-intelligence');
-    expect(href('en', '/data/spain')).toBe('/en/data/spain');
-    expect(href('en', '/methodology')).toBe('/en/methodology');
-    expect(href('en', '/#demo')).toBe('/en#demo');
+  it('en keeps human pages unprefixed', () => {
+    expect(href('en', '/pricing')).toBe('/pricing');
+    expect(href('en', '/use-cases/tender-intelligence')).toBe('/use-cases/tender-intelligence');
+    expect(href('en', '/data/spain')).toBe('/data/spain');
+    expect(href('en', '/methodology')).toBe('/methodology');
+    expect(href('en', '/#demo')).toBe('/#demo');
   });
 
   it('dev surfaces stay bare on en (/docs, /v1, /mcp, discovery files)', () => {
@@ -154,26 +156,27 @@ describe('web.locales — resolver href()', () => {
     }
   });
 
-  it('es keeps every path unchanged (root locale)', () => {
-    expect(href('es', '/pricing')).toBe('/pricing');
+  it('es prefixes human pages with /es and keeps dev surfaces bare', () => {
+    expect(href('es', '/pricing')).toBe('/es/pricing');
+    expect(href('es', '/')).toBe('/es');
     expect(href('es', '/docs')).toBe('/docs');
-    expect(href('es', '/#demo')).toBe('/#demo');
+    expect(href('es', '/#demo')).toBe('/es#demo');
   });
 
-  it('is idempotent for already-prefixed /en paths', () => {
-    expect(href('en', '/en/pricing')).toBe('/en/pricing');
-    expect(href('en', '/en')).toBe('/en');
+  it('is idempotent for already-prefixed /es paths', () => {
+    expect(href('es', '/es/pricing')).toBe('/es/pricing');
+    expect(href('es', '/es')).toBe('/es');
   });
 });
 
 describe('web.locales — localeFromPath / otherLocale', () => {
-  it('maps /en and /en/* to en and everything else to es', () => {
-    expect(localeFromPath('/en')).toBe('en');
-    expect(localeFromPath('/en/pricing')).toBe('en');
-    expect(localeFromPath('/en/nope')).toBe('en');
-    expect(localeFromPath('/')).toBe('es');
-    expect(localeFromPath('/pricing')).toBe('es');
-    expect(localeFromPath('/v1/nope')).toBe('es');
+  it('maps /es and /es/* to es and everything else to en', () => {
+    expect(localeFromPath('/es')).toBe('es');
+    expect(localeFromPath('/es/pricing')).toBe('es');
+    expect(localeFromPath('/es/nope')).toBe('es');
+    expect(localeFromPath('/')).toBe('en');
+    expect(localeFromPath('/pricing')).toBe('en');
+    expect(localeFromPath('/v1/nope')).toBe('en');
   });
 
   it('otherLocale flips both directions', () => {
@@ -194,15 +197,15 @@ describe('web.locales — route-level integration (Part 2)', () => {
     return { app, db };
   }
 
-  it('R1 301 family: /es, /es/, /es/* and /en/ redirect to the root-locale equivalents, query preserved', async () => {
+  it('R1 301 family: legacy /en paths and /es/ redirect to the current locale equivalents, query preserved', async () => {
     const { app, db } = await webServer();
     const cases: Array<[string, string]> = [
-      ['/es', '/'],
-      ['/es/', '/'],
-      ['/es/pricing', '/pricing'],
-      ['/es/use-cases/tender-intelligence', '/use-cases/tender-intelligence'],
-      ['/es/data/spain?x=1', '/data/spain?x=1'],
-      ['/en/', '/en'],
+      ['/en', '/'],
+      ['/en/', '/'],
+      ['/en/pricing', '/pricing'],
+      ['/en/use-cases/tender-intelligence', '/use-cases/tender-intelligence'],
+      ['/en/data/spain?x=1', '/data/spain?x=1'],
+      ['/es/', '/es'],
     ];
     for (const [from, to] of cases) {
       const res = await app.inject({ method: 'GET', url: from });
@@ -215,19 +218,23 @@ describe('web.locales — route-level integration (Part 2)', () => {
 
   it('R4/M2 404 split: locale HTML at web paths, JSON not_found envelope on machine paths', async () => {
     const { app, db } = await webServer();
-    const es = await app.inject({ method: 'GET', url: '/nope' });
+    const en = await app.inject({ method: 'GET', url: '/nope' });
+    expect(en.statusCode).toBe(404);
+    expect(en.headers['content-type']).toMatch(/^text\/html/);
+    expect(en.body).toContain('<html lang="en">');
+    expect(en.body).toContain('Not found');
+    expect(en.body).toContain('<meta name="robots" content="noindex">');
+
+    const es = await app.inject({ method: 'GET', url: '/es/nope' });
     expect(es.statusCode).toBe(404);
     expect(es.headers['content-type']).toMatch(/^text\/html/);
     expect(es.body).toContain('<html lang="es">');
     expect(es.body).toContain('No encontrado');
     expect(es.body).toContain('<meta name="robots" content="noindex">');
 
-    const en = await app.inject({ method: 'GET', url: '/en/nope' });
-    expect(en.statusCode).toBe(404);
-    expect(en.headers['content-type']).toMatch(/^text\/html/);
-    expect(en.body).toContain('<html lang="en">');
-    expect(en.body).toContain('Not found');
-    expect(en.body).toContain('<meta name="robots" content="noindex">');
+    const legacy = await app.inject({ method: 'GET', url: '/en/nope' });
+    expect(legacy.statusCode).toBe(301);
+    expect(legacy.headers.location).toBe('/nope');
 
     for (const url of [
       '/v1/nope',
@@ -249,66 +256,66 @@ describe('web.locales — route-level integration (Part 2)', () => {
     await db.end();
   });
 
-  it('R3 SEO matrix on /pricing + /en/pricing: canonical, hreflang pair, x-default→/, og:locale + alternate, JSON-LD inLanguage', async () => {
+  it('R3 SEO matrix on /pricing + /es/pricing: canonical, hreflang pair, x-default→/, og:locale + alternate, JSON-LD inLanguage', async () => {
     const { app, db } = await webServer();
-    const es = await app.inject({ method: 'GET', url: '/pricing' });
-    expect(es.statusCode).toBe(200);
-    expect(es.body).toContain('<html lang="es">');
-    expect(es.body).toContain('<link rel="canonical" href="/pricing">');
-    expect(es.body).toContain('<link rel="alternate" hreflang="es" href="/pricing">');
-    expect(es.body).toContain('<link rel="alternate" hreflang="en" href="/en/pricing">');
-    expect(es.body).toContain('<link rel="alternate" hreflang="x-default" href="/">');
-    expect(es.body).toContain('<meta property="og:locale" content="es_ES">');
-    expect(es.body).toContain('<meta property="og:locale:alternate" content="en_US">');
-    expect(es.body).toContain('"inLanguage": "es"');
-
-    const en = await app.inject({ method: 'GET', url: '/en/pricing' });
+    const en = await app.inject({ method: 'GET', url: '/pricing' });
     expect(en.statusCode).toBe(200);
     expect(en.body).toContain('<html lang="en">');
-    expect(en.body).toContain('<link rel="canonical" href="/en/pricing">');
-    expect(en.body).toContain('<link rel="alternate" hreflang="es" href="/pricing">');
-    expect(en.body).toContain('<link rel="alternate" hreflang="en" href="/en/pricing">');
+    expect(en.body).toContain('<link rel="canonical" href="/pricing">');
+    expect(en.body).toContain('<link rel="alternate" hreflang="en" href="/pricing">');
+    expect(en.body).toContain('<link rel="alternate" hreflang="es" href="/es/pricing">');
     expect(en.body).toContain('<link rel="alternate" hreflang="x-default" href="/">');
     expect(en.body).toContain('<meta property="og:locale" content="en_US">');
     expect(en.body).toContain('<meta property="og:locale:alternate" content="es_ES">');
     expect(en.body).toContain('"inLanguage": "en"');
+
+    const es = await app.inject({ method: 'GET', url: '/es/pricing' });
+    expect(es.statusCode).toBe(200);
+    expect(es.body).toContain('<html lang="es">');
+    expect(es.body).toContain('<link rel="canonical" href="/es/pricing">');
+    expect(es.body).toContain('<link rel="alternate" hreflang="en" href="/pricing">');
+    expect(es.body).toContain('<link rel="alternate" hreflang="es" href="/es/pricing">');
+    expect(es.body).toContain('<link rel="alternate" hreflang="x-default" href="/">');
+    expect(es.body).toContain('<meta property="og:locale" content="es_ES">');
+    expect(es.body).toContain('<meta property="og:locale:alternate" content="en_US">');
+    expect(es.body).toContain('"inLanguage": "es"');
     await app.close();
     await db.end();
   });
 
   it('R5 switcher reciprocity: path-preserving reciprocal hrefs on both locales', async () => {
     const { app, db } = await webServer();
-    const esPricing = await app.inject({ method: 'GET', url: '/pricing' });
-    expect(esPricing.body).toContain(
-      '<a class="lang-switch" lang="en" hreflang="en" href="/en/pricing">English</a>',
-    );
-    const enPricing = await app.inject({ method: 'GET', url: '/en/pricing' });
+    const enPricing = await app.inject({ method: 'GET', url: '/pricing' });
     expect(enPricing.body).toContain(
-      '<a class="lang-switch" lang="es" hreflang="es" href="/pricing">Español</a>',
+      '<a class="lang-switch" lang="es" hreflang="es" href="/es/pricing">Español</a>',
     );
-    const homeEs = await app.inject({ method: 'GET', url: '/' });
-    expect(homeEs.body).toContain('<a class="lang-switch" lang="en" hreflang="en" href="/en">English</a>');
-    const homeEn = await app.inject({ method: 'GET', url: '/en' });
-    expect(homeEn.body).toContain('<a class="lang-switch" lang="es" hreflang="es" href="/">Español</a>');
+    const esPricing = await app.inject({ method: 'GET', url: '/es/pricing' });
+    expect(esPricing.body).toContain(
+      '<a class="lang-switch" lang="en" hreflang="en" href="/pricing">English</a>',
+    );
+    const homeEn = await app.inject({ method: 'GET', url: '/' });
+    expect(homeEn.body).toContain('<a class="lang-switch" lang="es" hreflang="es" href="/es">Español</a>');
+    const homeEs = await app.inject({ method: 'GET', url: '/es' });
+    expect(homeEs.body).toContain('<a class="lang-switch" lang="en" hreflang="en" href="/">English</a>');
     await app.close();
     await db.end();
   });
 
-  it('R1 no Accept-Language redirect: / serves Spanish with Accept-Language: en, 200, no Location', async () => {
+  it('R1 no Accept-Language redirect: / serves English with Accept-Language: es, 200, no Location', async () => {
     const { app, db } = await webServer();
     const res = await app.inject({
       method: 'GET',
       url: '/',
-      headers: { 'accept-language': 'en-US,en;q=0.9' },
+      headers: { 'accept-language': 'es-ES,es;q=0.9' },
     });
     expect(res.statusCode).toBe(200);
     expect(res.headers.location).toBeUndefined();
-    expect(res.body).toContain('<html lang="es">');
+    expect(res.body).toContain('<html lang="en">');
     await app.close();
     await db.end();
   });
 
-  it('HOME_SCRIPT stays a frozen single constant, byte-identical on / and /en', async () => {
+  it('HOME_SCRIPT stays a frozen single constant, byte-identical on / and /es', async () => {
     const { app, db } = await webServer();
     const grabScript = (body: string) => {
       const start = body.indexOf('<script>const sample=');
@@ -317,7 +324,7 @@ describe('web.locales — route-level integration (Part 2)', () => {
       return body.slice(start, end);
     };
     const esScript = grabScript((await app.inject({ method: 'GET', url: '/' })).body);
-    const enScript = grabScript((await app.inject({ method: 'GET', url: '/en' })).body);
+    const enScript = grabScript((await app.inject({ method: 'GET', url: '/es' })).body);
     expect(esScript).toContain("fetch('/v1/demo/request?source=homepage");
     expect(enScript).toBe(esScript);
     await app.close();

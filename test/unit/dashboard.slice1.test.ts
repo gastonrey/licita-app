@@ -1,4 +1,4 @@
-// Behavioral tests for Slice 1 of the Relicita Operator Dashboard redesign:
+// Behavioral tests for Slice 1 of the EU Tenders AI Operator Dashboard redesign:
 // - 4 unlocked hidden datasets (web_traffic, caq_by_channel, revenue_new_vs_repeat, data_null_rates)
 // - Anomaly Inspector slide-over drawer (?inspect=, root-cause diagnosis, Esc close)
 // - ⌘K command palette (keyboard open, filter, navigate)

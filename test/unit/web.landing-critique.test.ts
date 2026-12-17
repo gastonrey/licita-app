@@ -30,7 +30,7 @@ function sectionOrder(html: string): string[] {
 
 describe('landing critique fixes — homepage contracts', () => {
   it('uses eutendersai.com contact email and never appends it to form errors', async () => {
-    for (const url of ['/', '/en']) {
+    for (const url of ['/', '/es']) {
       const res = await get(url);
       expect(res.body).toContain('hola@eutendersai.com');
       expect(res.body).not.toContain('eutendersai@gmail.com');
@@ -50,16 +50,16 @@ describe('landing critique fixes — homepage contracts', () => {
   });
 
   it('paints honest hero copy, audience eyebrow, and caption under CTAs', async () => {
-    const es = await get('/');
-    const en = await get('/en');
+    const es = await get('/es');
+    const en = await get('/');
     expect(es.body).toContain('Prepara la relicitación antes de que salga el anuncio');
     expect(es.body).not.toContain('ya sabes cuál va a ser');
     expect(en.body).toContain('Prepare for re-tender before the notice is published');
     expect(en.body).not.toContain('you already know which one it will be');
 
     for (const [url, eyebrow, caption] of [
-      ['/', 'Pymes de software y ciberseguridad', 'Sin tarjeta'],
-      ['/en', 'IT and cybersecurity SMEs', 'No card'],
+      ['/es', 'Pymes europeas de software, IT y ciberseguridad', 'Sin tarjeta'],
+      ['/', 'European software, IT and cyber SMEs', 'No card'],
     ] as const) {
       const res = await get(url);
       const dom = new JSDOM(res.body);
@@ -72,7 +72,7 @@ describe('landing critique fixes — homepage contracts', () => {
   });
 
   it('orders sections as proof → workflow → evidence → plans → signup → FAQ with API as a one-liner', async () => {
-    for (const url of ['/', '/en']) {
+    for (const url of ['/', '/es']) {
       const res = await get(url);
       const html = res.body;
       const renov = html.indexOf('id="renovaciones"');
@@ -95,7 +95,7 @@ describe('landing critique fixes — homepage contracts', () => {
   });
 
   it('renders a dignified renewal empty state with historical TED provenance and no SSR No-consta row', async () => {
-    const es = await get('/');
+    const es = await get('/es');
     expect(es.body).toMatch(/618052-2024|TED:NOTICE:618052-2024/);
     expect(es.body).toContain('ted.europa.eu');
     expect(es.body).toMatch(/históric|ejemplo etiquetado|labeled historical|historical example/i);
@@ -111,8 +111,8 @@ describe('landing critique fixes — homepage contracts', () => {
   });
 
   it('renames plans heading and signup submit; strips CRM lead clause from primary signup body', async () => {
-    const es = await get('/');
-    const en = await get('/en');
+    const es = await get('/es');
+    const en = await get('/');
     expect(es.body).toContain('Planes');
     expect(es.body).toContain('Recibir mi radar semanal');
     const esAlta = es.body.slice(es.body.indexOf('id="alta"'), es.body.indexOf('band-faq'));
@@ -124,7 +124,7 @@ describe('landing critique fixes — homepage contracts', () => {
   });
 
   it('exposes mobile alta CTA in the nav menu and a post-hero sticky CTA', async () => {
-    for (const url of ['/', '/en']) {
+    for (const url of ['/', '/es']) {
       const res = await get(url);
       const dom = new JSDOM(res.body);
       const nav = dom.window.document.querySelector('#primary-nav');
@@ -138,8 +138,8 @@ describe('landing critique fixes — homepage contracts', () => {
   });
 
   it('translates hero diagram labels and avoids raw framework_expiry token in SVG', async () => {
-    const es = await get('/');
-    const en = await get('/en');
+    const es = await get('/es');
+    const en = await get('/');
     expect(es.body).toContain('Fin de acuerdo marco');
     const esHero = es.body.match(/<figure class="hero-visual">[\s\S]*?<\/figure>/)?.[0] ?? '';
     expect(esHero).not.toContain('framework_expiry');

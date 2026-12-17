@@ -126,16 +126,16 @@ describe('customer radar helpers', () => {
       radarUrl: 'https://eutendersai.com/radar',
       unsubscribeUrl: 'https://eutendersai.com/radar/baja?token=abc',
     });
-    expect(customerRadarSubject(1)).toBe('Relicita: 1 renovación de software e IT');
+    expect(customerRadarSubject(1)).toBe('EU Tenders AI: 1 software and IT renewal');
     expect(html).toContain('Ayuntamiento de Test');
-    expect(html).toContain('120.000');
+    expect(html).toContain('120,000');
     expect(html).toContain('€');
-    expect(html).toContain('Fuente: TED');
-    expect(html).toContain('Confianza: Baja · estimación');
-    expect(html).toContain('Fecha estimada de renovación');
+    expect(html).toContain('Source: TED');
+    expect(html).toContain('Confidence: Low · estimate');
+    expect(html).toContain('Estimated renewal date');
     expect(html).toContain('https://eutendersai.com/radar');
     expect(html).toContain('https://eutendersai.com/radar/baja?token=abc');
-    expect(html).toContain('date de baja');
+    expect(html).toContain('unsubscribe');
     expect(html).not.toContain('no está activado');
     expect(html).not.toContain('/null');
     expect(html).not.toContain('href="null"');
@@ -170,8 +170,8 @@ describe('customer radar helpers', () => {
       radarUrl: 'https://eutendersai.com/radar',
       unsubscribeUrl: 'https://eutendersai.com/radar/baja?token=abc',
     });
-    expect(html).toContain('Abrir la fuente');
-    expect(html.match(/Abrir la fuente/g)).toHaveLength(1);
+    expect(html).toContain('Open the source');
+    expect(html.match(/Open the source/g)).toHaveLength(1);
     expect(html).toContain('https://ted.europa.eu/udl?uri=TED:NOTICE:111-2026:TEXT:EN:HTML');
     expect(html).not.toContain('/null');
     expect(html).not.toContain('href="null"');
@@ -194,7 +194,7 @@ describe('sendCustomerRadarDigest', () => {
       db,
       log: log(),
       resendApiKey: 're_test',
-      from: 'Relicita <radar@example.com>',
+      from: 'EU Tenders AI <radar@example.com>',
       baseUrl: 'https://eutendersai.com',
       operatorKey: SECRET,
       now,
@@ -216,28 +216,28 @@ describe('sendCustomerRadarDigest', () => {
     const all = sent.find((message) => message.to === 'all@b.com');
     expect(all?.html).toContain('Ayuntamiento de Test');
     expect(all?.html).toContain('Licencias de software');
-    expect(all?.html).toContain('Fuente: TED');
-    expect(all?.html).toContain('Fuente: PLACSP');
+    expect(all?.html).toContain('Source: TED');
+    expect(all?.html).toContain('Source: PLACSP');
     expect(all?.html).toContain('https://ted.europa.eu/udl?uri=TED:NOTICE:111-2026:TEXT:EN:HTML');
     expect(all?.html).not.toContain('TED:NOTICE:333-2026');
     expect(all?.html).not.toContain('/null');
-    expect(all?.html).toContain('No consta');
+    expect(all?.html).toContain('Not reported');
     expect(all?.html.match(/<li /g)?.length).toBe(2);
 
     const only = sent.find((message) => message.to === 'only72@b.com');
     expect(only?.html).toContain('Mantenimiento ciber');
     expect(only?.html).not.toContain('Licencias de software');
-    expect(only?.subject).toBe('Relicita: 1 renovación de software e IT');
+    expect(only?.subject).toBe('EU Tenders AI: 1 software and IT renewal');
 
     const empty = sent.find((message) => message.to === 'none@b.com');
-    expect(empty?.html).toContain('no hay renovaciones');
-    expect(empty?.subject).toBe('Relicita: sin renovaciones de software e IT esta semana');
+    expect(empty?.html).toContain('No software or IT service renewals');
+    expect(empty?.subject).toBe('EU Tenders AI: no software and IT renewals this week');
 
     const second = await sendCustomerRadarDigest({
       db,
       log: log(),
       resendApiKey: 're_test',
-      from: 'Relicita <radar@example.com>',
+      from: 'EU Tenders AI <radar@example.com>',
       baseUrl: 'https://eutendersai.com',
       operatorKey: SECRET,
       now,
@@ -257,7 +257,7 @@ describe('sendCustomerRadarDigest', () => {
       db,
       log: log(),
       resendApiKey: 're_test',
-      from: 'Relicita <radar@example.com>',
+      from: 'EU Tenders AI <radar@example.com>',
       baseUrl: 'https://eutendersai.com',
       operatorKey: SECRET,
       now,
@@ -288,7 +288,7 @@ describe('sendCustomerRadarDigest', () => {
       db,
       log: log(),
       resendApiKey: '',
-      from: 'Relicita <radar@example.com>',
+      from: 'EU Tenders AI <radar@example.com>',
       baseUrl: 'https://eutendersai.com',
       operatorKey: SECRET,
       now: new Date('2026-10-25T12:00:00Z'),
@@ -318,7 +318,7 @@ describe('sendCustomerRadarDigest', () => {
       db,
       log: log(),
       resendApiKey: 're_test_customer_radar',
-      from: 'Relicita <radar@example.com>',
+      from: 'EU Tenders AI <radar@example.com>',
       baseUrl: 'https://eutendersai.com',
       operatorKey: SECRET,
       now: new Date('2026-10-25T12:00:00Z'),
@@ -350,19 +350,19 @@ describe('customer radar HTTP', () => {
     const config = makeTestConfig({
       operatorKey: SECRET,
       resendApiKey: 're_test_customer_radar',
-      digestFromEmail: 'Relicita <radar@example.com>',
+      digestFromEmail: 'EU Tenders AI <radar@example.com>',
       baseUrl: 'https://eutendersai.com',
     });
     const app = await buildServer(config, db);
     const token = unsubscribeToken('all@b.com', SECRET);
     const bad = await app.inject({ method: 'GET', url: '/radar/baja?token=nope' });
     expect(bad.statusCode).toBe(400);
-    expect(bad.body).toContain('Enlace no válido');
+    expect(bad.body).toContain('Invalid link');
 
     const ok = await app.inject({ method: 'GET', url: `/radar/baja?token=${encodeURIComponent(token)}` });
     expect(ok.statusCode).toBe(200);
     expect(ok.headers['content-type']).toContain('text/html');
-    expect(ok.body).toContain('Baja hecha');
+    expect(ok.body).toContain('Unsubscribed');
     const stored = await db.query(`SELECT unsubscribed_at FROM demo_requests WHERE email = 'all@b.com'`);
     expect(stored.rows[0].unsubscribed_at).toBeTruthy();
 

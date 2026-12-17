@@ -2,9 +2,10 @@
 
 [![M8ven Score](https://m8ven.ai/badge/mcp/gastonrey-licita-app-1d0qfs)](https://m8ven.ai/mcp/gastonrey-licita-app-1d0qfs)
 
-Agent-native procurement intelligence API for the Spanish public sector
-(IT / software / cybersecurity vertical, CPV 72*/48*), built from TED
-(Tenders Electronic Daily) award notices.
+Agent-native procurement intelligence API for European software, IT and
+cybersecurity SMEs (CPV 72*/48*). TED (Tenders Electronic Daily) is the
+primary EU source. The live harvest currently indexes TED buyers in Spain.
+PLACSP is an optional Spanish national source when enabled.
 
 An external AI agent can — with **no human operator and no prior knowledge** —
 discover the service (`GET /llms.txt`), understand it (`/openapi.json`,
@@ -40,13 +41,13 @@ Client config snippet for the live instance:
 
 ## Distribution &amp; contact
 
-Relicita is listed in MCP registries and directories for agent and human discovery:
+EU Tenders AI is listed in MCP registries and directories for agent and human discovery:
 
 - **MCP registry manifest:** [`server.json`](./server.json) — streamable-HTTP at `https://api.eutendersai.com/mcp`.
 - **Static server card:** `/.well-known/mcp/server-card.json` (identity, streamable-HTTP URL, all 11 tool schemas).
 - **Glama:** [glama.json](./glama.json) + [Glama server](https://glama.ai/mcp/servers) (badge).
-- **mcp.so:** [Relicita on mcp.so](https://mcp.so).
-- **x402 Bazaar:** paid 402s carry `extensions.bazaar`, so x402 facilitators catalog Relicita automatically. The Bazaar `serviceName` stays `Licita` so an existing catalog entry keeps the same id.
+- **mcp.so:** [EU Tenders AI on mcp.so](https://mcp.so).
+- **x402 Bazaar:** paid 402s carry `extensions.bazaar`, so x402 facilitators catalog EU Tenders AI automatically. The Bazaar `serviceName` stays `Licita` so an existing catalog entry keeps the same id.
 
 For a project, white-label data deal or prepaid plan, contact `eutendersai@gmail.com`.
 
