@@ -62,6 +62,15 @@ describe('pure signal helpers', () => {
     expect(toIsoDate(new Date(2026, 6, 1))).toBe('2026-07-01'); // local midnight
     expect(toIsoDate(null)).toBeNull();
   });
+
+  it('toIsoDate rejects implausible upstream years instead of shortening them', () => {
+    // PLACSP carries typos like 0026-10-27; Date.getUTCFullYear() returns 26.
+    const typo = new Date(0);
+    typo.setUTCFullYear(26, 9, 27);
+    typo.setUTCHours(0, 0, 0, 0);
+    expect(toIsoDate(typo)).toBeNull();
+    expect(toIsoDate('0026-10-27')).toBeNull();
+  });
 });
 
 describe('contractSignals', () => {
@@ -207,6 +216,18 @@ describe('recurrenceSignals', () => {
     expect(s[0].window_end).toBe(windowEnd);
   });
 
+  it('ignores malformed award dates instead of throwing', () => {
+    const s = recurrenceSignals([
+      mk('26-10-27', 'bad1'),
+      mk('26-11-27', 'bad2'),
+      mk('2025-01-01', 'ok1'),
+      mk('2026-01-01', 'ok2'),
+    ]);
+    expect(s).toHaveLength(1);
+    expect(s[0].basis.evidence_count).toBe(2);
+    expect(s[0].basis.award_refs).toEqual(['ok1', 'ok2']);
+  });
+
   it('recurrence basis exposes the full dated evidence trail', () => {
     const s = recurrenceSignals([
       mk('2023-01-01', 'a'),
@@ -346,6 +367,36 @@ describe('recomputeSignals on pg-mem', () => {
     expect((await db.query('SELECT count(*)::int n FROM forecast_signals')).rows[0]).toEqual({
       n: 3,
     });
+  });
+
+  it('skips contracts/awards with malformed upstream years without throwing or losing signals', async () => {
+    const db = await makeTestDb();
+    await seed(db);
+    // Two PLACSP awards carrying the live-feed typo year 0026 for buyer 2.
+    await db.query(
+      `INSERT INTO buyers(id, source_id, source_ref, name, name_norm, country)
+       VALUES (2, 1, 'b2|ESP', 'Buyer Two', 'b2', 'ESP')`,
+    );
+    for (const [id, src, date] of [
+      [10, 't10', '0026-10-27'],
+      [11, 't11', '0026-11-27'],
+    ] as Array<[number, string, string]>) {
+      await db.query(
+        `INSERT INTO tenders(id, source_id, source_ref, buyer_id, cpv_main, cpv_all)
+         VALUES ($1, 1, $2, 2, '72200000', ARRAY['72200000'])`,
+        [id, src],
+      );
+      await db.query(
+        `INSERT INTO awards(id, tender_id, source_ref, award_date, winner_company_id)
+         VALUES ($1, $1, $2, $3, 1)`,
+        [id, src, date],
+      );
+    }
+    const res = await recomputeSignals(db);
+    expect(res.total).toBe(3);
+    expect(res.byType.recurrence).toBe(1);
+    const count = (await db.query('SELECT count(*)::int n FROM forecast_signals')).rows[0] as { n: number };
+    expect(count.n).toBe(3);
   });
 
   it('excludes a contract marked dup_of from expiry signals and from recurrence evidence', async () => {

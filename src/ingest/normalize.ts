@@ -101,11 +101,17 @@ export function allLangValues(v: unknown): string[] {
 export function isoDate(v: unknown): string | null {
   const s = typeof v === 'string' ? v : null;
   if (!s) return null;
-  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
-  const c = s.match(/^(\d{4})(\d{2})(\d{2})/);
-  if (c) return `${c[1]}-${c[2]}-${c[3]}`;
-  return null;
+  const raw = s.match(/^(\d{4})-(\d{2})-(\d{2})/) ?? s.match(/^(\d{4})(\d{2})(\d{2})/);
+  if (!raw) return null;
+  const y = Number(raw[1]);
+  const m = Number(raw[2]);
+  const d = Number(raw[3]);
+  // Reject upstream typos (e.g. PLACSP's live 0026-10-27) and impossible
+  // calendar dates instead of storing garbage that breaks date math later.
+  if (y < 1900 || y > 2999) return null;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+  return `${raw[1]}-${raw[2]}-${raw[3]}`;
 }
 
 export function num(v: unknown): number | null {
