@@ -65,6 +65,7 @@ describe('forms, inputs, selects, buttons, and radar control row — UX/UI contr
 
       const form = doc.querySelector('form#radar-filters.radar-filters');
       expect(form, `${url} radar filters form`).not.toBeNull();
+      expect((form!.querySelector('select[name="cpv"]') as HTMLSelectElement).value, `${url} default CPV`).toBe('72');
       const fields = form!.querySelectorAll(':scope > label.filter-field');
       expect(fields.length, `${url} 4 labeled filter fields`).toBe(4);
       expect(form!.querySelector(':scope > button.btn[type="submit"]'), `${url} submit button`).not.toBeNull();
@@ -84,6 +85,7 @@ describe('forms, inputs, selects, buttons, and radar control row — UX/UI contr
       expect(signup, `${url} signup form`).not.toBeNull();
       expect(signup!.querySelector('.form-field input[type="email"]'), `${url} email field`).not.toBeNull();
       expect(signup!.querySelector('.form-row-split select[name="cpv"]'), `${url} split CPV select`).not.toBeNull();
+      expect((signup!.querySelector('.form-row-split select[name="cpv"]') as HTMLSelectElement).value, `${url} default CPV`).toBe('72');
       expect(signup!.querySelector('.form-row-split select[name="region"]'), `${url} split region select`).not.toBeNull();
       expect(doc.querySelector('#alta .cta-form-shell'), `${url} cta-form-shell`).not.toBeNull();
       dom.window.close();
@@ -149,6 +151,34 @@ describe('forms, inputs, selects, buttons, and radar control row — UX/UI contr
     expect(homeSuccess).toContain('Francia');
     expect(homeSuccess).not.toContain('{');
     homeDom.window.close();
+  });
+
+  it('loads the radar preview with CPV 72 by default when no query is present', async () => {
+    const radar = await get('/radar');
+    let requested = '';
+    const dom = new JSDOM(radar.body, {
+      url: 'http://localhost/radar',
+      runScripts: 'dangerously',
+      pretendToBeVisual: true,
+      beforeParse(window) {
+        (window as unknown as { fetch: unknown }).fetch = async (url: string) => {
+          requested = String(url);
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              data: { renewals: { rows: [], shown: 0, total: 0 }, opportunities: { rows: [], shown: 0, total: 0 } },
+            }),
+          };
+        };
+      },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(requested).toContain('/v1/radar/preview?');
+    expect(requested).toContain('cpv=72');
+    expect(requested).toContain('window_months=12');
+    expect((dom.window.document.querySelector('#radar-filters select[name="cpv"]') as HTMLSelectElement).value).toBe('72');
+    dom.window.close();
   });
 
   it('styles pricing interval toggles as a non-wrapping structured segmented control and prevents numeric table wrap', async () => {

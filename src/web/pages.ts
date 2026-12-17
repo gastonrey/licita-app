@@ -598,7 +598,7 @@ function signupForm(
 <label for="${prefix}-cpv">${t(l, 'home.signupExtra.cpvLabel')}</label>
 <select id="${prefix}-cpv" name="cpv">
 <option value="">${t(l, 'home.signupExtra.cpvBoth')}</option>
-<option value="72">${t(l, 'home.signupExtra.cpvIt')}</option>
+<option value="72" selected>${t(l, 'home.signupExtra.cpvIt')}</option>
 <option value="48">${t(l, 'home.signupExtra.cpvSoftware')}</option>
 </select>
 </div>
@@ -1947,7 +1947,7 @@ function radarPage(config: AppConfig, locale: LocaleCode): string {
 <label class="filter-field">${t(l, 'radarPage.cpvLabel')}
 <select name="cpv">
 <option value="">${t(l, 'home.signupExtra.cpvBoth')}</option>
-<option value="72">${t(l, 'home.signupExtra.cpvIt')}</option>
+<option value="72" selected>${t(l, 'home.signupExtra.cpvIt')}</option>
 <option value="48">${t(l, 'home.signupExtra.cpvSoftware')}</option>
 </select></label>
 <label class="filter-field">${t(l, 'radarPage.windowLabel')}
