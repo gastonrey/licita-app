@@ -169,7 +169,7 @@ const TOOLS: Record<string, ToolDef> = {
   search_tenders: {
     endpointKey: 'GET /v1/search',
     description:
-      'Search live Spanish-focused public-sector IT/software/cyber procurement (TED buyer-country=ES and PLACSP; other EU member states are not indexed as standalone coverage yet): awards, tenders and contracts. Filters: q (full-text), cpv (prefix), buyer, company, region (NUTS place-of-performance, not buyer country — a code like "DE" matches contracts executed in Germany), from/to (YYYY-MM-DD), type=award|tender|contract. Returns compact rows with ids for the other tools.',
+      'Search live EU-wide public-sector IT/software/cyber procurement (TED award notices for all buyer countries plus PLACSP Spain): awards, tenders and contracts. Omit region (and buyer/company filters) to search all Europe in one shot. Filters: q (full-text), cpv (prefix), buyer, company, region (NUTS place-of-performance, not buyer country), from/to (YYYY-MM-DD), type=award|tender|contract. Returns compact rows with ids for the other tools.',
     hints: { readOnly: true, destructive: false, idempotent: true, openWorld: true },
     schema: {
       q: z.string().min(1).max(200).optional(),
@@ -180,7 +180,7 @@ const TOOLS: Record<string, ToolDef> = {
         .string()
         .optional()
         .describe(
-          'NUTS place-of-performance code or prefix, e.g. "ES61"; filters execution location, not buyer country (e.g. "DE" matches contracts executed in Germany)',
+          'NUTS place-of-performance code or prefix, e.g. "ES61"; filters execution location, not buyer country. Omit region to search all Europe in one shot.',
         ),
       from: z.string().optional().describe('YYYY-MM-DD'),
       to: z.string().optional().describe('YYYY-MM-DD'),
@@ -623,8 +623,9 @@ export function buildMcpServer(
     { name: 'licita', version: '0.1.0' },
     {
       instructions:
-        'Live coverage is Spanish-focused (TED buyer-country=ES plus PLACSP); other EU member states are not indexed as standalone coverage yet. ' +
-        'region filters place-of-performance NUTS, not buyer country (e.g. "DE" matches contracts executed in Germany). ' +
+        'Live coverage: EU-wide TED award notices (all buyer countries) plus Spanish PLACSP. ' +
+        'To find tenders across all Europe in one shot, call search_tenders without region (e.g. cpv="72", type="tender"). ' +
+        'region filters place-of-performance NUTS, not buyer country. ' +
         'Spanish public procurement intelligence (IT/software/cyber CPV 72*/48*). ' +
         'Most tools are paid per call from a prepaid credit balance. If a tool returns {"payment_required": true, ...}, ' +
         'follow its how_to_pay steps: buy a credit pack with card through Creem (billing_purchase_credits or POST ' +

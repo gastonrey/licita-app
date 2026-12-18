@@ -577,7 +577,12 @@ function signupForm(
     : t(l, 'home.ctaDemo.successDetail', { email: '{email}', cpv: '{cpv}', date: '{date}' });
   const successOutsideTemplate = isPlanInterest
     ? ''
-    : t(l, 'home.signupExtra.successOutside', { email: '{email}', region: '{region}' });
+    : t(l, 'home.signupExtra.successOutside', {
+        email: '{email}',
+        cpv: '{cpv}',
+        date: '{date}',
+        region: '{region}',
+      });
   return `<form id="${opts.id}" class="cta-form signup-form" method="post" action="/v1/demo/request"${extra}${checkoutAttr}
  data-pending="${escapeAttr(t(l, 'home.signupExtra.pending'))}"
  data-success="${escapeAttr(successTemplate)}"
@@ -688,7 +693,7 @@ function heroHorizonSvg(locale: LocaleCode): string {
 
   <polyline points="424,244 550,244 570,196" stroke="#0B5FFF" stroke-opacity="0.42" stroke-width="1" stroke-dasharray="3 3" fill="none"/>
   <text class="hero-svg-label" x="576" y="188" fill="#0B1324" font-family="'Azeret Mono', ui-monospace, monospace" font-size="13" font-weight="600">CPV 48 · TED</text>
-  <text class="hero-svg-label" x="576" y="205" fill="#475569" font-family="'Azeret Mono', ui-monospace, monospace" font-size="12">${l === 'es' ? 'Índice de España' : 'Spain index'}</text>
+  <text class="hero-svg-label" x="576" y="205" fill="#475569" font-family="'Azeret Mono', ui-monospace, monospace" font-size="12">${l === 'es' ? 'Índice UE' : 'EU index'}</text>
 
   <text class="hero-svg-label" x="48" y="38" fill="#475569" font-family="'Azeret Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" letter-spacing="0.04em">${windowLabel}</text>
 
@@ -706,7 +711,7 @@ function heroHorizonSvg(locale: LocaleCode): string {
 </svg>
 <ul class="hero-visual-legend" aria-hidden="true">
   <li><strong>CPV 72 · TED</strong> — ${escapeXml(t(l, 'home.heroVisual.frameworkLabel'))}</li>
-  <li><strong>CPV 48 · TED</strong> — ${l === 'es' ? 'Índice de España' : 'Spain index'}</li>
+  <li><strong>CPV 48 · TED</strong> — ${l === 'es' ? 'Índice UE' : 'EU index'}</li>
   <li>${escapeXml(t(l, 'home.heroVisual.axisWindow'))} → ${escapeXml(t(l, 'home.heroVisual.axisTender'))}</li>
 </ul>
 </figure>`;
@@ -1025,7 +1030,7 @@ ${priceTable(config, 'en')}
 <p class="muted"><code>GET /v1/stats</code> additionally requires header
 <code>x-operator-key</code>. Common query params: <code>page</code>, <code>size</code> (≤100),
 <code>cpv</code> (prefix), <code>region</code> (NUTS place-of-performance), <code>from</code>/<code>to</code> (YYYY-MM-DD).</p>
-<p><strong>Live coverage</strong> — Spanish-focused index (TED buyer-country=ES and PLACSP); other EU member states are not indexed as standalone coverage yet. The <code>region</code> filter uses <code>place-of-performance</code> NUTS (execution location), not buyer country: a code like <code>DE</code> matches contracts executed in Germany.</p>
+<p><strong>Live coverage</strong> — EU-wide TED award notices (all buyer countries) plus PLACSP Spain. Omit <code>region</code> (and buyer/company filters) to search all Europe in one shot. The <code>region</code> filter uses <code>place-of-performance</code> NUTS (execution location), not buyer country: a code like <code>DE</code> matches contracts executed in Germany.</p>
 
 <h2>MCP</h2>
 <p>Streamable-HTTP MCP server at <code>POST /mcp</code> (transport is free; tools are
@@ -1217,9 +1222,11 @@ EU Tenders AI (machine id: licita) answers the questions an agent needs to act o
 renewal/re-tender signals, company opportunities and active buyer activity. It sells decisions and
 intelligence, not raw data: every finding carries evidence, a confidence label (low|medium|high) and
 provenance (source + source_ref + upstream url). TED (Tenders Electronic Daily) is the primary EU source
-(live, default). The TED harvest currently keeps buyer-country Spain. PLACSP is an optional Spanish
-national source when PLACSP ingestion is enabled. Nulls are never fabricated. This service does not
-claim coverage of every EU member state.
+(live, default) with EU-wide award notices for all buyer countries. PLACSP is an optional Spanish
+national source when PLACSP ingestion is enabled. To find tenders across all Europe in one shot, omit
+region (and buyer/company filters) on search_tenders or GET /v1/search; region filters
+place-of-performance NUTS (execution location), not buyer country. Nulls are never fabricated and
+coverage counts come from the live index.
 
 ## Try it — POST /v1/research (paid from prepaid credits; current mode: ${config.paymentsMode})
 POST /v1/research  {"query": "health sector IT services", "limit": 5}
@@ -1241,9 +1248,10 @@ last 90 days: >=2 types → high, 1 → medium, else low. Deterministic over the
 ${lines}
 - Common params: q (full-text), cpv (prefix), buyer, company, region (NUTS place-of-performance),
   from/to (YYYY-MM-DD), type=award|tender|contract, page, size (<=100)
-- Live coverage is Spanish-focused (TED buyer-country=ES and PLACSP); other EU member states are
-  not indexed as standalone coverage yet. region filters place-of-performance NUTS (execution location), not buyer country:
-  e.g. DE matches contracts executed in Germany.
+- All Europe in one shot: omit region (and buyer/company) on GET /v1/search or search_tenders;
+  e.g. {"cpv":"72","type":"tender"} covers EU-wide TED buyer countries plus PLACSP Spain in one call.
+- region filters place-of-performance NUTS (execution location), not buyer country: e.g. DE matches
+  contracts executed in Germany.
 - GET /v1/demo is a free labeled sample (recent tender + renewal signal) — validate before paying.
 - GET /v1/stats additionally requires header x-operator-key (operator only)
 
@@ -1344,6 +1352,13 @@ answer engines. Prefer /llms.txt for payment, MCP tools, and response-envelope c
 - ${absoluteUrl(config.baseUrl, '/data/eu')} — TED
 - ${absoluteUrl(config.baseUrl, '/data/spain')} — PLACSP when enabled
 
+## Coverage and all-Europe search
+- Live coverage is EU-wide TED award notices (all buyer countries) plus PLACSP Spain.
+- To find tenders across all Europe in one shot, omit region (and buyer/company filters) on
+  search_tenders or GET /v1/search (e.g. cpv=72&type=tender in a single call).
+- region filters place-of-performance NUTS (execution location), not buyer country: DE matches
+  contracts executed in Germany.
+
 ## Machine contracts
 - ${absoluteUrl(config.baseUrl, '/openapi.json')}
 - ${absoluteUrl(config.baseUrl, '/v1/pricing')}
@@ -1431,7 +1446,7 @@ const SERVER_CARD_TOOLS: Array<{
   {
     name: 'search_tenders',
     description:
-      'Search live Spanish-focused public-sector IT/software/cyber procurement (TED buyer-country=ES and PLACSP; other EU member states are not indexed as standalone coverage yet): awards, tenders and contracts. Filters: q (full-text), cpv (prefix), buyer, company, region (NUTS place-of-performance, not buyer country — a code like "DE" matches contracts executed in Germany), from/to (YYYY-MM-DD), type=award|tender|contract. Returns compact rows with ids for the other tools.',
+      'Search live EU-wide public-sector IT/software/cyber procurement (TED award notices for all buyer countries plus PLACSP Spain): awards, tenders and contracts. Omit region (and buyer/company filters) to search all Europe in one shot. Filters: q (full-text), cpv (prefix), buyer, company, region (NUTS place-of-performance, not buyer country), from/to (YYYY-MM-DD), type=award|tender|contract. Returns compact rows with ids for the other tools.',
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     inputSchema: {
       type: 'object',
@@ -1443,7 +1458,7 @@ const SERVER_CARD_TOOLS: Array<{
         region: {
           type: 'string',
           description:
-            'NUTS place-of-performance code or prefix, e.g. "ES61"; filters execution location, not buyer country (e.g. "DE" matches contracts executed in Germany)',
+            'NUTS place-of-performance code or prefix, e.g. "ES61"; filters execution location, not buyer country. Omit region to search all Europe in one shot.',
         },
         from: { type: 'string', description: 'YYYY-MM-DD' },
         to: { type: 'string', description: 'YYYY-MM-DD' },
@@ -1765,7 +1780,7 @@ function serverCard(config: AppConfig): Record<string, unknown> {
     schemaVersion: '2025-12-11',
     name: 'licita',
     description:
-      'EU Tenders AI — public procurement intelligence for AI agents: TED as the primary EU source, renewal signals, company opportunities and buyer activity. The live index currently covers TED buyers in Spain. Pay per call from prepaid credits bought by card via Creem. Machine id: licita.',
+      'EU Tenders AI — public procurement intelligence for AI agents: EU-wide TED award notices plus PLACSP Spain, renewal signals, company opportunities and buyer activity. Omit region to search all Europe in one shot; region filters place-of-performance NUTS, not buyer country. Pay per call from prepaid credits bought by card via Creem. Machine id: licita.',
     url: absoluteUrl(config.apiBaseUrl ?? config.baseUrl, '/mcp'),
     transports: ['streamable-http'],
     tools: SERVER_CARD_TOOLS,

@@ -7,7 +7,7 @@ import { PUBLIC_PLAN_EUR } from '../domain/public-plans.js';
 import { href, t, type LocaleCode } from './i18n.js';
 
 export const SITE_DESCRIPTION =
-  'EU Tenders AI shows European software, IT and cyber SMEs which public contracts will be re-tendered. TED is the primary EU source. The live index currently covers TED buyers in Spain.';
+  'EU Tenders AI shows European software, IT and cyber SMEs which public contracts will be re-tendered. TED is the primary EU source. The live index covers EU-wide TED buyers plus Spain (PLACSP).';
 
 export const OG_IMAGE_PATH = '/og.png';
 export const OG_IMAGE_WIDTH = 1200;

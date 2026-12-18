@@ -29,12 +29,12 @@ export const en: Locale = {
   home: {
     title: 'Public software contracts before re-tender',
     metaDescription:
-      'Which public software, IT and cyber contracts will be re-tendered. TED is the primary EU source. The index currently covers TED buyers in Spain. Start free.',
+      'Which public software, IT and cyber contracts will be re-tendered. TED is the primary EU source; the live index covers the whole EU plus Spain. Start free.',
     heroEyebrow: 'European software, IT and cyber SMEs',
     heroEyebrowTag: 'Evidence, not a guess',
     heroTitle: 'Prepare for re\u2011tender before the notice is published',
     heroSubtitle:
-      'EU Tenders AI tells European software, IT and cyber SMEs which public contracts will be re-tendered, who holds them today and when to move. TED is the primary EU source. The live index currently covers TED buyers in Spain for software and IT (CPV 48 and 72).',
+      'EU Tenders AI tells European software, IT and cyber SMEs which public contracts will be re-tendered, who holds them today and when to move. TED is the primary EU source. The live index covers the whole EU (TED) and Spain (PLACSP) for software and IT (CPV 48 and 72).',
     heroCtas: { demo: 'Start free', sample: 'See the radar (sample)' },
     heroCaption:
       'Weekly email radar in about two minutes. No card. The table is a real sample of the index, not an illustration.',
@@ -109,11 +109,11 @@ export const en: Locale = {
       cpvSoftware: '48 — software packages',
       cpvBoth: '48 and 72',
       regionPlaceholder: 'ES61',
-      regionAny: 'Any region in the current index',
-      regionGroupSpain: 'Spain — current live index',
-      regionGroupEu: 'Rest of the EU — coverage interest',
-      regionNote: 'The live index currently covers Spain. Other EU countries are saved as coverage interest; we will write when signals are available there.',
-      successOutside: 'Done. We saved {email} as coverage interest for {region}. We will write when signals are available there.',
+      regionAny: 'Any region or country in the EU',
+      regionGroupSpain: 'Spain — regions',
+      regionGroupEu: 'Rest of the EU — countries',
+      regionNote: 'The live index covers the whole EU (TED) and Spain (PLACSP). Choose a region or country for your radar.',
+      successOutside: 'Done. We saved {email} for the weekly radar (CPV {cpv}, {region}). Next expected send: {date}.',
       pending: 'Saving your email…',
       error: 'Check the email and try again.',
       emailError: 'Enter a valid work email.',
@@ -208,7 +208,7 @@ export const en: Locale = {
     },
     coverage: {
       title: 'Coverage & methodology',
-      body: 'TED is the primary EU source. Coverage is strongest in the indexed IT, software and cyber vertical, and the live index currently covers TED buyers in Spain. See <a href="/data">source scope and methodology</a> for enabled sources, date ranges and last successful ingestion. Every finding carries a source reference and upstream link where known.',
+      body: 'TED is the primary EU source. Coverage is strongest in the indexed IT, software and cyber vertical, and the live index covers EU-wide TED buyers plus Spain (PLACSP). See <a href="/data">source scope and methodology</a> for enabled sources, date ranges and last successful ingestion. Every finding carries a source reference and upstream link where known.',
       dataLinks:
         '<a href="/data/spain">Spain (PLACSP)</a> · <a href="/data/eu">EU (TED)</a> · <a href="/data">Data overview</a> · <a href="/glossary">Glossary</a> · <a href="/guides/prioritize-public-it-renewals">How to prioritize IT renewals</a>',
     },
@@ -232,7 +232,7 @@ export const en: Locale = {
         tedVsPlacsp: {
           question: 'What is TED vs PLACSP?',
           answer:
-            '<strong>TED</strong> (Tenders Electronic Daily) is the primary EU award-notice source. EU Tenders AI indexes it by default. The live harvest currently keeps TED buyers in Spain. <strong>PLACSP</strong> is the optional Spanish national source, ingested when that source is enabled. Each row names its source and links upstream when the notice URL is known.',
+            '<strong>TED</strong> (Tenders Electronic Daily) is the primary EU award-notice source. EU Tenders AI indexes it by default with EU-wide coverage. <strong>PLACSP</strong> is the optional Spanish national source, ingested when that source is enabled. Each row names its source and links upstream when the notice URL is known.',
         },
         confidenceHonesty: {
           question: 'Is confidence a probability?',
@@ -274,14 +274,14 @@ export const en: Locale = {
       axisMid: '6 mo ahead',
       axisWindow: 'Focus window',
       axisTender: 'Notice published',
-      windowLabel: 'TED renewal horizon (Spain index)',
+      windowLabel: 'TED renewal horizon (EU index)',
       frameworkLabel: 'Framework end',
     },
     workflow: {
       kicker: 'Decision workflow',
       title: 'From signal to bid in three steps',
       intro:
-        'Skip raw portal noise. EU Tenders AI narrows public IT contracts down to the accounts worth preparing today. TED is the primary EU source; the live index currently covers TED buyers in Spain.',
+        'Skip raw portal noise. EU Tenders AI narrows public IT contracts down to the accounts worth preparing today. TED is the primary EU source; the live index covers EU-wide TED buyers plus Spain (PLACSP).',
       steps: [
         {
           num: '01',
@@ -385,10 +385,10 @@ export const en: Locale = {
       metaDescription:
         "What EU Tenders AI indexes from TED and PLACSP, how to validate it before paying, and where each row's provenance sits.",
       intro:
-        'TED is the primary EU source. What EU Tenders AI currently indexes, where it comes from, and how agents can validate it before paying. The live index currently covers TED buyers in Spain for software and IT. Counts are updated on ingestion — they are operational facts, not projections.',
+        'TED is the primary EU source. What EU Tenders AI currently indexes, where it comes from, and how agents can validate it before paying. The live index covers EU-wide TED buyers plus Spain (PLACSP) for software and IT. Counts are updated on ingestion — they are operational facts, not projections.',
       bullets: [
         '<strong>Current records and indexed ranges</strong> are returned from live source metadata; no fixed coverage claim is made.',
-        '<strong>TED</strong> (Tenders Electronic Daily) — the primary EU award-notice source, live by default. The harvest currently keeps TED buyers in Spain: <a href="/data/eu">TED data page</a>.',
+        '<strong>TED</strong> (Tenders Electronic Daily) — the primary EU award-notice source, live by default. The live harvest covers TED buyers EU-wide: <a href="/data/eu">TED data page</a>.',
         '<strong>PLACSP</strong> — optional Spanish national source (<code>2026/CONTRAT/…</code> refs) when PLACSP ingestion is enabled: <a href="/data/spain">Spain data page</a>.',
       ],
       detail: `
@@ -429,7 +429,7 @@ export const en: Locale = {
       intro:
         'EU public procurement award notices ingested from TED (Tenders Electronic Daily). Provenance links to the original notice (<code>ted.europa.eu/udl?uri=TED:NOTICE:…</code>).',
       bullets: [
-        '<strong>Coverage</strong> — TED award notices with publication number, buyer, winner, CPV, values and framework flags. The live harvest currently keeps TED buyers in Spain. This page does not claim coverage of every member state.',
+        '<strong>Coverage</strong> — TED award notices with publication number, buyer, winner, CPV, values and framework flags. The live harvest covers TED buyers EU-wide; operational counts live on <a href="/status">status</a> and <a href="/data">data</a>.',
         '<strong>Renewal signals</strong> — duration-expiry, framework-expiry and recurrence signals are derived from historical awards (deterministic heuristic, confidence low|medium|high).',
         '<strong>Query</strong> — <code>GET /v1/search</code>, <code>GET /v1/tenders/:id</code>, <code>POST /v1/research</code> (topic brief), <code>GET /v1/renewals</code>.',
       ],
@@ -494,7 +494,7 @@ export const en: Locale = {
       metaTitle: 'About this service',
       metaDescription:
         'EU Tenders AI helps European software, IT and cyber SMEs decide where to focus public procurement. Independent service, not an EU institution.',
-      body: `<p>EU Tenders AI helps European software, IT and cybersecurity SMEs decide which public contracts to prepare for before they are re-tendered. TED is the primary EU source. The live index currently covers TED buyers in Spain. PLACSP is an optional Spanish national source when that ingest is enabled.</p>
+      body: `<p>EU Tenders AI helps European software, IT and cybersecurity SMEs decide which public contracts to prepare for before they are re-tendered. TED is the primary EU source. The live index covers TED buyers EU-wide and PLACSP in Spain. PLACSP is an optional Spanish national source when that ingest is enabled.</p>
 <p>EU Tenders AI is an independent service and is not affiliated with the European Union or its institutions.</p>
 <p>Questions: <a href="mailto:{email}">{email}</a>.</p>`,
     },
@@ -598,7 +598,7 @@ export const en: Locale = {
   },
   jsonLd: {
     description:
-      'EU Tenders AI shows European software, IT and cyber SMEs which public contracts will be re-tendered. TED is the primary EU source. The live index currently covers TED buyers in Spain.',
+      'EU Tenders AI shows European software, IT and cyber SMEs which public contracts will be re-tendered. TED is the primary EU source. The live index covers TED buyers EU-wide and Spain (PLACSP).',
   },
   plans: {
     vat: 'Prices exclude VAT. Checkout adds 21% (€39 + VAT = €47.19).',

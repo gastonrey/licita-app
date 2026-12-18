@@ -124,13 +124,13 @@ describe('EU Tenders AI brand surfaces', () => {
     expect(aboutEs.body).not.toContain('Acerca de EU Tenders AI — EU Tenders AI');
   });
 
-  it('labels the home horizon as TED in the current Spain index, not a live PLACSP feed', async () => {
+  it('labels the home horizon as TED in the EU index, not a live PLACSP feed', async () => {
     const en = await page('/');
     const es = await page('/es');
-    expect(en.body).toContain('TED renewal horizon (Spain index)');
+    expect(en.body).toContain('TED renewal horizon (EU index)');
     expect(en.body).not.toContain('TED + PLACSP renewal horizon');
     expect(en.body).not.toContain('CPV 48</strong> — PLACSP');
-    expect(es.body).toContain('Horizonte TED (índice de España)');
+    expect(es.body).toContain('Horizonte TED (índice UE)');
     expect(es.body).not.toContain('Horizonte TED + PLACSP');
   });
 
@@ -149,13 +149,18 @@ describe('EU Tenders AI brand surfaces', () => {
     expect(parsed.description).not.toContain('Relicita');
   });
 
-  it('does not claim EU-wide TED coverage on the English homepage or data overview', async () => {
+  it('states EU-wide TED coverage and one-shot all-Europe search on homepage, data overview and llms docs', async () => {
     const home = await page('/');
     const data = await page('/data');
     const blob = `${home.body}\n${data.body}`;
-    expect(blob).not.toMatch(/all EU member|every EU country|EU-wide TED|covers the whole EU/i);
+    expect(blob).toMatch(/EU[- ]wide|whole EU/i);
     expect(blob).toMatch(/TED/);
-    expect(blob).toMatch(/Spanish TED|TED buyers in Spain|currently index/i);
+    expect(blob).not.toMatch(/covers TED buyers in Spain|keeps TED buyers in Spain|currently covers Spain/i);
+    const llms = (await page('/llms.txt')).body;
+    expect(llms).toMatch(/EU-wide|whole EU/i);
+    expect(llms).toMatch(/all Europe in one shot/i);
+    expect(llms).toMatch(/place-of-performance/i);
+    expect(llms).toMatch(/not buyer country/i);
   });
 
   it('defaults the mail From header to EU Tenders AI on eutendersai.com', () => {

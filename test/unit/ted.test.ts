@@ -17,11 +17,13 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 describe('buildQuery / windowStartYyyymmdd', () => {
-  it('builds the SPEC §8 expert query', () => {
-    expect(buildQuery('20240813')).toBe(
-      'buyer-country=ESP AND notice-type=can-standard ' +
+  it('builds the EU-wide expert query (all buyer countries, one harvest)', () => {
+    const query = buildQuery('20240813');
+    expect(query).toBe(
+      'notice-type=can-standard ' +
         'AND publication-date>=20240813 AND classification-cpv IN (72* 48*)',
     );
+    expect(query).not.toContain('buyer-country');
   });
 
   it('window = last N months', () => {
