@@ -561,14 +561,14 @@ function paths(): Record<string, unknown> {
         summary: 'Search awards, tenders and contracts',
         description: desc(
           'GET /v1/search',
-          'Full-text + structured search over the live Spanish-focused index (TED buyer-country=ES and PLACSP; other EU member states are not indexed as standalone coverage yet). q uses Postgres FTS (spanish) over tender title/description. Contract results omit a row already represented by another contract. region filters place-of-performance NUTS (execution location), not buyer country.',
+          'Full-text + structured search over the live EU-wide index (TED award notices for all buyer countries plus PLACSP Spain). Omit region (and buyer/company filters) to search all Europe in one shot. q uses Postgres FTS (spanish) over tender title/description. Contract results omit a row already represented by another contract. region filters place-of-performance NUTS (execution location), not buyer country.',
         ),
         parameters: [
           qParam('q', 'Full-text query (plainto_tsquery, spanish)', { type: 'string', maxLength: 200 }),
           cpvParam,
           qParam('buyer', 'Buyer name fragment (case/accent-insensitive)', { type: 'string', minLength: 2, maxLength: 200 }),
           qParam('company', 'Company name fragment (case/accent-insensitive)', { type: 'string', minLength: 2, maxLength: 200 }),
-          qParam('region', 'NUTS place-of-performance code or prefix, e.g. "ES61"; filters execution location, not buyer country (a code like "DE" matches contracts executed in Germany)', { type: 'string', pattern: '^[A-Za-z]{2}[A-Za-z0-9]{0,3}$' }),
+          qParam('region', 'NUTS place-of-performance code or prefix, e.g. "ES61"; filters execution location, not buyer country. Omit region to search all Europe in one shot', { type: 'string', pattern: '^[A-Za-z]{2}[A-Za-z0-9]{0,3}$' }),
           qParam('from', 'Start date, ISO YYYY-MM-DD (award_date / publication_date / start_date per type)', { type: 'string', format: 'date' }),
           qParam('to', 'End date, ISO YYYY-MM-DD', { type: 'string', format: 'date' }),
           qParam('type', 'Row kind to search', { type: 'string', enum: ['award', 'tender', 'contract'], default: 'award' }),
@@ -1261,7 +1261,7 @@ export function buildOpenApi(): Record<string, unknown> {
       title: 'EU Tenders AI',
       version: '0.1.0',
       description:
-        'Agent-native procurement intelligence API for European software, IT and cyber SMEs (TED as the primary EU source; the live index currently covers TED buyers in Spain; IT/software/cyber CPV vertical). ' +
+        'Agent-native procurement intelligence API for European software, IT and cyber SMEs (TED as the primary EU source with EU-wide award notices for all buyer countries; the live index also covers PLACSP Spain; IT/software/cyber CPV vertical). ' +
         'All data endpoints return the envelope { data, meta: { request_id, price_usd, paid, provenance[] } }. ' +
         'Errors return { error: { code, message, hint } }. Paid endpoints are paid from prepaid API credits: buy a $5/$10/$25 ' +
         'credit pack by card via POST /v1/creem/checkout (Creem Merchant of Record), receive your API key by email, and send ' +

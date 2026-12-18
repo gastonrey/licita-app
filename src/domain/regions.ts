@@ -1,6 +1,6 @@
-// Public signup geography options. Spain's autonomous communities are the
-// current live index coverage; other EU member states are accepted as coverage
-// interest until ingestion expands beyond Spain.
+// Public signup geography options. Live coverage is EU-wide TED award notices
+// (all buyer countries) plus Spain (PLACSP); Spanish communities and other EU
+// member-state country codes are all valid radar choices.
 
 export type SignupRegionGroup = 'spain' | 'eu';
 

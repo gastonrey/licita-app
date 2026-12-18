@@ -293,7 +293,7 @@ const SEARCH_INPUT_SCHEMA = {
     region: {
       type: 'string',
       description:
-        'NUTS place-of-performance code or prefix, e.g. "ES61"; filters execution location, not buyer country (e.g. "DE" matches contracts executed in Germany)',
+        'NUTS place-of-performance code or prefix, e.g. "ES61"; filters execution location, not buyer country. Omit region to search all Europe in one shot.',
     },
     from: { type: 'string', description: 'YYYY-MM-DD' },
     to: { type: 'string', description: 'YYYY-MM-DD' },
@@ -473,7 +473,7 @@ const PAID_MCP_TOOLS: PaidMcpTool[] = [
   {
     name: 'search_tenders',
     description:
-      'Search live Spanish-focused public-sector IT/software/cyber procurement (TED buyer-country=ES and PLACSP; other EU member states are not indexed as standalone coverage yet): awards, tenders and contracts. Filters: q (full-text), cpv (prefix), buyer, company, region (NUTS place-of-performance, not buyer country — a code like "DE" matches contracts executed in Germany), from/to (YYYY-MM-DD), type=award|tender|contract. Returns compact rows with ids for the other tools.',
+      'Search live EU-wide public-sector IT/software/cyber procurement (TED award notices for all buyer countries plus PLACSP Spain): awards, tenders and contracts. Omit region (and buyer/company filters) to search all Europe in one shot. Filters: q (full-text), cpv (prefix), buyer, company, region (NUTS place-of-performance, not buyer country), from/to (YYYY-MM-DD), type=award|tender|contract. Returns compact rows with ids for the other tools.',
     inputSchema: SEARCH_INPUT_SCHEMA,
     example: { q: 'cloud services', type: 'award', page: 1, size: 20 },
     output: OUTPUT_SEARCH,

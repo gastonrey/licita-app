@@ -175,8 +175,8 @@ describe('human homepage (English at /, Spanish at /es)', () => {
     expect(interest.body).toContain('El pago todavía no está activo en este entorno');
     expect(interest.body).toContain('te avisaremos cuando se abra el checkout de Radar');
     expect(interest.body).toContain('data-success="Listo. Guardamos tu interés en Radar. Te escribiremos a {email} cuando se abra el pago. No se ha pedido tarjeta."');
-    expect(interest.body).toContain('España — índice actual');
-    expect(interest.body).toContain('Resto de la UE — interés de cobertura');
+    expect(interest.body).toContain('España — comunidades');
+    expect(interest.body).toContain('Resto de la UE — países');
     expect(interest.body).toContain('value="FR"');
     expect(interest.body).toContain('Francia');
     expect(interest.body).toContain('data-success-outside=""');
@@ -203,10 +203,10 @@ describe('human homepage (English at /, Spanish at /es)', () => {
     expect(teamOff.body).toContain('href="/es/pricing?plan=team&amp;interval=monthly#alta"');
     expect(teamOff.body).toContain('Notify me when it opens');
     expect(teamOff.body).toContain('Paid checkout is not enabled on this deployment yet');
-    expect(teamOff.body).toContain('Rest of the EU — coverage interest');
+    expect(teamOff.body).toContain('Rest of the EU — countries');
     expect(teamOff.body).toContain('value="DE"');
     expect(teamOff.body).toContain('Germany');
-    expect(teamOff.body).toContain('The live index currently covers Spain');
+    expect(teamOff.body).toContain('The live index covers the whole EU (TED) and Spain (PLACSP)');
 
     const creemOff = await page('/es/pricing?plan=pro&interval=monthly', {
       creem: { enabled: false, apiKey: '', webhookSecret: '', productId: '', priceCents: 2900, plans },

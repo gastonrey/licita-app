@@ -2,7 +2,7 @@
 
 ## Product context
 
-EU Tenders AI is an agent-native public procurement intelligence product for professional teams. It indexes TED as the primary EU source and, when enabled, PLACSP as an optional Spanish national source, to expose evidence-backed intelligence about tenders, buyers, suppliers, opportunities, and renewal signals through REST and MCP. The live TED harvest currently keeps buyer-country Spain. The package name stays `licita-agent` and the MCP registry id stays `licita`. The public brand is EU Tenders AI.
+EU Tenders AI is an agent-native public procurement intelligence product for professional teams. It indexes TED as the primary EU source and, when enabled, PLACSP as an optional Spanish national source, to expose evidence-backed intelligence about tenders, buyers, suppliers, opportunities, and renewal signals through REST and MCP. The live TED harvest indexes EU-wide award notices for all buyer countries; PLACSP remains an optional Spanish national source. Omitting `region` searches all Europe in one shot; `region` filters place-of-performance NUTS, not buyer country. The package name stays `licita-agent` and the MCP registry id stays `licita`. The public brand is EU Tenders AI.
 
 Primary users:
 

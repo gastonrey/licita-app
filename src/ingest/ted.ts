@@ -95,10 +95,10 @@ export function windowStartYyyymmdd(months: number, now: Date = new Date()): str
   return `${y}${m}${day}`;
 }
 
-/** Expert query per SPEC §8: ES buyer, award notices, IT CPV divisions 72xx/48xx. */
+/** Expert query: EU-wide award notices (all buyer countries), IT CPV divisions 72xx/48xx. */
 export function buildQuery(sinceYyyymmdd: string): string {
   return (
-    `buyer-country=ESP AND notice-type=can-standard ` +
+    `notice-type=can-standard ` +
     `AND publication-date>=${sinceYyyymmdd} ` +
     `AND classification-cpv IN (72* 48*)`
   );

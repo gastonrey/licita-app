@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { notifyLeadAck, notifyNewLead } from '../../obs/notify.js';
 import { DEMO_REGION_CODE_SET } from '../../domain/regions.js';
 
-/** Supported signup-partner NUTS codes (Spanish communities + EU countries). */
+/** Supported signup radar NUTS codes (Spanish communities + EU countries). */
 const optionalRegion = z.preprocess((value) => {
   if (typeof value !== 'string') return value;
   const trimmed = value.trim();

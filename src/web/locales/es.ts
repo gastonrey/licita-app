@@ -32,12 +32,12 @@ export const es: Locale = {
   home: {
     title: 'Contratos públicos de software que se relicitan',
     metaDescription:
-      'Qué contratos públicos de software e IT se relicitan. TED es la fuente europea principal; el índice cubre ahora compradores TED en España. Empieza gratis.',
+      'Qué contratos públicos de software e IT se relicitan. TED es la fuente europea principal; el índice en vivo cubre toda la UE y España. Empieza gratis.',
     heroEyebrow: 'Pymes europeas de software, IT y ciberseguridad',
     heroEyebrowTag: 'Evidencia, no una suposición',
     heroTitle: 'Prepara la relicitación antes de que salga el anuncio',
     heroSubtitle:
-      'EU Tenders AI indica a las pymes europeas de software, IT y ciberseguridad qué contratos públicos se van a volver a licitar, quién los tiene hoy y cuándo moverte. TED es la fuente europea principal. El índice en vivo cubre ahora compradores TED en España para software e IT (CPV 48 y 72).',
+      'EU Tenders AI indica a las pymes europeas de software, IT y ciberseguridad qué contratos públicos se van a volver a licitar, quién los tiene hoy y cuándo moverte. TED es la fuente europea principal. El índice en vivo cubre toda la UE (TED) y España (PLACSP) para software e IT (CPV 48 y 72).',
     heroCtas: { demo: 'Empieza gratis', sample: 'Ver el radar (muestra)' },
     heroCaption:
       'Radar semanal por email en unos dos minutos. Sin tarjeta. La tabla es una muestra real del índice, no un ejemplo inventado.',
@@ -112,11 +112,11 @@ export const es: Locale = {
       cpvSoftware: '48 — paquetes de software',
       cpvBoth: '48 y 72',
       regionPlaceholder: 'ES61',
-      regionAny: 'Cualquier región del índice actual',
-      regionGroupSpain: 'España — índice actual',
-      regionGroupEu: 'Resto de la UE — interés de cobertura',
-      regionNote: 'El índice en vivo cubre ahora España. Otros países de la UE se guardan como interés de cobertura; te avisaremos cuando haya señales disponibles.',
-      successOutside: 'Listo. Guardamos {email} como interés de cobertura para {region}. Te avisaremos cuando haya señales disponibles.',
+      regionAny: 'Cualquier región o país de la UE',
+      regionGroupSpain: 'España — comunidades',
+      regionGroupEu: 'Resto de la UE — países',
+      regionNote: 'La cobertura en vivo incluye toda la UE (TED) y España (PLACSP). Elige una región o país para tu radar.',
+      successOutside: 'Listo. Guardamos {email} para el radar semanal (CPV {cpv}, {region}). Próximo envío previsto: {date}.',
       pending: 'Guardando el email…',
       error: 'Revisa el email e inténtalo de nuevo.',
       emailError: 'Introduce un email de trabajo válido.',
@@ -211,7 +211,7 @@ export const es: Locale = {
     },
     coverage: {
       title: 'Cobertura y metodología',
-      body: 'TED es la fuente europea principal. La cobertura es más fuerte en las verticales indexadas de IT, software y ciber, y el índice actual cubre compradores TED en España. Consulta <a href="/es/data">el alcance de fuentes y la metodología</a> para ver las fuentes activadas, los rangos de fechas y la última ingesta con éxito. Cada hallazgo lleva una referencia de fuente y un enlace al origen cuando se conoce.',
+      body: 'TED es la fuente europea principal. La cobertura es más fuerte en las verticales indexadas de IT, software y ciber, y el índice actual cubre compradores TED de toda la UE y España (PLACSP). Consulta <a href="/es/data">el alcance de fuentes y la metodología</a> para ver las fuentes activadas, los rangos de fechas y la última ingesta con éxito. Cada hallazgo lleva una referencia de fuente y un enlace al origen cuando se conoce.',
       dataLinks:
         '<a href="/es/data/spain">España (PLACSP)</a> · <a href="/es/data/eu">UE (TED)</a> · <a href="/es/data">Resumen de datos</a> · <a href="/es/glossary">Glosario</a> · <a href="/es/guides/prioritize-public-it-renewals">Cómo priorizar renovaciones IT</a>',
     },
@@ -235,7 +235,7 @@ export const es: Locale = {
         tedVsPlacsp: {
           question: '¿Qué es TED frente a PLACSP?',
           answer:
-            '<strong>TED</strong> (Tenders Electronic Daily) es la fuente europea principal de anuncios de adjudicación. EU Tenders AI la indexa por defecto. La cosecha en vivo mantiene ahora compradores TED en España. <strong>PLACSP</strong> es la fuente nacional española opcional, ingerida cuando esa fuente está activada. Cada fila nombra su fuente y enlaza al origen cuando se conoce la URL del anuncio.',
+            '<strong>TED</strong> (Tenders Electronic Daily) es la fuente europea principal de anuncios de adjudicación. EU Tenders AI la indexa por defecto con cobertura de toda la UE. <strong>PLACSP</strong> es la fuente nacional española opcional, ingerida cuando esa fuente está activada. Cada fila nombra su fuente y enlaza al origen cuando se conoce la URL del anuncio.',
         },
         confidenceHonesty: {
           question: '¿La confianza es una probabilidad?',
@@ -277,14 +277,14 @@ export const es: Locale = {
       axisMid: '6 meses antes',
       axisWindow: 'Ventana clave',
       axisTender: 'Publicación',
-      windowLabel: 'Horizonte TED (índice de España)',
+      windowLabel: 'Horizonte TED (índice UE)',
       frameworkLabel: 'Fin de acuerdo marco',
     },
     workflow: {
       kicker: 'Cómo decides dónde enfocar',
       title: 'De señal a oferta en tres pasos',
       intro:
-        'Sin ruido de portales. EU Tenders AI filtra los contratos públicos de software e IT para mostrar qué cuentas conviene preparar hoy. TED es la fuente europea principal; el índice actual cubre compradores TED en España.',
+        'Sin ruido de portales. EU Tenders AI filtra los contratos públicos de software e IT para mostrar qué cuentas conviene preparar hoy. TED es la fuente europea principal; el índice actual cubre compradores TED de toda la UE y España (PLACSP).',
       steps: [
         {
           num: '01',
@@ -388,10 +388,10 @@ export const es: Locale = {
       metaDescription:
         'Qué indexa EU Tenders AI de TED y PLACSP, cómo validarlo antes de pagar y dónde está la evidencia de cada fila.',
       intro:
-        'TED es la fuente europea principal. Qué indexa ahora EU Tenders AI, de dónde procede y cómo pueden validarlo los agentes antes de pagar. El índice actual cubre compradores TED en España para software e IT. Los recuentos se actualizan en cada ingesta: son hechos operativos, no proyecciones.',
+        'TED es la fuente europea principal. Qué indexa ahora EU Tenders AI, de dónde procede y cómo pueden validarlo los agentes antes de pagar. El índice actual cubre compradores TED de toda la UE y España (PLACSP) para software e IT. Los recuentos se actualizan en cada ingesta: son hechos operativos, no proyecciones.',
       bullets: [
         '<strong>Registros actuales y rangos indexados</strong> se devuelven desde los metadatos en vivo de la fuente; no se hace ninguna afirmación fija de cobertura.',
-        '<strong>TED</strong> (Tenders Electronic Daily) — fuente europea principal de anuncios de adjudicación, en vivo por defecto. La cosecha mantiene ahora compradores TED en España: <a href="/es/data/eu">página de datos TED</a>.',
+        '<strong>TED</strong> (Tenders Electronic Daily) — fuente europea principal de anuncios de adjudicación, en vivo por defecto. La cosecha en vivo cubre compradores TED de toda la UE: <a href="/es/data/eu">página de datos TED</a>.',
         '<strong>PLACSP</strong> — fuente nacional española opcional (refs <code>2026/CONTRAT/…</code>) cuando la ingesta de PLACSP está activada: <a href="/es/data/spain">página de datos de España</a>.',
       ],
       detail: `
@@ -433,7 +433,7 @@ export const es: Locale = {
       intro:
         'Anuncios de adjudicación de contratación pública de la UE ingeridos de TED (Tenders Electronic Daily). La evidencia enlaza con el anuncio original (<code>ted.europa.eu/udl?uri=TED:NOTICE:…</code>).',
       bullets: [
-        '<strong>Cobertura</strong> — anuncios TED con número de publicación, comprador, adjudicatario, CPV, importes e indicadores de acuerdo marco. La cosecha en vivo mantiene ahora compradores TED en España. Esta página no afirma cobertura de todos los Estados miembros.',
+        '<strong>Cobertura</strong> — anuncios TED con número de publicación, comprador, adjudicatario, CPV, importes e indicadores de acuerdo marco. La cosecha en vivo cubre compradores TED de toda la UE; los recuentos operativos están en <a href="/es/status">estado</a> y <a href="/es/data">datos</a>.',
         '<strong>Señales de renovación</strong> — las señales de vencimiento de duración, vencimiento de marco y recurrencia se derivan de adjudicaciones históricas (heurística determinista, confianza baja|media|alta).',
         '<strong>Consulta</strong> — <code>GET /v1/search</code>, <code>GET /v1/tenders/:id</code>, <code>POST /v1/research</code> (informe de tema), <code>GET /v1/renewals</code>.',
       ],
@@ -498,7 +498,7 @@ export const es: Locale = {
       metaTitle: 'Acerca del servicio',
       metaDescription:
         'EU Tenders AI ayuda a pymes europeas de software, IT y ciber a decidir dónde enfocar la contratación pública. Servicio independiente, no una institución de la UE.',
-      body: `<p>EU Tenders AI ayuda a las pymes europeas de software, IT y ciberseguridad a decidir qué contratos públicos preparar antes de que se reliciten. TED es la fuente europea principal. El índice actual cubre compradores TED en España. PLACSP es una fuente nacional española opcional cuando esa ingesta está activada.</p>
+      body: `<p>EU Tenders AI ayuda a las pymes europeas de software, IT y ciberseguridad a decidir qué contratos públicos preparar antes de que se reliciten. TED es la fuente europea principal. El índice en vivo cubre compradores TED de toda la UE y PLACSP en España. PLACSP es una fuente nacional española opcional cuando esa ingesta está activada.</p>
 <p>EU Tenders AI es un servicio independiente y no está afiliado a la Unión Europea ni a sus instituciones.</p>
 <p>Preguntas: <a href="mailto:{email}">{email}</a>.</p>`,
     },
@@ -604,7 +604,7 @@ export const es: Locale = {
   },
   jsonLd: {
     description:
-      'EU Tenders AI muestra a pymes europeas de software, IT y ciber qué contratos públicos se relicitan. TED es la fuente europea principal. El índice actual cubre compradores TED en España.',
+      'EU Tenders AI muestra a pymes europeas de software, IT y ciber qué contratos públicos se relicitan. TED es la fuente europea principal. El índice en vivo cubre compradores TED de toda la UE y España (PLACSP).',
   },
   plans: {
     vat: 'Precios sin IVA. En el checkout se suma el 21 % (39 € + IVA = 47,19 €).',

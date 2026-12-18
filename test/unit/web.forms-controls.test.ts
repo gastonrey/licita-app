@@ -104,7 +104,7 @@ describe('forms, inputs, selects, buttons, and radar control row — UX/UI contr
     }
   });
 
-  it('formats plan-interest and weekly radar success messages with real values and EU coverage interest', async () => {
+  it('formats plan-interest and weekly radar success messages with real values across EU regions', async () => {
     const makeDom = (html: string, url: string) =>
       new JSDOM(html, {
         url,

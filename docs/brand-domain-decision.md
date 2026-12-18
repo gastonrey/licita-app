@@ -27,9 +27,9 @@ Independence disclaimer, shown in the footer and on About: “EU Tenders AI is a
 | MCP / registry machine ids | `licita`, `io.github.gastonrey/licita-app` |
 | Package name | `licita-agent` |
 | x402 Bazaar `serviceName` | `Licita` (catalog stability) |
-| TED harvest | `buyer-country=ESP` until ingest is widened |
+| TED harvest | EU-wide award notices (all buyer countries) |
 
-TED is the primary EU source in product copy. Copy must not claim coverage of every member state while harvest stays Spain-scoped. PLACSP remains an optional national source.
+TED is the primary EU source in product copy. Live coverage is EU-wide TED award notices (all buyer countries) plus optional PLACSP Spain; coverage counts come from live index metadata. Omitting `region` searches all Europe in one shot, and `region` filters place-of-performance NUTS, not buyer country.
 
 ## Alternatives considered (not chosen)
 
