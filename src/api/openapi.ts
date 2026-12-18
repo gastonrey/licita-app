@@ -561,14 +561,14 @@ function paths(): Record<string, unknown> {
         summary: 'Search awards, tenders and contracts',
         description: desc(
           'GET /v1/search',
-          'Full-text + structured search. q uses Postgres FTS (spanish) over tender title/description. Contract results omit a row already represented by another contract.',
+          'Full-text + structured search over the live Spanish-focused index (TED buyer-country=ES and PLACSP; other EU member states are not indexed as standalone coverage yet). q uses Postgres FTS (spanish) over tender title/description. Contract results omit a row already represented by another contract. region filters place-of-performance NUTS (execution location), not buyer country.',
         ),
         parameters: [
           qParam('q', 'Full-text query (plainto_tsquery, spanish)', { type: 'string', maxLength: 200 }),
           cpvParam,
           qParam('buyer', 'Buyer name fragment (case/accent-insensitive)', { type: 'string', minLength: 2, maxLength: 200 }),
           qParam('company', 'Company name fragment (case/accent-insensitive)', { type: 'string', minLength: 2, maxLength: 200 }),
-          qParam('region', 'NUTS region code or prefix, e.g. "ES61"', { type: 'string', pattern: '^[A-Za-z]{2}[A-Za-z0-9]{0,3}$' }),
+          qParam('region', 'NUTS place-of-performance code or prefix, e.g. "ES61"; filters execution location, not buyer country (a code like "DE" matches contracts executed in Germany)', { type: 'string', pattern: '^[A-Za-z]{2}[A-Za-z0-9]{0,3}$' }),
           qParam('from', 'Start date, ISO YYYY-MM-DD (award_date / publication_date / start_date per type)', { type: 'string', format: 'date' }),
           qParam('to', 'End date, ISO YYYY-MM-DD', { type: 'string', format: 'date' }),
           qParam('type', 'Row kind to search', { type: 'string', enum: ['award', 'tender', 'contract'], default: 'award' }),

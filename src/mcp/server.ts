@@ -169,14 +169,19 @@ const TOOLS: Record<string, ToolDef> = {
   search_tenders: {
     endpointKey: 'GET /v1/search',
     description:
-      'Search Spanish public-sector IT/software/cyber procurement: awards, tenders and contracts. Filters: q (full-text), cpv (prefix), buyer, company, region (NUTS), from/to (YYYY-MM-DD), type=award|tender|contract. Returns compact rows with ids for the other tools.',
+      'Search live Spanish-focused public-sector IT/software/cyber procurement (TED buyer-country=ES and PLACSP; other EU member states are not indexed as standalone coverage yet): awards, tenders and contracts. Filters: q (full-text), cpv (prefix), buyer, company, region (NUTS place-of-performance, not buyer country — a code like "DE" matches contracts executed in Germany), from/to (YYYY-MM-DD), type=award|tender|contract. Returns compact rows with ids for the other tools.',
     hints: { readOnly: true, destructive: false, idempotent: true, openWorld: true },
     schema: {
       q: z.string().min(1).max(200).optional(),
       cpv: z.string().optional().describe('CPV code or prefix, e.g. "72"'),
       buyer: z.string().min(2).max(200).optional(),
       company: z.string().min(2).max(200).optional(),
-      region: z.string().optional().describe('NUTS code or prefix, e.g. "ES61"'),
+      region: z
+        .string()
+        .optional()
+        .describe(
+          'NUTS place-of-performance code or prefix, e.g. "ES61"; filters execution location, not buyer country (e.g. "DE" matches contracts executed in Germany)',
+        ),
       from: z.string().optional().describe('YYYY-MM-DD'),
       to: z.string().optional().describe('YYYY-MM-DD'),
       type: z.enum(['award', 'tender', 'contract']).default('award'),
@@ -618,7 +623,9 @@ export function buildMcpServer(
     { name: 'licita', version: '0.1.0' },
     {
       instructions:
-        'Spanish public procurement intelligence (TED award notices, IT/software/cyber CPV 72*/48*). ' +
+        'Live coverage is Spanish-focused (TED buyer-country=ES plus PLACSP); other EU member states are not indexed as standalone coverage yet. ' +
+        'region filters place-of-performance NUTS, not buyer country (e.g. "DE" matches contracts executed in Germany). ' +
+        'Spanish public procurement intelligence (IT/software/cyber CPV 72*/48*). ' +
         'Most tools are paid per call from a prepaid credit balance. If a tool returns {"payment_required": true, ...}, ' +
         'follow its how_to_pay steps: buy a credit pack with card through Creem (billing_purchase_credits or POST ' +
         '/v1/creem/checkout), then send the API key emailed after payment as client_key on every paid tool. ' +
