@@ -21,6 +21,7 @@
 import type { Db } from '../db/client.js';
 import type { NormalizedAward, TedNotice } from '../domain/types.js';
 import { resolveBuyer, resolveCompany } from './identity.js';
+import { matchNoticeAlerts } from '../api/routes/plans.js';
 
 /** Row produced by parseTedNotice: the shared NormalizedAward contract plus
  *  the extra columns we persist (kept here, not in domain/types.ts). */
@@ -145,6 +146,13 @@ export function num(v: unknown): number | null {
   return null;
 }
 
+/** Contract/tender money: 0, negative and non-numeric become null. */
+export function moneyAmount(v: unknown): number | null {
+  const n = num(v);
+  if (n === null || n <= 0) return null;
+  return n;
+}
+
 const UNIT_TO_MONTHS: Record<string, number> = {
   DAY: 1 / 30.4375,
   WEEK: 7 / 30.4375,
@@ -264,7 +272,7 @@ export function parseTedNotice(notice: TedNotice): NormalizedAwardRow[] {
   // to the award when the notice names a single winner (see below).
   const biddersCount = biddersValues.length ? Math.max(...biddersValues) : null;
 
-  const value = num(notice['total-value']);
+  const value = moneyAmount(notice['total-value']);
   const currency = ((): string | null => {
     const c = asArray(notice['total-value-cur'])[0];
     return typeof c === 'string' ? c : null;
@@ -826,6 +834,11 @@ export async function persistNotice(
     }
 
     await client.query('COMMIT');
+    try {
+      await matchNoticeAlerts(db, tenderId);
+    } catch {
+      // Alert matching must not fail a successful ingest.
+    }
     return counts;
   } catch (err) {
     await client.query('ROLLBACK');

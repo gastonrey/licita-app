@@ -39,6 +39,18 @@ import {
 import { buyerHistoryHandler, buyerIdValidation } from './routes/buyers.js';
 import { renewalsHandler, renewalsValidation } from './routes/renewals.js';
 import { radarPreviewHandler, radarPreviewValidation } from './routes/radar.js';
+import {
+  followHandler,
+  followValidation,
+  noticeAlertsHandler,
+  planBuyerHandler,
+  planCompanyHandler,
+  planIdValidation,
+  radarListHandler,
+  radarListValidation,
+  teamInviteHandler,
+  teamInviteValidation,
+} from './routes/plans.js';
 import { customerRadarDigestHandler, unsubscribeHandler } from '../obs/customer-radar.js';
 import { researchHandler, researchBodyValidation } from './routes/research.js';
 import {
@@ -411,6 +423,12 @@ export async function buildServer(config: AppConfig, db: Db): Promise<FastifyIns
     { preHandler: [radarPreviewValidation, paymentPreHandler('GET /v1/radar/preview')] },
     radarPreviewHandler(ctx),
   );
+  app.get('/v1/radar/list', { preHandler: [radarListValidation] }, radarListHandler(ctx));
+  app.get('/v1/plans/buyers/:id', { preHandler: [planIdValidation] }, planBuyerHandler(ctx));
+  app.get('/v1/plans/companies/:id', { preHandler: [planIdValidation] }, planCompanyHandler(ctx));
+  app.post('/v1/team/invites', { preHandler: [teamInviteValidation] }, teamInviteHandler(ctx));
+  app.post('/v1/plans/follows', { preHandler: [followValidation] }, followHandler(ctx));
+  app.get('/v1/plans/alerts', noticeAlertsHandler(ctx));
   app.get('/radar/baja', unsubscribeHandler(ctx));
   app.post('/v1/radar/digest', { preHandler: [statsAuth(config.operatorKey)] }, customerRadarDigestHandler(ctx));
   app.post('/v1/demo/request', { preHandler: [demoRequestValidation] }, demoRequestHandler(ctx));

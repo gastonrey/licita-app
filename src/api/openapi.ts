@@ -575,10 +575,10 @@ function paths(): Record<string, unknown> {
         summary: 'Search awards, tenders and contracts',
         description: desc(
           'GET /v1/search',
-          'Full-text + structured search over the live EU-wide index (TED award notices for all buyer countries, open TED contract notices with deadline>=today, plus PLACSP Spain). Omit region (and buyer/company filters) to search all Europe in one shot. To prospect open tenders in the next 6 months use type=tender with deadline_from/deadline_to; from/to filter publication/award/start date, not submission deadline. Rows include deadline, notice_type and status (open|closed). q uses Postgres FTS (spanish) over tender title/description. Contract results omit a row already represented by another contract. region filters place-of-performance NUTS (execution location), not buyer country.',
+          'Full-text + structured search over the live EU-wide index (TED award notices for all buyer countries, open TED contract notices with deadline>=today, plus PLACSP Spain). Omit region (and buyer/company filters) to search all Europe in one shot. To prospect open tenders in the next 6 months use type=tender with deadline_from/deadline_to; from/to filter publication/award/start date, not submission deadline. Rows include deadline, notice_type and status (open|closed). q uses Postgres FTS (simple + unaccent) over tender title/description. Contract results omit a row already represented by another contract. region filters place-of-performance NUTS (execution location), not buyer country.',
         ),
         parameters: [
-          qParam('q', 'Full-text query (plainto_tsquery, spanish)', { type: 'string', maxLength: 200 }),
+          qParam('q', 'Full-text query (plainto_tsquery simple + immutable_unaccent)', { type: 'string', maxLength: 200 }),
           cpvParam,
           qParam('buyer', 'Buyer name fragment (case/accent-insensitive)', { type: 'string', minLength: 2, maxLength: 200 }),
           qParam('company', 'Company name fragment (case/accent-insensitive)', { type: 'string', minLength: 2, maxLength: 200 }),
@@ -826,7 +826,7 @@ function paths(): Record<string, unknown> {
         parameters: [
           cpvParam,
           qParam('buyer', 'Buyer name fragment (case/accent-insensitive)', { type: 'string', minLength: 2, maxLength: 200 }),
-          qParam('window_months', 'Open windows only: window_end >= today and window_start <= today plus this many months (default 12, max 36). Ordered by confidence (high, medium, low), then by how close window_start is to today.', {
+          qParam('window_months', 'Open windows only: window_end >= today and window_start <= today plus this many months (default 12, max 36). Ordered by signal type (duration_expiry, framework_expiry, then recurrence), then by how close window_start is to today, then confidence.', {
             type: 'integer', minimum: 1, maximum: 36, default: 12,
           }),
           qParam('min_confidence', 'Minimum confidence', { type: 'string', enum: ['low', 'medium', 'high'], default: 'low' }),
@@ -859,6 +859,8 @@ function paths(): Record<string, unknown> {
                         currency: { type: ['string', 'null'] },
                         start_date: { type: ['string', 'null'], format: 'date' },
                         end_date: { type: ['string', 'null'], format: 'date' },
+                        value_kind: { type: ['string', 'null'], enum: ['ceiling', 'amount', null] },
+                        value_caveat: { type: ['string', 'null'] },
                       },
                     },
                     { type: 'null' },
@@ -1022,7 +1024,7 @@ function paths(): Record<string, unknown> {
         description:
           'Free public sample (price 0.00) of the live index, limited to CPV 48 and 72 and at most 8 renewal rows plus 8 recent tenders. ' +
           'window_months is 6 or 12. A row is included only when its window is still open (window_end >= today) and starts by the end of that horizon. ' +
-          'Rows are ordered by confidence (high, medium, low), then by how close window_start is to today. Low confidence is an estimate, not a probability. ' +
+          'Rows are ordered by signal type (duration_expiry, framework_expiry, then recurrence as a buyer award pattern), then by how close window_start is to today. Opportunities require an open deadline. Low confidence is an estimate, not a probability. Zero or negative amounts are null. Framework amounts are ceilings. ' +
           'Nulls are explicit. calculation quotes stored basis fields and is not a generated narrative. ' +
           'The paid renewal feed remains GET /v1/renewals.',
         parameters: [
@@ -1034,12 +1036,88 @@ function paths(): Record<string, unknown> {
         responses: stdResponses({ type: 'object' }, false),
       },
     },
+    '/v1/radar/list': {
+      get: {
+        operationId: 'getRadarList',
+        summary: 'Radar plan list of IT renewal signals',
+        description:
+          'Requires header x-client-key from a Radar, Pro or Team subscription. Returns up to 50 renewal rows for the same filters as GET /v1/radar/preview. Does not debit prepaid API credits. Team keys are capped at 500 list calls per 30 days.',
+        parameters: [
+          { name: 'x-client-key', in: 'header', required: true, schema: { type: 'string' } },
+          qParam('cpv', 'Optional CPV prefix under 48 or 72', { type: 'string', pattern: '^(48|72)\\d{0,6}$' }),
+          qParam('buyer', 'Optional buyer name fragment', { type: 'string', maxLength: 80 }),
+          qParam('region', 'Optional NUTS prefix (2–5 characters)', { type: 'string', pattern: '^[A-Za-z0-9]{2,5}$' }),
+          qParam('window_months', 'Renewal window: 6 or 12 (default 12)', { type: 'integer', enum: [6, 12], default: 12 }),
+        ],
+        responses: stdResponses({ type: 'object' }, false),
+      },
+    },
+    '/v1/plans/buyers/{id}': {
+      get: {
+        operationId: 'getPlanBuyerHistory',
+        summary: 'Pro buyer history',
+        description:
+          'Requires a Pro or Team x-client-key. Same payload as GET /v1/buyers/:id/history. Does not debit prepaid API credits.',
+        parameters: [
+          { name: 'x-client-key', in: 'header', required: true, schema: { type: 'string' } },
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        responses: stdResponses({ type: 'object' }, false),
+      },
+    },
+    '/v1/plans/companies/{id}': {
+      get: {
+        operationId: 'getPlanCompanyProfile',
+        summary: 'Pro incumbent / company profile',
+        description:
+          'Requires a Pro or Team x-client-key. Same payload as GET /v1/companies/:id. Does not debit prepaid API credits.',
+        parameters: [
+          { name: 'x-client-key', in: 'header', required: true, schema: { type: 'string' } },
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        responses: stdResponses({ type: 'object' }, false),
+      },
+    },
+    '/v1/team/invites': {
+      post: {
+        operationId: 'postTeamInvite',
+        summary: 'Invite a Team seat',
+        description:
+          'Requires a Team x-client-key. Invites one email. Team is limited to five invited seats. A sixth invite returns 409.',
+        parameters: [{ name: 'x-client-key', in: 'header', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: { 'application/json': { schema: { type: 'object', required: ['email'], properties: { email: { type: 'string', format: 'email' } } } } },
+        },
+        responses: stdResponses({ type: 'object' }, false),
+      },
+    },
+    '/v1/plans/follows': {
+      post: {
+        operationId: 'postPlanFollow',
+        summary: 'Follow a buyer, CPV or contract',
+        description:
+          'Requires a Radar, Pro or Team x-client-key. Records a follow so a later indexed notice can raise an alert.',
+        parameters: [{ name: 'x-client-key', in: 'header', required: true, schema: { type: 'string' } }],
+        responses: stdResponses({ type: 'object' }, false),
+      },
+    },
+    '/v1/plans/alerts': {
+      get: {
+        operationId: 'getPlanAlerts',
+        summary: 'Notice alerts for followed contracts',
+        description:
+          'Requires a Radar, Pro or Team x-client-key. Lists alerts recorded when a newly indexed tender matched a follow.',
+        parameters: [{ name: 'x-client-key', in: 'header', required: true, schema: { type: 'string' } }],
+        responses: stdResponses({ type: 'object' }, false),
+      },
+    },
     '/v1/radar/digest': {
       post: {
         operationId: 'postCustomerRadarDigest',
         summary: 'Send this week’s customer radar (operator only)',
         description:
-          'Operator-only. Requires header x-operator-key. Sends the weekly radar email to each demo_requests address that has not unsubscribed, using the same renewal rows as GET /v1/radar/preview (CPV 48 and 72, at most 5). A second call in the same UTC week does not send again. Does not read Creem plan ids.',
+          'Operator-only. Requires header x-operator-key. Sends the weekly radar email to each demo_requests address that has not unsubscribed, using persisted CPV, region and locale. Free mail stays at 5 rows; a paid Radar/Pro/Team address can receive more of the market list. Recurrence is labelled as a buyer award pattern. A second call in the same UTC week does not send again.',
         parameters: [{ name: 'x-operator-key', in: 'header', required: true, schema: { type: 'string' } }],
         responses: {
           '200': { description: 'Digest run counts', content: { 'application/json': { schema: envelopeOf({ type: 'object' }) } } },

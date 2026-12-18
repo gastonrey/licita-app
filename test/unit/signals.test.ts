@@ -237,7 +237,8 @@ describe('recurrenceSignals', () => {
     expect(s[0].basis).toEqual({
       basis_version: BASIS_VERSION,
       evidence_count: 3,
-      confidence_rule: 'high: 3 dated awards for this buyer + CPV division (2 → medium, ≥ 3 → high)',
+      signal_role: 'buyer_award_pattern',
+      confidence_rule: 'high: 3 dated notices for this buyer + CPV division (2 → medium, ≥ 3 → high; median below 90 days emits no signal)',
       window_rule: RECURRENCE_WINDOW_RULE,
       predicted_date: recurrenceWindow('2025-01-01', 365.5).predictedDate,
       median_interval_days: 365.5,

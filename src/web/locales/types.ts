@@ -238,7 +238,7 @@ export interface Locale {
       metaTitle: string;
       metaDescription: string;
       intro: string;
-      bullets: [string, string, string];
+      bullets: [string, string, string, string];
       detail: string;
       accessTitle: string;
       accessBody: string;

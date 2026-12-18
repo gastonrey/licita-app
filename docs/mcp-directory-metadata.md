@@ -18,7 +18,7 @@ done (check the box) so we track which directories have he server.
 |---|---|
 | Server name | `licita` (technical id; display title is EU Tenders AI) |
 | Title | EU Tenders AI — public procurement intelligence for AI agents |
-| Description | EU (TED) and Spanish (PLACSP) tenders, renewal signals, company opportunities and buyer activity. Pay per call with USDC via x402, or prepaid bundles. Every finding carries evidence, confidence and provenance. |
+| Description | EU (TED) and Spanish (PLACSP) tenders, renewal signals, company opportunities and buyer activity. duration_expiry and framework_expiry are contract-end signals; recurrence is a buyer award pattern, not a contract expiry. Pay per call from prepaid credits. Every finding carries evidence, confidence and provenance. |
 | MCP endpoint | `https://api.eutendersai.com/mcp` |
 | Transport | `streamable-http` |
 | Registration manifest | `server.json` (MCP registry v0.1.1) + `/.well-known/mcp/server-card.json` (static card) |

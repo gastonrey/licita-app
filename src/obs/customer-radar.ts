@@ -1,7 +1,8 @@
 // Weekly customer radar.
 //
 // One English email per demo_requests address that has not unsubscribed,
-// with up to 5 real CPV 48/72 renewals from the same query as
+// with up to 5 real CPV 48/72 renewals for a free signup (25 when the
+// address has an active Radar, Pro or Team plan) from the same query as
 // GET /v1/radar/preview. A row in radar_digest_sends claims the UTC week
 // so a second run does not send again. A failed delivery releases the claim.
 //
@@ -21,6 +22,7 @@ import { absoluteHttpUrl, envelope, HttpError, type RouteCtx } from '../api/rout
 import type { NotifyLogger } from './notify.js';
 
 export const CUSTOMER_RADAR_LIMIT = 5;
+export const PAID_RADAR_LIMIT = 25;
 
 export interface RadarMailRow {
   title: string | null;
@@ -32,6 +34,8 @@ export interface RadarMailRow {
   confidence: string | null;
   /** Absolute upstream notice URL, already checked. Null when it cannot be linked. */
   url?: string | null;
+  signalType?: string | null;
+  valueKind?: string | null;
 }
 
 export interface RadarMailMessage {
@@ -67,12 +71,17 @@ export interface CustomerRadarEnv {
 interface Subscriber {
   email: string;
   source_url: string | null;
+  cpv?: string | null;
+  region?: string | null;
+  locale?: string | null;
 }
 
 interface SignupFilter {
   cpv?: string;
   region?: string;
 }
+
+type MailLocale = 'en' | 'es';
 
 /** Monday (UTC) of the week containing `now`, as YYYY-MM-DD. */
 export function weekStartIso(now: Date): string {
@@ -140,15 +149,22 @@ function sourceLabel(code: string | null): string {
   return code.toUpperCase();
 }
 
-function formatMoney(value: number | null, currency: string | null): string {
-  if (value == null) return 'Not reported';
-  const number = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 }).format(value);
-  if (!currency) return `${number} (currency not reported)`;
-  try {
-    return new Intl.NumberFormat('en-GB', { style: 'currency', currency, maximumFractionDigits: 0 }).format(value);
-  } catch {
-    return `${number} ${currency}`;
+function formatMoney(value: number | null, currency: string | null, locale: MailLocale, ceiling: boolean): string {
+  const missing = locale === 'es' ? 'No consta' : 'Not reported';
+  if (value == null || value <= 0) return missing;
+  const tag = locale === 'es' ? 'es-ES' : 'en-GB';
+  const number = new Intl.NumberFormat(tag, { maximumFractionDigits: 0 }).format(value);
+  let formatted = number;
+  if (!currency) formatted = `${number} (${locale === 'es' ? 'divisa no consta' : 'currency not reported'})`;
+  else {
+    try {
+      formatted = new Intl.NumberFormat(tag, { style: 'currency', currency, maximumFractionDigits: 0 }).format(value);
+    } catch {
+      formatted = `${number} ${currency}`;
+    }
   }
+  if (!ceiling) return formatted;
+  return locale === 'es' ? `${formatted} (techo)` : `${formatted} (ceiling)`;
 }
 
 function confidenceLabel(value: string | null): string {
@@ -158,14 +174,25 @@ function confidenceLabel(value: string | null): string {
   return 'Not reported';
 }
 
-function formatDay(iso: string | null): string {
-  if (!iso) return 'Not reported';
+function formatDay(iso: string | null, locale: MailLocale): string {
+  const missing = locale === 'es' ? 'No consta' : 'Not reported';
+  if (!iso) return missing;
   const day = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
-  if (Number.isNaN(day.getTime())) return 'Not reported';
-  return new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(day);
+  if (Number.isNaN(day.getTime())) return missing;
+  return new Intl.DateTimeFormat(locale === 'es' ? 'es-ES' : 'en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(day);
 }
 
-export function customerRadarSubject(count: number): string {
+function signalDateLabel(signalType: string | null | undefined, locale: MailLocale): string {
+  if (signalType === 'recurrence') return locale === 'es' ? 'Patrón de adjudicaciones del órgano' : 'Buyer award pattern';
+  return locale === 'es' ? 'Inicio de la ventana de renovación' : 'Estimated renewal date';
+}
+
+export function customerRadarSubject(count: number, locale: MailLocale = 'en'): string {
+  if (locale === 'es') {
+    if (count === 0) return 'EU Tenders AI: no hay renovaciones de software e IT esta semana';
+    if (count === 1) return 'EU Tenders AI: 1 renovación de software e IT';
+    return `EU Tenders AI: ${count} renovaciones de software e IT`;
+  }
   if (count === 0) return 'EU Tenders AI: no software and IT renewals this week';
   if (count === 1) return 'EU Tenders AI: 1 software and IT renewal';
   return `EU Tenders AI: ${count} software and IT renewals`;
@@ -177,46 +204,63 @@ export function renderCustomerRadarEmail(input: {
   filter: SignupFilter;
   radarUrl: string;
   unsubscribeUrl: string;
+  locale?: MailLocale;
+  limit?: number;
 }): string {
-  const filterBits = [
-    input.filter.cpv ? `CPV ${input.filter.cpv}` : 'CPV 48 and 72',
-    input.filter.region ? `region ${input.filter.region}` : 'all regions in the current index',
-  ];
+  const locale: MailLocale = input.locale === 'es' ? 'es' : 'en';
+  const missing = locale === 'es' ? 'No consta' : 'Not reported';
+  const filterBits = locale === 'es'
+    ? [
+        input.filter.cpv ? `CPV ${input.filter.cpv}` : 'CPV 48 y 72',
+        input.filter.region ? `región ${input.filter.region}` : 'todas las regiones del índice actual',
+      ]
+    : [
+        input.filter.cpv ? `CPV ${input.filter.cpv}` : 'CPV 48 and 72',
+        input.filter.region ? `region ${input.filter.region}` : 'all regions in the current index',
+      ];
   const items = input.rows
     .map((row) => {
-      const title = escapeHtml(row.title ?? 'Untitled contract');
+      const title = escapeHtml(row.title ?? (locale === 'es' ? 'Contrato sin título' : 'Untitled contract'));
       const notice = absoluteHttpUrl(row.url);
       const noticeLink = notice
-        ? `<br><a href="${escapeHtml(notice)}">Open the source</a>`
+        ? `<br><a href="${escapeHtml(notice)}">${locale === 'es' ? 'Abrir la fuente' : 'Open the source'}</a>`
         : '';
+      const buyerLabel = locale === 'es' ? 'Órgano' : 'Buyer';
+      const amountLabel = locale === 'es' ? 'Importe' : 'Amount';
+      const sourceLabelText = locale === 'es' ? 'Fuente' : 'Source';
+      const confLabel = locale === 'es' ? 'Confianza' : 'Confidence';
       return `<li style="margin: 0 0 14px;">
 <strong>${title}</strong><br>
-Buyer: ${escapeHtml(row.buyer ?? 'Not reported')}<br>
-Amount: ${escapeHtml(formatMoney(row.value, row.currency))}<br>
-Source: ${escapeHtml(sourceLabel(row.source))}${noticeLink}<br>
-Confidence: ${escapeHtml(confidenceLabel(row.confidence))}<br>
-Estimated renewal date: ${escapeHtml(formatDay(row.windowStart))}
+${buyerLabel}: ${escapeHtml(row.buyer ?? missing)}<br>
+${amountLabel}: ${escapeHtml(formatMoney(row.value, row.currency, locale, row.valueKind === 'ceiling'))}<br>
+${sourceLabelText}: ${escapeHtml(sourceLabel(row.source))}${noticeLink}<br>
+${confLabel}: ${escapeHtml(confidenceLabel(row.confidence))}<br>
+${escapeHtml(signalDateLabel(row.signalType, locale))}: ${escapeHtml(formatDay(row.windowStart, locale))}
 </li>`;
     })
     .join('');
   const list = input.rows.length
     ? `<ul style="padding-left: 18px;">${items}</ul>`
-    : '<p>No software or IT service renewals (CPV 48 and 72) in the next 12 months match this filter this week.</p>';
+    : `<p>${locale === 'es' ? 'Esta semana no hay renovaciones de software o servicios TI (CPV 48 y 72) en los próximos 12 meses para este filtro.' : 'No software or IT service renewals (CPV 48 and 72) in the next 12 months match this filter this week.'}</p>`;
   const countLine = input.total > input.rows.length
-    ? `<p>${input.rows.length} of ${input.total} signals. The rest are on the radar.</p>`
-    : `<p>${input.rows.length} signal${input.rows.length === 1 ? '' : 's'} in the next 12 months.</p>`;
+    ? `<p>${locale === 'es' ? `${input.rows.length} de ${input.total} señales. El resto está en el radar.` : `${input.rows.length} of ${input.total} signals. The rest are on the radar.`}</p>`
+    : `<p>${locale === 'es' ? `${input.rows.length} señal${input.rows.length === 1 ? '' : 'es'} en los próximos 12 meses.` : `${input.rows.length} signal${input.rows.length === 1 ? '' : 's'} in the next 12 months.`}</p>`;
+  const limit = input.limit ?? CUSTOMER_RADAR_LIMIT;
+  const intro = locale === 'es'
+    ? `Hasta ${limit} renovaciones reales de contratos públicos de software e IT. Son las mismas filas que la muestra pública: si falta el importe o la fecha, la fuente no lo publicó. La fecha es el inicio de la ventana guardada, no una probabilidad. Un patrón de adjudicaciones del órgano no es un vencimiento de contrato.`
+    : `Up to ${limit} real software and IT public-contract renewals. These are the same rows as the public sample: if the amount or date is missing, the source did not report it. The estimated date is the start of the stored window, not a probability. A buyer award pattern is not a contract expiry.`;
   return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Your weekly radar — EU Tenders AI</title></head>
+<html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${locale === 'es' ? 'Tu radar semanal' : 'Your weekly radar'} — EU Tenders AI</title></head>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #1a1a1a;">
 <p style="font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: #334155; margin: 0 0 8px;">EU Tenders AI</p>
-<h1 style="font-size: 18px; margin: 0 0 12px;">Your weekly radar</h1>
-<p>Up to 5 real software and IT public-contract renewals. These are the same rows as the public sample: if the amount or date is missing, the source did not report it. The estimated date is the start of the stored window, not a probability.</p>
-<p>Signup filter: ${escapeHtml(filterBits.join(', '))}.</p>
+<h1 style="font-size: 18px; margin: 0 0 12px;">${locale === 'es' ? 'Tu radar semanal' : 'Your weekly radar'}</h1>
+<p>${intro}</p>
+<p>${locale === 'es' ? 'Filtro del alta' : 'Signup filter'}: ${escapeHtml(filterBits.join(', '))}.</p>
 ${countLine}
 ${list}
-<p><a href="${escapeHtml(input.radarUrl)}">View the radar</a></p>
-<p style="font-size: 13px; color: #666;">If you do not want this email, <a href="${escapeHtml(input.unsubscribeUrl)}">unsubscribe</a>. It is one click.</p>
-<p style="font-size: 13px; color: #666;">The EU Tenders AI team</p>
+<p><a href="${escapeHtml(input.radarUrl)}">${locale === 'es' ? 'Ver el radar' : 'View the radar'}</a></p>
+<p style="font-size: 13px; color: #666;">${locale === 'es' ? 'Si no quieres este correo,' : 'If you do not want this email,'} <a href="${escapeHtml(input.unsubscribeUrl)}">${locale === 'es' ? 'date de baja' : 'unsubscribe'}</a>.</p>
+<p style="font-size: 13px; color: #666;">${locale === 'es' ? 'El equipo de EU Tenders AI' : 'The EU Tenders AI team'}</p>
 <p style="font-size: 12px; color: #666;">EU Tenders AI is an independent service and is not affiliated with the European Union or its institutions.</p>
 </body></html>`;
 }
@@ -248,15 +292,39 @@ function mapRow(row: Record<string, unknown>): RadarMailRow {
     windowStart: (row.window_start as string | null) ?? null,
     confidence: (row.confidence as string | null) ?? null,
     url: absoluteHttpUrl(row.url) ?? null,
+    signalType: (row.signal_type as string | null) ?? null,
+    valueKind: ((row.contract as { value_kind?: string | null } | null)?.value_kind) ?? null,
   };
+}
+
+function subscriberFilter(subscriber: Subscriber): SignupFilter {
+  const stored: SignupFilter = {};
+  if (subscriber.cpv && /^(48|72)\d{0,6}$/.test(subscriber.cpv)) stored.cpv = subscriber.cpv;
+  if (subscriber.region && /^[A-Za-z0-9]{2,5}$/.test(subscriber.region)) stored.region = subscriber.region;
+  if (stored.cpv || stored.region) return stored;
+  return signupFilters(subscriber.source_url);
+}
+
+async function paidLimitFor(db: Db, email: string): Promise<number> {
+  try {
+    const res = await db.query(
+      `SELECT plan FROM api_clients WHERE lower(email) = $1 AND plan IN ('radar', 'pro', 'team')
+         AND (current_period_end IS NULL OR current_period_end > now())`,
+      [email],
+    );
+    return res.rows[0] ? PAID_RADAR_LIMIT : CUSTOMER_RADAR_LIMIT;
+  } catch {
+    return CUSTOMER_RADAR_LIMIT;
+  }
 }
 
 async function renewalsFor(
   db: Db,
   filter: SignupFilter,
+  limit: number,
   cache: Map<string, { rows: RadarMailRow[]; total: number }>,
 ): Promise<{ rows: RadarMailRow[]; total: number }> {
-  const key = `${filter.cpv ?? ''}|${filter.region ?? ''}`;
+  const key = `${filter.cpv ?? ''}|${filter.region ?? ''}|${limit}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const query: RadarPreviewQuery = {
@@ -264,10 +332,10 @@ async function renewalsFor(
     ...(filter.cpv ? { cpv: filter.cpv } : {}),
     ...(filter.region ? { region: filter.region } : {}),
   };
-  const data = await radarPreviewData(db, query);
+  const data = await radarPreviewData(db, query, Math.max(limit, 8));
   const block = data.renewals as { rows: Array<Record<string, unknown>>; total: number };
   const packed = {
-    rows: block.rows.slice(0, CUSTOMER_RADAR_LIMIT).map(mapRow),
+    rows: block.rows.slice(0, limit).map(mapRow),
     total: block.total,
   };
   cache.set(key, packed);
@@ -309,7 +377,9 @@ export async function sendCustomerRadarDigest(env: CustomerRadarEnv): Promise<Cu
   }
 
   const subscribers = await env.db.query(
-    `SELECT email, source_url FROM demo_requests WHERE unsubscribed_at IS NULL ORDER BY id ASC`,
+    `SELECT email, source_url, cpv, region, locale FROM demo_requests WHERE unsubscribed_at IS NULL ORDER BY id ASC`,
+  ).catch(() =>
+    env.db.query(`SELECT email, source_url FROM demo_requests WHERE unsubscribed_at IS NULL ORDER BY id ASC`),
   );
   const rows = subscribers.rows as Subscriber[];
   result.recipients = rows.length;
@@ -334,21 +404,26 @@ export async function sendCustomerRadarDigest(env: CustomerRadarEnv): Promise<Cu
       continue;
     }
     try {
-      const filter = signupFilters(subscriber.source_url);
-      const packed = await renewalsFor(env.db, filter, cache);
+      const filter = subscriberFilter(subscriber);
+      const locale: MailLocale = subscriber.locale === 'es' ? 'es' : 'en';
+      const limit = await paidLimitFor(env.db, subscriber.email);
+      const packed = await renewalsFor(env.db, filter, limit, cache);
       const token = unsubscribeToken(subscriber.email, env.operatorKey);
       const unsubscribeUrl = `${absoluteUrl(env.baseUrl, '/radar/baja')}?token=${encodeURIComponent(token)}`;
+      const radarPath = locale === 'es' ? '/es/radar' : '/radar';
       const html = renderCustomerRadarEmail({
         rows: packed.rows,
         total: packed.total,
         filter,
-        radarUrl,
+        radarUrl: absoluteUrl(env.baseUrl, radarPath),
         unsubscribeUrl,
+        locale,
+        limit,
       });
       const ok = await deliver({
         from: env.from,
         to: subscriber.email,
-        subject: customerRadarSubject(packed.rows.length),
+        subject: customerRadarSubject(packed.rows.length, locale),
         html,
       });
       if (!ok) throw new Error('deliver failed');

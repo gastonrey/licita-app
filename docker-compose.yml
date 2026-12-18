@@ -46,7 +46,7 @@ services:
       # Dev-only placeholder secrets (explicitly not for any shared deployment).
       PAY_HMAC_SECRET: ${PAY_HMAC_SECRET:-dev-only-secret}
       OPERATOR_KEY: ${OPERATOR_KEY:-dev-operator-key}
-      INGEST_MONTHS: ${INGEST_MONTHS:-24}
+      INGEST_MONTHS: ${INGEST_MONTHS:-48}
       INGEST_ON_BOOT: ${INGEST_ON_BOOT:-false}
       INGEST_CRON_HOUR: ${INGEST_CRON_HOUR:-4}
       X402_FACILITATOR_URL: ${X402_FACILITATOR_URL:-}

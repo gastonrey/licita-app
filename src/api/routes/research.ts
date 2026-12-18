@@ -214,8 +214,10 @@ async function loadRenewalFindings(db: Db, query: string, limit: number): Promis
       type: 'renewal' as const,
       title: `Renewal signal: ${contract?.title ?? incumbent?.name ?? buyer?.name ?? `signal ${r.id}`}`,
       detail:
-        `${String(r.signal_type)}; renewal window ${r.window_start} to ${r.window_end}; ` +
-        `incumbent ${incumbent?.name ?? 'unknown'}; buyer ${buyer?.name ?? 'unknown'}.`,
+        `${String(r.signal_type) === 'recurrence' ? 'buyer award pattern (not a contract expiry)' : String(r.signal_type)}; ` +
+        `window ${r.window_start} to ${r.window_end}; ` +
+        `incumbent ${incumbent?.name ?? 'unknown'}; buyer ${buyer?.name ?? 'unknown'}` +
+        `${(r.contract as { value_caveat?: string | null } | null)?.value_caveat ? `; ${(r.contract as { value_caveat?: string | null }).value_caveat}` : ''}.`,
       source: 'signal',
       source_ref: ref ? (tedUrl(ref) ?? ref) : `signal-${r.id}`,
       timestamp: (String(r.computed_at ?? r.window_start ?? '')).slice(0, 10),

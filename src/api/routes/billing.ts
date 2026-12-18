@@ -21,6 +21,7 @@ import {
   createCheckoutSession,
   creditPackForProduct,
   creditPackProductId,
+  planForProduct,
   planProductId,
   verifyWebhookSignature,
   type CreemInterval,
@@ -152,7 +153,11 @@ const eventId = typeof event.id === 'string' ? event.id : '';
         // that is the historical payload.
         ctx.log.warn('creem webhook product not configured', { eventId, productId: productId ?? '' });
       } else {
-        const completed2 = await completeCheckout(ctx.db, ctx.config, { email: completed.email, eventId: completed.eventId });
+        const completed2 = await completeCheckout(ctx.db, ctx.config, {
+          email: completed.email,
+          eventId: completed.eventId,
+          plan: planForProduct(creem, productId) ?? undefined,
+        });
         if (completed2.issuedKey) {
           notifySubscriberKey(req.log, completed.email, completed2.issuedKey, {
             notifyEmail: ctx.config.notifyEmail,

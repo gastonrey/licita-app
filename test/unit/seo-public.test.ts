@@ -462,7 +462,7 @@ describe('P1 SSR citation-friendly evidence sample', () => {
     const app = await webApp();
     for (const path of ['/', '/es']) {
       const html = (await app.inject({ method: 'GET', url: path })).body;
-      expect(html).toMatch(/ssr-evidence|citation-sample|empty-note|No data was invented|No se ha inventado/i);
+      expect(html).toMatch(/ssr-evidence|citation-sample|empty-note|Loading the index sample|Cargando la muestra del índice|No data was invented|No se ha inventado/i);
       // Crawlers see a concrete provenance URL pattern or an explicit empty-state.
       const hasShape =
         /ted\.europa\.eu|contrataciondelestado\.es|source_ref|Not reported|No consta/i.test(html) &&

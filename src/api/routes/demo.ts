@@ -1,6 +1,6 @@
 // GET /v1/demo — a free, zero-cost sample of what the paid API returns (P0.4).
 // The tender is the latest real CPV 48/72 notice. The renewal is the
-// highest-confidence open CPV 48/72 signal in the next 12 months. Either is
+// top-ranked open CPV 48/72 signal in the next 12 months. Either is
 // null when the index has no such row. Nothing is invented.
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -8,7 +8,7 @@ import { ENDPOINT_PRICES, type Provenance } from '../../domain/types.js';
 import type { Db } from '../../db/client.js';
 import { priceOverrides } from '../../pay/prices.js';
 import { dateStr, envelope, notFound, num, publicNoticeUrl, type RouteCtx, HttpError, validate } from './common.js';
-import { openWindowSql, renewalHorizonIso, SIGNAL_ORDER_SQL } from './renewals.js';
+import { openWindowSql, renewalHorizonIso, SIGNAL_ORDER_SQL, sortRenewalRows } from './renewals.js';
 import { z } from 'zod';
 import { notifyLeadAck, notifyNewLead } from '../../obs/notify.js';
 import { DEMO_REGION_CODE_SET } from '../../domain/regions.js';
@@ -29,6 +29,10 @@ export const demoRequestSchema = z.object({
       z.string().regex(/^(48|72)$/, 'cpv must be 48 or 72').optional(),
     )
     .optional(),
+  locale: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.enum(['en', 'es']).optional(),
+  ),
 });
 export const demoRequestValidation = validate(demoRequestSchema, 'body');
 
@@ -58,10 +62,13 @@ export function channelFor(query: Record<string, unknown>, referer?: string): st
 
 export function demoRequestHandler(ctx: RouteCtx) {
   return async (req: FastifyRequest, reply: FastifyReply) => {
-    const body = req.body as { email: string };
+    const body = req.body as { email: string; cpv?: string; region?: string; locale?: 'en' | 'es' };
     const query = (req.query ?? {}) as Record<string, unknown>;
     const referer = typeof req.headers.referer === 'string' ? req.headers.referer : undefined;
     const sourceUrl = req.url.includes('?') ? req.url : referer ?? null;
+    const locale =
+      body.locale ??
+      (typeof referer === 'string' && /\/es(\/|$|\?)/.test(referer) ? 'es' : 'en');
     // Retention sweep (008 rule): purge only terminal leads older than 180
     // days. 'new' leads are NEVER auto-deleted. Best-effort: a sweep failure
     // must not block the capture (same spirit as the old unconditional DELETE).
@@ -77,12 +84,22 @@ export function demoRequestHandler(ctx: RouteCtx) {
     // Duplicate email = "already requested": the unique index from 008 makes
     // the insert a no-op and the existing row is read back. Resubmission must
     // not error and must not re-notify.
-    const inserted = await ctx.db.query(
-      `INSERT INTO demo_requests (email, channel, source_url) VALUES ($1, $2, $3)
-       ON CONFLICT DO NOTHING
-       RETURNING ${LEAD_ROW_SQL}`,
-      [body.email, channelFor(query, referer), sourceUrl],
-    );
+    let inserted;
+    try {
+      inserted = await ctx.db.query(
+        `INSERT INTO demo_requests (email, channel, source_url, cpv, region, locale) VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT DO NOTHING
+         RETURNING ${LEAD_ROW_SQL}`,
+        [body.email, channelFor(query, referer), sourceUrl, body.cpv ?? null, body.region ?? null, locale],
+      );
+    } catch {
+      inserted = await ctx.db.query(
+        `INSERT INTO demo_requests (email, channel, source_url) VALUES ($1, $2, $3)
+         ON CONFLICT DO NOTHING
+         RETURNING ${LEAD_ROW_SQL}`,
+        [body.email, channelFor(query, referer), sourceUrl],
+      );
+    }
     let lead = inserted.rows[0] as
       | { id: number; email: string; channel: string; source_url: string | null; status: string; created_at: unknown }
       | undefined;
@@ -182,7 +199,7 @@ LEFT JOIN sources s ON s.id = t.source_id
 WHERE (fs.cpv LIKE '48%' OR fs.cpv LIKE '72%')
   AND ${openWindowSql(`'${renewalHorizonIso(12, now)}'`)}
 ${SIGNAL_ORDER_SQL}
-LIMIT 1
+LIMIT 20
 `;
 }
 
@@ -213,9 +230,23 @@ export async function demoData(
   overrides: Record<string, string>,
   placspEnabled = false,
 ): Promise<Record<string, unknown>> {
-  const [t, r, sources] = await Promise.all([db.query(DEMO_TENDER_SQL), db.query(demoRenewalSql()), db.query(DEMO_SOURCE_SQL)]);
+  const [t, r, sources, ingest] = await Promise.all([
+    db.query(DEMO_TENDER_SQL),
+    db.query(demoRenewalSql()),
+    db.query(DEMO_SOURCE_SQL),
+    db.query(
+      `SELECT source, MAX(finished_at) AS last_ingestion
+       FROM ingest_runs WHERE ok = true GROUP BY source`,
+    ).catch(() => ({ rows: [] as Array<Record<string, unknown>> })),
+  ]);
+  const lastIngest = new Map(
+    (ingest.rows as Array<{ source: string; last_ingestion: unknown }>).map((row) => [
+      String(row.source),
+      row.last_ingestion ? new Date(String(row.last_ingestion)).toISOString() : null,
+    ]),
+  );
   const tender = t.rows[0];
-  const renewal = r.rows[0];
+  const renewal = sortRenewalRows(r.rows as Array<Record<string, unknown>>)[0];
   return {
     note:
       'Free sample of EU Tenders AI data. Paid endpoints require a payment token per call; see GET /v1/pricing for full prices. ' +
@@ -230,7 +261,10 @@ export async function demoData(
               ? { name: String(tender.buyer_name), country: (tender.buyer_country as string) ?? null }
               : null,
           cpv_main: (tender.cpv_main as string) ?? null,
-          estimated_value: num(tender.estimated_value),
+          estimated_value: (() => {
+            const n = num(tender.estimated_value);
+            return n !== null && n > 0 ? n : null;
+          })(),
           currency: (tender.currency as string) ?? null,
           published_at: dateStr(tender.publication_date),
           source: String(tender.source_code),
@@ -270,7 +304,7 @@ export async function demoData(
       records: row.source === 'placsp' && !placspEnabled ? null : Number(row.records),
       indexed_from: row.source === 'placsp' && !placspEnabled ? null : dateStr(row.first_published),
       indexed_to: row.source === 'placsp' && !placspEnabled ? null : dateStr(row.last_published),
-      last_ingestion: null,
+      last_ingestion: lastIngest.get(String(row.source)) ?? null,
     })),
   };
 }

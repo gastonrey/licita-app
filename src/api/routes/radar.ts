@@ -11,10 +11,12 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Provenance } from '../../domain/types.js';
 import type { Db } from '../../db/client.js';
-import { dateStr, envelope, num, Params, publicNoticeUrl, validate, type RouteCtx } from './common.js';
-import { RENEWALS_METHODOLOGY, openWindowSql, renewalHorizonIso, SIGNAL_ORDER_SQL } from './renewals.js';
+import { amountKind, contractAmount } from '../../domain/amounts.js';
+import { dateStr, envelope, Params, publicNoticeUrl, validate, type RouteCtx } from './common.js';
+import { RENEWALS_METHODOLOGY, openWindowSql, renewalHorizonIso, SIGNAL_ORDER_SQL, sortRenewalRows } from './renewals.js';
 
 export const RADAR_PREVIEW_LIMIT = 8;
+export const RADAR_LIST_LIMIT = 50;
 export const RADAR_NOTE =
   'Free public sample of the EU Tenders AI index for CPV 48 (software) and 72 (IT services, including cybersecurity). ' +
   'At most 8 renewal signals and 8 recent tenders. Values are real rows; null means the source did not report it. ' +
@@ -84,22 +86,23 @@ function likeClause(column: string, prefixes: string[], p: Params): string {
   return `(${prefixes.map((prefix) => `${column} LIKE ${p.push(`${prefix}%`)}`).join(' OR ')})`;
 }
 
-export function buildRenewalPreviewQuery(q: RadarPreviewQuery): { text: string; values: unknown[] } {
+export function buildRenewalPreviewQuery(q: RadarPreviewQuery, limit = RADAR_PREVIEW_LIMIT): { text: string; values: unknown[] } {
   const p = new Params();
   const prefixes = prefixesFor(q.cpv);
   const where = [
     openWindowSql(p.push(renewalHorizonIso(q.window_months))),
     likeClause('fs.cpv', prefixes, p),
     `(${p.push(q.buyer ?? '')} = '' OR lower(coalesce(b.name, '')) LIKE '%' || lower(${p.push(q.buyer ?? '')}) || '%')`,
-    `(${p.push(q.region ?? '')} = '' OR coalesce(b.nuts, '') ILIKE ${p.push(q.region ?? '')} || '%')`,
+    `(${p.push(q.region ?? '')} = '' OR coalesce(t.nuts, b.nuts, '') ILIKE ${p.push(q.region ?? '')} || '%')`,
+    '(ct.id IS NULL OR ct.dup_of IS NULL)',
   ];
   const text = `
 SELECT
   fs.id, fs.signal_type, fs.cpv, fs.window_start, fs.window_end, fs.confidence, fs.basis,
-  b.name AS buyer_name,
-  c.name AS incumbent_name,
+  b.id AS buyer_id, b.name AS buyer_name,
+  c.id AS incumbent_id, c.name AS incumbent_name,
   ct.title AS contract_title, ct.value AS contract_value, ct.currency AS contract_currency,
-  ct.end_date AS contract_end,
+  ct.end_date AS contract_end, ct.framework AS contract_framework,
   s.code AS source_code, t.source_ref AS tender_source_ref, t.url AS tender_url
 FROM forecast_signals fs
 LEFT JOIN buyers b ON b.id = fs.buyer_id
@@ -110,7 +113,7 @@ LEFT JOIN tenders t ON t.id = a.tender_id
 LEFT JOIN sources s ON s.id = t.source_id
 WHERE ${where.join('\n  AND ')}
 ${SIGNAL_ORDER_SQL}
-LIMIT ${RADAR_PREVIEW_LIMIT}
+LIMIT ${limit}
 `;
   return { text, values: p.values };
 }
@@ -122,12 +125,16 @@ export function buildRenewalCountQuery(q: RadarPreviewQuery): { text: string; va
     openWindowSql(p.push(renewalHorizonIso(q.window_months))),
     likeClause('fs.cpv', prefixes, p),
     `(${p.push(q.buyer ?? '')} = '' OR lower(coalesce(b.name, '')) LIKE '%' || lower(${p.push(q.buyer ?? '')}) || '%')`,
-    `(${p.push(q.region ?? '')} = '' OR coalesce(b.nuts, '') ILIKE ${p.push(q.region ?? '')} || '%')`,
+    `(${p.push(q.region ?? '')} = '' OR coalesce(t.nuts, b.nuts, '') ILIKE ${p.push(q.region ?? '')} || '%')`,
+    '(ct.id IS NULL OR ct.dup_of IS NULL)',
   ];
   const text = `
 SELECT count(*)::int AS n
 FROM forecast_signals fs
 LEFT JOIN buyers b ON b.id = fs.buyer_id
+LEFT JOIN contracts ct ON ct.id = fs.contract_id
+LEFT JOIN awards a ON a.id = ct.award_id
+LEFT JOIN tenders t ON t.id = a.tender_id
 WHERE ${where.join('\n  AND ')}
 `;
   return { text, values: p.values };
@@ -139,7 +146,8 @@ export function buildOpportunityPreviewQuery(q: RadarPreviewQuery): { text: stri
   const where = [
     likeClause('t.cpv_main', prefixes, p),
     `(${p.push(q.buyer ?? '')} = '' OR lower(coalesce(b.name, '')) LIKE '%' || lower(${p.push(q.buyer ?? '')}) || '%')`,
-    `(${p.push(q.region ?? '')} = '' OR coalesce(t.nuts, '') ILIKE ${p.push(q.region ?? '')} || '%' OR coalesce(b.nuts, '') ILIKE ${p.push(q.region ?? '')} || '%')`,
+    `(${p.push(q.region ?? '')} = '' OR coalesce(t.nuts, '') ILIKE ${p.push(q.region ?? '')} || '%')`,
+    't.deadline IS NOT NULL AND CAST(t.deadline AS date) >= CURRENT_DATE',
   ];
   const text = `
 SELECT
@@ -151,7 +159,7 @@ FROM tenders t
 JOIN sources s ON s.id = t.source_id
 LEFT JOIN buyers b ON b.id = t.buyer_id
 WHERE ${where.join('\n  AND ')}
-ORDER BY t.publication_date DESC, t.id DESC
+ORDER BY t.deadline ASC, t.publication_date DESC, t.id DESC
 LIMIT ${RADAR_PREVIEW_LIMIT}
 `;
   return { text, values: p.values };
@@ -163,7 +171,8 @@ export function buildOpportunityCountQuery(q: RadarPreviewQuery): { text: string
   const where = [
     likeClause('t.cpv_main', prefixes, p),
     `(${p.push(q.buyer ?? '')} = '' OR lower(coalesce(b.name, '')) LIKE '%' || lower(${p.push(q.buyer ?? '')}) || '%')`,
-    `(${p.push(q.region ?? '')} = '' OR coalesce(t.nuts, '') ILIKE ${p.push(q.region ?? '')} || '%' OR coalesce(b.nuts, '') ILIKE ${p.push(q.region ?? '')} || '%')`,
+    `(${p.push(q.region ?? '')} = '' OR coalesce(t.nuts, '') ILIKE ${p.push(q.region ?? '')} || '%')`,
+    't.deadline IS NOT NULL AND CAST(t.deadline AS date) >= CURRENT_DATE',
   ];
   const text = `
 SELECT count(*)::int AS n
@@ -189,15 +198,26 @@ function mapRenewal(row: Record<string, unknown>): Record<string, unknown> {
     window_start: dateStr(row.window_start),
     window_end: dateStr(row.window_end),
     confidence: (row.confidence as string) ?? null,
-    buyer: row.buyer_name != null ? { name: String(row.buyer_name) } : null,
-    incumbent: row.incumbent_name != null ? { name: String(row.incumbent_name) } : null,
+    buyer:
+      row.buyer_name != null
+        ? { id: row.buyer_id != null ? Number(row.buyer_id) : null, name: String(row.buyer_name) }
+        : null,
+    incumbent:
+      row.incumbent_name != null
+        ? { id: row.incumbent_id != null ? Number(row.incumbent_id) : null, name: String(row.incumbent_name) }
+        : null,
     contract:
       row.contract_title != null || row.contract_value != null || row.contract_end != null
         ? {
             title: (row.contract_title as string) ?? null,
-            value: num(row.contract_value),
+            value: contractAmount(row.contract_value),
             currency: (row.contract_currency as string) ?? null,
             end_date: dateStr(row.contract_end),
+            value_kind: amountKind(row.contract_framework === true || row.contract_framework === 't'),
+            value_caveat:
+              row.contract_framework === true || row.contract_framework === 't'
+                ? 'Framework agreement values are ceiling amounts, not actual expenditure.'
+                : null,
           }
         : null,
     source,
@@ -217,7 +237,7 @@ function mapOpportunity(row: Record<string, unknown>): Record<string, unknown> {
     title: (row.title as string) ?? null,
     cpv: (row.cpv_main as string) ?? null,
     buyer: row.buyer_name != null ? { name: String(row.buyer_name) } : null,
-    estimated_value: num(row.estimated_value),
+    estimated_value: contractAmount(row.estimated_value),
     currency: (row.currency as string) ?? null,
     published_at: dateStr(row.publication_date),
     deadline: row.deadline ? new Date(row.deadline as string).toISOString() : null,
@@ -228,8 +248,12 @@ function mapOpportunity(row: Record<string, unknown>): Record<string, unknown> {
   };
 }
 
-export async function radarPreviewData(db: Db, q: RadarPreviewQuery): Promise<Record<string, unknown>> {
-  const renewalsQuery = buildRenewalPreviewQuery(q);
+export async function radarPreviewData(
+  db: Db,
+  q: RadarPreviewQuery,
+  limit = RADAR_PREVIEW_LIMIT,
+): Promise<Record<string, unknown>> {
+  const renewalsQuery = buildRenewalPreviewQuery(q, Math.max(limit * 4, 32));
   const renewalCount = buildRenewalCountQuery(q);
   const opportunitiesQuery = buildOpportunityPreviewQuery(q);
   const opportunityCount = buildOpportunityCountQuery(q);
@@ -239,7 +263,9 @@ export async function radarPreviewData(db: Db, q: RadarPreviewQuery): Promise<Re
     db.query(opportunitiesQuery.text, opportunitiesQuery.values),
     db.query(opportunityCount.text, opportunityCount.values),
   ]);
-  const renewalRows = renewals.rows.map((row) => mapRenewal(row as Record<string, unknown>));
+  const renewalRows = sortRenewalRows(
+    renewals.rows.map((row) => mapRenewal(row as Record<string, unknown>)),
+  ).slice(0, limit);
   const opportunityRows = opportunities.rows.map((row) => mapOpportunity(row as Record<string, unknown>));
   return {
     note: RADAR_NOTE,

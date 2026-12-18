@@ -76,7 +76,14 @@ CREATE TABLE api_clients (
   kind text NOT NULL DEFAULT 'agent', created_at timestamptz DEFAULT now(),
   -- 009 trial/pro activation columns (mirrored verbatim)
   email text, calls_remaining integer, expires_at timestamptz,
-  current_period_end timestamptz
+  current_period_end timestamptz, plan text
+);
+CREATE TABLE ingest_runs (
+  id bigserial PRIMARY KEY,
+  source text NOT NULL,
+  finished_at timestamptz NOT NULL DEFAULT now(),
+  records integer,
+  ok boolean NOT NULL DEFAULT true
 );
 CREATE UNIQUE INDEX api_clients_email_lower_ux ON api_clients (lower(email));
 CREATE TABLE payments (

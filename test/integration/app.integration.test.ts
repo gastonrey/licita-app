@@ -154,12 +154,12 @@ describe.runIf(TED_OK)('integration: real app + real postgres + live TED slice',
       ingestOnBoot: false,
     };
     await runMigrations(db);
-    summary = await runIngestOnce(config, db, { maxNotices: 25 });
+    summary = await runIngestOnce(config, db, { maxNotices: 25, source: 'ted' });
     console.log(`[integration] ingest summary: ${JSON.stringify(summary)}`);
 
     // 3. real wired app on an ephemeral port.
     app = await buildServer(config, db);
-    registerWeb(app, config);
+    registerWeb(app, config, db);
     registerDashboard(app, config);
     mountMcp(app, config, db);
     await app.listen({ port: 0, host: '127.0.0.1' });
@@ -329,7 +329,7 @@ describe.runIf(TED_OK)('integration: real app + real postgres + live TED slice',
 
     function completedEvent(email: string, id = 'cs_test_123'): { payload: string; signature: string } {
       const event = {
-        id: 'evt_test_456',
+        id: `evt_test_${Date.now()}`,
         eventType: 'checkout.completed',
         object: { id, customer: { email }, amount_total: 2900 },
       };

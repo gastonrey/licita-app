@@ -100,9 +100,23 @@ export async function runIngestOnce(
       });
       continue;
     }
+    const before = summary.tenders;
+    const errorsBefore = summary.errors;
     if (source === 'ted') await runTedIngest(config, db, summary, opts);
     else if (source === 'ted-contracts') await runTedContractIngest(config, db, summary, opts);
     else await runPlacspIngest(config, db, summary, opts);
+    try {
+      await db.query(
+        `INSERT INTO ingest_runs (source, finished_at, records, ok) VALUES ($1, now(), $2, $3)`,
+        [source === 'ted-contracts' ? 'ted' : source, summary.tenders - before, summary.errors === errorsBefore],
+      );
+    } catch (err) {
+      log({
+        level: 'warn',
+        msg: 'ingest_runs insert failed',
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
   }
 
   // Mark republications and TED/PLACSP crosses before signals are rebuilt.

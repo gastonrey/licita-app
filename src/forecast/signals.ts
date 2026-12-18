@@ -7,9 +7,11 @@
 // - framework_expiry : framework contract. Explicit end → end ± 90d (medium);
 //                      otherwise LCSP 48-month cap from award date ± 90d (low).
 // - recurrence       : same buyer + same CPV division (first 2 digits) with
-//                      >= 2 dated awards → window = last award + median
-//                      interval ± 25%. Confidence by evidence count:
-//                      2 → medium, >= 3 → high (1 → low, n/a for recurrence).
+//                      >= 2 dated notices (lots of one notice count once) →
+//                      window = last award + median interval ± 25%. This is
+//                      buyer cadence, not a contract expiry. A median below
+//                      MIN_RECURRENCE_INTERVAL_DAYS is not a credible cadence
+//                      and emits no signal.
 //
 // Recompute strategy per SPEC: delete all forecast_signals, then rebuild.
 // Date arithmetic is done in JS (keeps this correct on Postgres and pg-mem).
@@ -94,6 +96,14 @@ export function medianIntervalDays(sortedDates: string[]): number | null {
 
 /** Rule string recorded in recurrence basis so the window is auditable. */
 export const RECURRENCE_WINDOW_RULE = 'last_award + median_interval ± 25%';
+
+/** Shortest median gap treated as a buyer retender cadence, in days. */
+export const MIN_RECURRENCE_INTERVAL_DAYS = 90;
+
+/** Notice key: lots `#n` of the same publication are one award event. */
+export function noticeKey(sourceRef: string): string {
+  return sourceRef.replace(/#\d+$/, '');
+}
 
 /** last award + median interval, ±25%. */
 export function recurrenceWindow(
@@ -239,7 +249,13 @@ export interface RecurrenceAwardRow {
   winner_company_id: number | null;
   contract_id: number | null;
   source_ref: string;
+  end_date?: string | null;
 }
+
+type RecurrenceAwardQueryRow = Omit<RecurrenceAwardRow, 'award_date' | 'end_date'> & {
+  award_date: string | null;
+  end_date: string | null;
+};
 
 export function recurrenceSignals(rows: RecurrenceAwardRow[]): SignalInsert[] {
   const groups = new Map<string, RecurrenceAwardRow[]>();
@@ -255,20 +271,31 @@ export function recurrenceSignals(rows: RecurrenceAwardRow[]): SignalInsert[] {
   }
   const out: SignalInsert[] = [];
   for (const group of groups.values()) {
-    if (group.length < 2) continue;
-    const sorted = [...group].sort((a, b) => a.award_date.localeCompare(b.award_date));
+    const byNotice = new Map<string, RecurrenceAwardRow>();
+    for (const row of group) {
+      const key = noticeKey(row.source_ref);
+      const prev = byNotice.get(key);
+      if (!prev || row.award_date < prev.award_date) byNotice.set(key, row);
+    }
+    const collapsed = [...byNotice.values()];
+    if (collapsed.length < 2) continue;
+    const sorted = [...collapsed].sort((a, b) => a.award_date.localeCompare(b.award_date));
     const dates = sorted.map((r) => r.award_date);
     const gaps = intervalDays(dates);
     const medianDays = median(gaps);
-    if (medianDays === null || medianDays <= 0) continue;
+    if (medianDays === null || medianDays < MIN_RECURRENCE_INTERVAL_DAYS) continue;
     const last = sorted[sorted.length - 1];
-    const confidence = confidenceForEvidence(sorted.length);
+    let confidence = confidenceForEvidence(sorted.length);
+    if (medianDays < 180 && confidence === 'high') confidence = 'medium';
     const { windowStart, windowEnd, predictedDate } = recurrenceWindow(last.award_date, medianDays);
+    const endDate = last.end_date ?? null;
+    const incumbentFar =
+      endDate !== null && daysBetween(windowEnd, endDate) > 365;
     out.push({
       buyer_id: last.buyer_id,
       cpv: last.cpv_main.slice(0, 2),
-      incumbent_company_id: last.winner_company_id,
-      contract_id: last.contract_id,
+      incumbent_company_id: incumbentFar ? null : last.winner_company_id,
+      contract_id: incumbentFar ? null : last.contract_id,
       signal_type: 'recurrence',
       window_start: windowStart,
       window_end: windowEnd,
@@ -276,9 +303,10 @@ export function recurrenceSignals(rows: RecurrenceAwardRow[]): SignalInsert[] {
       basis: {
         basis_version: BASIS_VERSION,
         evidence_count: sorted.length,
+        signal_role: 'buyer_award_pattern',
         confidence_rule:
-          `${confidence}: ${sorted.length} dated awards for this buyer + CPV division ` +
-          '(2 → medium, ≥ 3 → high)',
+          `${confidence}: ${sorted.length} dated notices for this buyer + CPV division ` +
+          `(2 → medium, ≥ 3 → high; median below ${MIN_RECURRENCE_INTERVAL_DAYS} days emits no signal)`,
         window_rule: RECURRENCE_WINDOW_RULE,
         predicted_date: predictedDate,
         median_interval_days: medianDays,
@@ -379,7 +407,7 @@ export async function recomputeSignals(db: Db): Promise<RecomputeResult> {
       (
         await client.query(
           `SELECT t.buyer_id, t.cpv_main, a.award_date,
-                  a.winner_company_id, c.id AS contract_id, a.source_ref
+                  a.winner_company_id, c.id AS contract_id, a.source_ref, c.end_date
            FROM awards a
            JOIN tenders t ON t.id = a.tender_id
            LEFT JOIN contracts c ON c.award_id = a.id
@@ -395,12 +423,15 @@ export async function recomputeSignals(db: Db): Promise<RecomputeResult> {
       winner_company_id: (r.winner_company_id as number | null) ?? null,
       contract_id: (r.contract_id as number | null) ?? null,
       source_ref: String(r.source_ref),
+      end_date: toIsoDate(r.end_date),
     }));
 
     const signals: SignalInsert[] = [
       ...contractRows.flatMap(contractSignals),
       ...recurrenceSignals(
-        recurrenceRows.filter((r): r is RecurrenceAwardRow => typeof r.award_date === 'string'),
+        (recurrenceRows as RecurrenceAwardQueryRow[])
+          .filter((r) => typeof r.award_date === 'string')
+          .map((r) => ({ ...r, award_date: r.award_date as string })),
       ),
     ];
 

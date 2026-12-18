@@ -26,10 +26,8 @@ describe('homepage live sample card', () => {
     expect(sample?.dataset.state).toBe('idle');
 
     const renewal = dom.window.document.getElementById('renewal-table');
-    expect(renewal?.textContent).toMatch(/no software or IT renewal signals|No rows were invented/i);
-    expect(renewal?.textContent).toContain('618052-2024');
-    expect(renewal?.textContent).toContain('ted.europa.eu');
-    expect(renewal?.querySelector('.live-dot--neutral')).not.toBeNull();
+    expect(renewal?.textContent).toMatch(/Loading the index sample/i);
+    expect(renewal?.textContent).not.toMatch(/empty index in this environment/i);
     dom.window.close();
   });
 

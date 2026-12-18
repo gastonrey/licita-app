@@ -83,7 +83,7 @@ export function buildSearchQuery(q: SearchQuery): { text: string; values: unknow
   // Duplicates stay stored (the award notice is real) but are not a second contract.
   if (q.type === 'contract') where.push('ct.dup_of IS NULL');
 
-  if (q.q) where.push(`t.fts @@ plainto_tsquery('spanish', ${p.push(q.q)})`);
+  if (q.q) where.push(`t.fts @@ plainto_tsquery('simple', immutable_unaccent(${p.push(q.q)}))`);
   if (q.cpv) where.push(`${cfg.cpvCol} LIKE ${p.push(`${q.cpv}%`)}`);
   if (q.buyer) where.push(nameLike(p, 'b.name_norm', q.buyer));
   if (q.company) {
@@ -168,7 +168,10 @@ export function mapSearchRow(kind: SearchQuery['type'], r: Record<string, unknow
     date: dateStr(r.row_date),
     buyer: r.buyer_id != null ? { id: Number(r.buyer_id), name: String(r.buyer_name) } : null,
     company: r.company_id != null ? { id: Number(r.company_id), name: String(r.company_name) } : null,
-    value: num(r.value),
+    value: (() => {
+      const n = num(r.value);
+      return n !== null && n > 0 ? n : null;
+    })(),
     currency: (r.currency as string) ?? null,
     cpv: (r.cpv as string) ?? null,
     notice_type: (r.notice_type as string) ?? null,
