@@ -1030,7 +1030,8 @@ ${priceTable(config, 'en')}
 <p class="muted"><code>GET /v1/stats</code> additionally requires header
 <code>x-operator-key</code>. Common query params: <code>page</code>, <code>size</code> (≤100),
 <code>cpv</code> (prefix), <code>region</code> (NUTS place-of-performance), <code>from</code>/<code>to</code> (YYYY-MM-DD).</p>
-<p><strong>Live coverage</strong> — EU-wide TED award notices (all buyer countries) plus PLACSP Spain. Omit <code>region</code> (and buyer/company filters) to search all Europe in one shot. The <code>region</code> filter uses <code>place-of-performance</code> NUTS (execution location), not buyer country: a code like <code>DE</code> matches contracts executed in Germany.</p>
+<p><strong>Live coverage</strong> — EU-wide TED award notices (all buyer countries), open TED contract notices with submission deadlines, plus PLACSP Spain. Omit <code>region</code> (and buyer/company filters) to search all Europe in one shot. The <code>region</code> filter uses <code>place-of-performance</code> NUTS (execution location), not buyer country: a code like <code>DE</code> matches contracts executed in Germany.</p>
+<p><strong>Open-tender prospecting</strong> — <code>from</code>/<code>to</code> filter publication/award dates, <strong>not</strong> submission deadlines. To prospect open tenders in the next 6 months use <code>type=tender</code> with <code>deadline_from=YYYY-MM-DD</code> and <code>deadline_to=YYYY-MM-DD</code> (omit <code>region</code> for all Europe in one shot). Search rows include <code>deadline</code>, <code>notice_type</code> and <code>status</code> (<code>open</code>|<code>closed</code>). Example: <code>GET /v1/search?type=tender&amp;cpv=72&amp;deadline_from=2026-12-18&amp;deadline_to=2027-06-18</code>.</p>
 
 <h2>MCP</h2>
 <p>Streamable-HTTP MCP server at <code>POST /mcp</code> (transport is free; tools are
@@ -1044,7 +1045,11 @@ a $5/$10/$25 pack and <code>billing_get_balance</code> to read the balance.</p>
 <pre># tools/list then e.g.
 {"jsonrpc":"2.0","id":1,"method":"tools/call",
  "params":{"name":"search_tenders",
-           "arguments":{"q":"software","type":"award","client_key":"lct_<your key>"}}}</pre>
+           "arguments":{"q":"software","type":"award","client_key":"lct_<your key>"}}}
+# open tenders in the next 6 months, all Europe in one shot (no region):
+{"jsonrpc":"2.0","id":2,"method":"tools/call",
+ "params":{"name":"search_tenders",
+           "arguments":{"type":"tender","cpv":"72","deadline_from":"2026-12-18","deadline_to":"2027-06-18","client_key":"lct_<your key>"}}}</pre>
 
 <h2>Discovery — pricing &amp; the server card</h2>
 <ul>
@@ -1218,14 +1223,16 @@ function llmsTxt(config: AppConfig): string {
   return `# EU Tenders AI — public procurement intelligence for AI agents
 
 ## Overview
-EU Tenders AI (machine id: licita) answers the questions an agent needs to act on EU public procurement: recent tenders,
-renewal/re-tender signals, company opportunities and active buyer activity. It sells decisions and
+EU Tenders AI (machine id: licita) answers the questions an agent needs to act on EU public procurement: open tenders,
+recent awards, renewal/re-tender signals, company opportunities and active buyer activity. It sells decisions and
 intelligence, not raw data: every finding carries evidence, a confidence label (low|medium|high) and
 provenance (source + source_ref + upstream url). TED (Tenders Electronic Daily) is the primary EU source
-(live, default) with EU-wide award notices for all buyer countries. PLACSP is an optional Spanish
-national source when PLACSP ingestion is enabled. To find tenders across all Europe in one shot, omit
+(live, default) with EU-wide award notices for all buyer countries and open contract notices (deadline>=today).
+PLACSP is an optional Spanish national source when PLACSP ingestion is enabled. To find tenders across all Europe in one shot, omit
 region (and buyer/company filters) on search_tenders or GET /v1/search; region filters
-place-of-performance NUTS (execution location), not buyer country. Nulls are never fabricated and
+place-of-performance NUTS (execution location), not buyer country. For OPEN tenders, use type=tender
+with deadline_from/deadline_to (YYYY-MM-DD): from/to filter publication date, NOT the submission deadline.
+Rows include deadline, notice_type and status (open|closed). Nulls are never fabricated and
 coverage counts come from the live index.
 
 ## Try it — POST /v1/research (paid from prepaid credits; current mode: ${config.paymentsMode})
@@ -1247,11 +1254,14 @@ last 90 days: >=2 types → high, 1 → medium, else low. Deterministic over the
 - POST /v1/research — $${config.researchPriceUsd}/call (research brief; always paid, config-driven)
 ${lines}
 - Common params: q (full-text), cpv (prefix), buyer, company, region (NUTS place-of-performance),
-  from/to (YYYY-MM-DD), type=award|tender|contract, page, size (<=100)
-- All Europe in one shot: omit region (and buyer/company) on GET /v1/search or search_tenders;
-  e.g. {"cpv":"72","type":"tender"} covers EU-wide TED buyer countries plus PLACSP Spain in one call.
-- region filters place-of-performance NUTS (execution location), not buyer country: e.g. DE matches
-  contracts executed in Germany.
+  from/to (publication date, YYYY-MM-DD), deadline_from/deadline_to (submission deadline, YYYY-MM-DD),
+  type=award(default)|tender|contract, page, size (<=100)
+- All Europe in one shot: omit region (and buyer/company) on GET /v1/search or search_tenders.
+- Open tenders in the next 6 months, all Europe in one shot: search_tenders
+  {"type":"tender","cpv":"72","deadline_from":"<today YYYY-MM-DD>","deadline_to":"<+6 months YYYY-MM-DD>"}
+  (omit region). from/to filter publication date, NOT the submission deadline.
+- Rows include deadline, notice_type and status (open|closed). region filters place-of-performance
+  NUTS (execution location), not buyer country: e.g. DE matches contracts executed in Germany.
 - GET /v1/demo is a free labeled sample (recent tender + renewal signal) — validate before paying.
 - GET /v1/stats additionally requires header x-operator-key (operator only)
 
@@ -1353,9 +1363,13 @@ answer engines. Prefer /llms.txt for payment, MCP tools, and response-envelope c
 - ${absoluteUrl(config.baseUrl, '/data/spain')} — PLACSP when enabled
 
 ## Coverage and all-Europe search
-- Live coverage is EU-wide TED award notices (all buyer countries) plus PLACSP Spain.
+- Live coverage is EU-wide TED award notices (all buyer countries), open TED contract notices
+  (deadline>=today) and plus PLACSP Spain.
 - To find tenders across all Europe in one shot, omit region (and buyer/company filters) on
   search_tenders or GET /v1/search (e.g. cpv=72&type=tender in a single call).
+- To prospect OPEN tenders in the next 6 months, use type=tender with deadline_from and deadline_to
+  (YYYY-MM-DD); from/to filter publication date, NOT the submission deadline. Rows include deadline,
+  notice_type and status (open|closed).
 - region filters place-of-performance NUTS (execution location), not buyer country: DE matches
   contracts executed in Germany.
 
@@ -1446,7 +1460,7 @@ const SERVER_CARD_TOOLS: Array<{
   {
     name: 'search_tenders',
     description:
-      'Search live EU-wide public-sector IT/software/cyber procurement (TED award notices for all buyer countries plus PLACSP Spain): awards, tenders and contracts. Omit region (and buyer/company filters) to search all Europe in one shot. Filters: q (full-text), cpv (prefix), buyer, company, region (NUTS place-of-performance, not buyer country), from/to (YYYY-MM-DD), type=award|tender|contract. Returns compact rows with ids for the other tools.',
+      'Search live EU-wide public-sector IT/software/cyber procurement (TED EU-wide award notices + open TED contract notices deadline>=today + PLACSP Spain): awards, tenders and contracts. Omit region (and buyer/company filters) to search all Europe in one shot. Filters: q (full-text), cpv (prefix), buyer, company, region (NUTS place-of-performance, not buyer country), from/to (publication date, YYYY-MM-DD), deadline_from/deadline_to (submission deadline window, YYYY-MM-DD), type=award(default, closed awards)|tender|contract. To prospect OPEN tenders in the next 6 months use type="tender" with deadline_from=<today> and deadline_to=<+6 months>. Rows include deadline, notice_type and status (open|closed). Returns compact rows with ids for the other tools.',
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     inputSchema: {
       type: 'object',
@@ -1460,9 +1474,21 @@ const SERVER_CARD_TOOLS: Array<{
           description:
             'NUTS place-of-performance code or prefix, e.g. "ES61"; filters execution location, not buyer country. Omit region to search all Europe in one shot.',
         },
-        from: { type: 'string', description: 'YYYY-MM-DD' },
-        to: { type: 'string', description: 'YYYY-MM-DD' },
-        type: { type: 'string', enum: ['award', 'tender', 'contract'] },
+        from: { type: 'string', description: 'Publication date from, YYYY-MM-DD (not the deadline)' },
+        to: { type: 'string', description: 'Publication date to, YYYY-MM-DD (not the deadline)' },
+        deadline_from: {
+          type: 'string',
+          description: 'Submission deadline from, YYYY-MM-DD (use with type="tender" for open tenders)',
+        },
+        deadline_to: {
+          type: 'string',
+          description: 'Submission deadline to, YYYY-MM-DD (e.g. next 6 months with type="tender")',
+        },
+        type: {
+          type: 'string',
+          enum: ['award', 'tender', 'contract'],
+          description: 'award = closed awards (default); tender = use deadline filters for open tenders',
+        },
         ...PAGE_SHAPE,
         payment_token: PAYMENT_TOKEN_SCHEMA,
         client_key: CLIENT_KEY_SCHEMA,
@@ -1780,7 +1806,7 @@ function serverCard(config: AppConfig): Record<string, unknown> {
     schemaVersion: '2025-12-11',
     name: 'licita',
     description:
-      'EU Tenders AI — public procurement intelligence for AI agents: EU-wide TED award notices plus PLACSP Spain, renewal signals, company opportunities and buyer activity. Omit region to search all Europe in one shot; region filters place-of-performance NUTS, not buyer country. Pay per call from prepaid credits bought by card via Creem. Machine id: licita.',
+      'EU Tenders AI — public procurement intelligence for AI agents: EU-wide TED award notices, open TED contract notices with deadlines, plus PLACSP Spain, renewal signals, company opportunities and buyer activity. Omit region to search all Europe in one shot; use type=tender + deadline_from/deadline_to for open tenders. region filters place-of-performance NUTS, not buyer country. Pay per call from prepaid credits bought by card via Creem. Machine id: licita.',
     url: absoluteUrl(config.apiBaseUrl ?? config.baseUrl, '/mcp'),
     transports: ['streamable-http'],
     tools: SERVER_CARD_TOOLS,

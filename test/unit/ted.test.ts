@@ -3,8 +3,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   TED_FIELDS,
+  buildContractNoticeQuery,
   buildQuery,
   harvestTedAwards,
+  harvestTedContractNotices,
   tedSearch,
   windowStartYyyymmdd,
 } from '../../src/ingest/ted.js';
@@ -24,6 +26,34 @@ describe('buildQuery / windowStartYyyymmdd', () => {
         'AND publication-date>=20240813 AND classification-cpv IN (72* 48*)',
     );
     expect(query).not.toContain('buyer-country');
+  });
+
+  it('builds the contract-notice query with the deadline floor and requests deadline fields', async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    const fetchFn = vi.fn().mockImplementation(async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+      return jsonResponse({ notices: [], totalNoticeCount: 0 });
+    });
+    const gen = harvestTedContractNotices({
+      months: 24,
+      fetchFn: fetchFn as unknown as typeof fetch,
+      requestDelayMs: 0,
+      log: () => {},
+      now: new Date(Date.UTC(2026, 11, 18)),
+    });
+    for await (const _notice of gen) {
+      // no-op
+    }
+    const query = String(bodies[0].query);
+    expect(query).toContain('notice-type=cn-standard');
+    expect(query).toContain('deadline-receipt-tender-date-lot>=20261218');
+    expect(query).toContain('classification-cpv IN (72* 48*)');
+    expect(query).not.toContain('buyer-country');
+    expect(bodies[0].fields).toEqual(expect.arrayContaining([
+      'deadline-receipt-tender-date-lot',
+      'deadline-receipt-tender-time-lot',
+    ]));
+    expect(buildContractNoticeQuery('20261218')).toBe(query);
   });
 
   it('window = last N months', () => {

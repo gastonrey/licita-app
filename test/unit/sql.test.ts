@@ -81,6 +81,9 @@ describe('buildSearchQuery', () => {
       value: '1000.50',
       currency: 'EUR',
       cpv: '72000000',
+      notice_type: 'can-standard',
+      deadline: null,
+      tender_status: null,
     });
     expect(row).toEqual({
       kind: 'award',
@@ -95,6 +98,9 @@ describe('buildSearchQuery', () => {
       value: 1000.5,
       currency: 'EUR',
       cpv: '72000000',
+      notice_type: 'can-standard',
+      deadline: null,
+      status: null,
     });
   });
 

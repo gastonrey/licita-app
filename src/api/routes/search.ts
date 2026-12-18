@@ -99,6 +99,8 @@ export function buildSearchQuery(q: SearchQuery): { text: string; values: unknow
   if (q.region) where.push(`${cfg.nutsCol} LIKE ${p.push(`${q.region}%`)}`);
   if (q.from) where.push(`${cfg.dateCol} >= ${p.push(q.from)}::date`);
   if (q.to) where.push(`${cfg.dateCol} <= ${p.push(q.to)}::date`);
+  if (q.deadline_from) where.push(`t.deadline >= ${p.push(q.deadline_from)}::date`);
+  if (q.deadline_to) where.push(`t.deadline < (${p.push(q.deadline_to)}::date + interval '1 day')`);
 
   const companyCols =
     cfg.companyMode === 'direct'
@@ -119,6 +121,11 @@ SELECT
   ${cfg.valueCol} AS value,
   ${cfg.currencyCol} AS currency,
   ${cfg.cpvCol} AS cpv,
+  t.notice_type AS notice_type,
+  t.deadline AS deadline,
+  CASE WHEN t.deadline IS NULL THEN NULL
+       WHEN t.deadline > now() THEN 'open'
+       ELSE 'closed' END AS tender_status,
   count(*) OVER() AS total_count
 ${cfg.from}
 ${where.length ? `WHERE ${where.join('\nAND ')}` : ''}
@@ -141,6 +148,12 @@ export interface SearchRow {
   value: number | null;
   currency: string | null;
   cpv: string | null;
+  /** upstream notice type (e.g. can-standard, cn-standard, PLACSP PUB/RES) */
+  notice_type: string | null;
+  /** submission deadline when the source provides one, ISO-8601 UTC */
+  deadline: string | null;
+  /** derived from deadline vs now; null when no deadline is known */
+  status: 'open' | 'closed' | null;
   /** tender this row belongs to (award/contract rows; equals id for tender rows) */
   tender_id: number | null;
   tender_source_ref: string | null;
@@ -158,6 +171,10 @@ export function mapSearchRow(kind: SearchQuery['type'], r: Record<string, unknow
     value: num(r.value),
     currency: (r.currency as string) ?? null,
     cpv: (r.cpv as string) ?? null,
+    notice_type: (r.notice_type as string) ?? null,
+    deadline: r.deadline ? new Date(r.deadline as string).toISOString() : null,
+    status:
+      r.tender_status === 'open' || r.tender_status === 'closed' ? r.tender_status : null,
     tender_id: r.tender_id != null ? Number(r.tender_id) : null,
     tender_source_ref: (r.tender_source_ref as string) ?? null,
   };

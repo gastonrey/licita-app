@@ -169,7 +169,7 @@ const TOOLS: Record<string, ToolDef> = {
   search_tenders: {
     endpointKey: 'GET /v1/search',
     description:
-      'Search live EU-wide public-sector IT/software/cyber procurement (TED award notices for all buyer countries plus PLACSP Spain): awards, tenders and contracts. Omit region (and buyer/company filters) to search all Europe in one shot. Filters: q (full-text), cpv (prefix), buyer, company, region (NUTS place-of-performance, not buyer country), from/to (YYYY-MM-DD), type=award|tender|contract. Returns compact rows with ids for the other tools.',
+      'Search live EU-wide public-sector IT/software/cyber procurement (TED EU-wide award notices + open TED contract notices deadline>=today + PLACSP Spain): awards, tenders and contracts. Omit region (and buyer/company filters) to search all Europe in one shot. Filters: q (full-text), cpv (prefix), buyer, company, region (NUTS place-of-performance, not buyer country), from/to (publication date, YYYY-MM-DD), deadline_from/deadline_to (submission deadline window, YYYY-MM-DD), type=award(default, closed awards)|tender|contract. To prospect OPEN tenders in the next 6 months use type="tender" with deadline_from=<today> and deadline_to=<+6 months>. Rows include deadline, notice_type and status (open|closed). Returns compact rows with ids for the other tools.',
     hints: { readOnly: true, destructive: false, idempotent: true, openWorld: true },
     schema: {
       q: z.string().min(1).max(200).optional(),
@@ -182,9 +182,20 @@ const TOOLS: Record<string, ToolDef> = {
         .describe(
           'NUTS place-of-performance code or prefix, e.g. "ES61"; filters execution location, not buyer country. Omit region to search all Europe in one shot.',
         ),
-      from: z.string().optional().describe('YYYY-MM-DD'),
-      to: z.string().optional().describe('YYYY-MM-DD'),
-      type: z.enum(['award', 'tender', 'contract']).default('award'),
+      from: z.string().optional().describe('Publication date from, YYYY-MM-DD (not the deadline)'),
+      to: z.string().optional().describe('Publication date to, YYYY-MM-DD (not the deadline)'),
+      deadline_from: z
+        .string()
+        .optional()
+        .describe('Submission deadline from, YYYY-MM-DD (use with type="tender" for open tenders)'),
+      deadline_to: z
+        .string()
+        .optional()
+        .describe('Submission deadline to, YYYY-MM-DD (e.g. next 6 months with type="tender")'),
+      type: z
+        .enum(['award', 'tender', 'contract'])
+        .default('award')
+        .describe('award = closed award notices (default); tender = tender/contract notices (use deadline filters for open tenders)'),
       ...pageShape,
     },
     run: async (db, args) => {
@@ -223,6 +234,11 @@ const TOOLS: Record<string, ToolDef> = {
         cpv_all: (t.cpv_all as string[]) ?? [],
         procedure_type: (t.procedure_type as string) ?? null,
         deadline: t.deadline ? new Date(t.deadline as string).toISOString() : null,
+        status: t.deadline
+          ? new Date(t.deadline as string).getTime() > Date.now()
+            ? 'open'
+            : 'closed'
+          : null,
         estimated_value: num(t.estimated_value),
         currency: (t.currency as string) ?? null,
         nuts: (t.nuts as string) ?? null,
@@ -623,9 +639,10 @@ export function buildMcpServer(
     { name: 'licita', version: '0.1.0' },
     {
       instructions:
-        'Live coverage: EU-wide TED award notices (all buyer countries) plus Spanish PLACSP. ' +
-        'To find tenders across all Europe in one shot, call search_tenders without region (e.g. cpv="72", type="tender"). ' +
-        'region filters place-of-performance NUTS, not buyer country. ' +
+        'Live coverage: EU-wide TED award notices (all buyer countries), open TED contract notices (deadline>=today) and Spanish PLACSP. ' +
+        'To find tenders across all Europe in one shot, call search_tenders without region. ' +
+        'To prospect OPEN tenders in the next 6 months use type="tender" with deadline_from=<today YYYY-MM-DD> and deadline_to=<+6 months YYYY-MM-DD>; from/to filter publication date, not the deadline. ' +
+        'Rows include deadline, notice_type and status (open|closed). region filters place-of-performance NUTS, not buyer country. ' +
         'Spanish public procurement intelligence (IT/software/cyber CPV 72*/48*). ' +
         'Most tools are paid per call from a prepaid credit balance. If a tool returns {"payment_required": true, ...}, ' +
         'follow its how_to_pay steps: buy a credit pack with card through Creem (billing_purchase_credits or POST ' +

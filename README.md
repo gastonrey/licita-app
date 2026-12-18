@@ -5,9 +5,12 @@
 Agent-native procurement intelligence API for European software, IT and
 cybersecurity SMEs (CPV 72*/48*). TED (Tenders Electronic Daily) is the
 primary EU source. The live harvest indexes EU-wide TED award notices (all
-buyer countries). PLACSP is an optional Spanish national source when enabled.
+buyer countries) plus open TED contract notices with submission deadlines.
+PLACSP is an optional Spanish national source when enabled.
 To search all Europe in one shot, omit `region` on `GET /v1/search` or MCP
 `search_tenders`; `region` filters place-of-performance NUTS, not buyer country.
+To prospect open tenders in the next 6 months, use `type=tender` with
+`deadline_from` / `deadline_to`; `from` / `to` filter publication date.
 
 An external AI agent can — with **no human operator and no prior knowledge** —
 discover the service (`GET /llms.txt`), understand it (`/openapi.json`,
@@ -204,7 +207,7 @@ that harvest; it only gates the weekly digest. See DEPLOYMENT.md §4.
 
 | Source | Status | Notes |
 |---|---|---|
-| TED Search API v3 | **live** (default) | EU-wide award notices (all buyer countries), CPV 72*/48*, `INGEST_MONTHS` window |
+| TED Search API v3 | **live** (default) | EU-wide award notices (all buyer countries) + open `cn-standard` contract notices with deadlines, CPV 72*/48*, `INGEST_MONTHS` window |
 | PLACSP sindicación (CODICE 3.2 over ATOM) | **live behind flag** (`PLACSP_ENABLED=true`) | Licitaciones feed (sindicacion_643) + contratos menores feed (sindicacion_1143), paged via RFC 5005 `rel=next`. Award rows only from TenderResults with awarded/formalized result codes; NIFs only from `schemeName="NIF"` — nothing is fabricated. License: datos abiertos, reuse per [datos.gob.es/avisolegal](https://www.datos.gob.es/avisolegal). |
 
 Ingestion is idempotent (upserts keyed by `(source_id, source_ref)`) and safe

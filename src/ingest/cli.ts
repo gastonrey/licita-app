@@ -1,19 +1,20 @@
-// Ingest CLI (SPEC §8): `npm run ingest -- --once [--source ted|placsp|all]`
+// Ingest CLI (SPEC §8): `npm run ingest -- --once [--source ted|ted-contracts|placsp|all]`
 // Runs one full harvest per selected source (window = INGEST_MONTHS) +
 // refresh_contract_dups(), recomputeSignals, and prints a JSON summary:
 // {notices_seen, upserted, companies, buyers, errors}.
-// Default source is TED (current behavior); PLACSP additionally requires
-// PLACSP_ENABLED=true. The daily scheduler adds PLACSP only when
-// PLACSP_SCHEDULE=true (and PLACSP_ENABLED=true).
+// Default sources are TED award notices + open TED contract notices;
+// PLACSP additionally requires PLACSP_ENABLED=true. The daily scheduler adds
+// PLACSP only when PLACSP_SCHEDULE=true (and PLACSP_ENABLED=true).
 
 import { loadConfig, type AppConfig } from '../config.js';
 import { createDb, type Db } from '../db/client.js';
 import { runMigrations } from '../db/migrate.js';
 import { recomputeSignals } from '../forecast/signals.js';
+import type { TedNotice } from '../domain/types.js';
 import { ensureSource, persistNotice } from './normalize.js';
 import { ensurePlacspSource, persistPlacspDoc } from './normalize-placsp.js';
 import { harvestPlacsp } from './placsp.js';
-import { harvestTedAwards } from './ted.js';
+import { harvestTedAwards, harvestTedContractNotices } from './ted.js';
 
 export interface IngestSummary {
   notices_seen: number;
@@ -33,25 +34,35 @@ function log(entry: Record<string, unknown>): void {
   console.log(JSON.stringify({ ts: new Date().toISOString(), ...entry }));
 }
 
-export type IngestSource = 'ted' | 'placsp' | 'all';
+export type IngestSource = 'ted' | 'ted-contracts' | 'placsp' | 'all';
+type HarvestSource = 'ted' | 'ted-contracts' | 'placsp';
 
 export interface RunIngestOptions {
   maxNotices?: number; // smoke/test cap (applies per source)
-  source?: IngestSource; // default: ted (+ placsp on scheduler when PLACSP_SCHEDULE)
+  source?: IngestSource; // default: ted + ted-contracts (+ placsp on scheduler when PLACSP_SCHEDULE)
   /** Test seam: injected into the PLACSP harvester. */
   fetchFn?: typeof fetch;
 }
 
 /**
- * Which sources a run covers. Explicit `source` wins; otherwise TED only,
- * plus PLACSP on the scheduler path when PLACSP_SCHEDULE && PLACSP_ENABLED.
+ * Which sources a run covers. Explicit `source` wins; otherwise TED awards +
+ * open TED contract notices, plus PLACSP on the scheduler path when
+ * PLACSP_SCHEDULE && PLACSP_ENABLED.
  */
 export function resolveSources(
   config: AppConfig,
   source: IngestSource | undefined,
-): Array<'ted' | 'placsp'> {
-  const out: Array<'ted' | 'placsp'> =
-    source === 'all' ? ['ted', 'placsp'] : source === 'placsp' ? ['placsp'] : ['ted'];
+): HarvestSource[] {
+  const out: HarvestSource[] =
+    source === 'all'
+      ? ['ted', 'ted-contracts', 'placsp']
+      : source === 'placsp'
+        ? ['placsp']
+        : source === 'ted-contracts'
+          ? ['ted-contracts']
+          : source === 'ted'
+            ? ['ted']
+            : ['ted', 'ted-contracts'];
   if (source === undefined && config.placsp.schedule && config.placsp.enabled) out.push('placsp');
   return out;
 }
@@ -90,6 +101,7 @@ export async function runIngestOnce(
       continue;
     }
     if (source === 'ted') await runTedIngest(config, db, summary, opts);
+    else if (source === 'ted-contracts') await runTedContractIngest(config, db, summary, opts);
     else await runPlacspIngest(config, db, summary, opts);
   }
 
@@ -107,18 +119,12 @@ export async function runIngestOnce(
   return summary;
 }
 
-async function runTedIngest(
-  config: AppConfig,
+async function drainTedHarvest(
   db: Db,
+  sourceId: number,
   summary: IngestSummary,
-  opts: RunIngestOptions,
+  harvest: AsyncGenerator<TedNotice, unknown, unknown>,
 ): Promise<void> {
-  const sourceId = await ensureSource(db, 'ted');
-
-  const harvest = harvestTedAwards({
-    months: config.ingestMonths,
-    maxNotices: opts.maxNotices,
-  });
   // A failing notice must not abort the harvest (resumable: re-run is idempotent).
   let iterResult = await harvest.next();
   while (!iterResult.done) {
@@ -143,6 +149,43 @@ async function runTedIngest(
     }
     iterResult = await harvest.next();
   }
+}
+
+async function runTedIngest(
+  config: AppConfig,
+  db: Db,
+  summary: IngestSummary,
+  opts: RunIngestOptions,
+): Promise<void> {
+  const sourceId = await ensureSource(db, 'ted');
+  await drainTedHarvest(
+    db,
+    sourceId,
+    summary,
+    harvestTedAwards({
+      months: config.ingestMonths,
+      maxNotices: opts.maxNotices,
+    }),
+  );
+}
+
+/** Open TED contract notices (deadline >= today) for tender prospecting. */
+async function runTedContractIngest(
+  config: AppConfig,
+  db: Db,
+  summary: IngestSummary,
+  opts: RunIngestOptions,
+): Promise<void> {
+  const sourceId = await ensureSource(db, 'ted');
+  await drainTedHarvest(
+    db,
+    sourceId,
+    summary,
+    harvestTedContractNotices({
+      months: config.ingestMonths,
+      maxNotices: opts.maxNotices,
+    }),
+  );
 }
 
 async function runPlacspIngest(
@@ -198,9 +241,12 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   const maxNotices = maxIdx >= 0 ? Number(argv[maxIdx + 1]) : undefined;
   const srcIdx = argv.indexOf('--source');
   const sourceRaw = srcIdx >= 0 ? argv[srcIdx + 1] : undefined;
-  if (sourceRaw !== undefined && !['ted', 'placsp', 'all'].includes(sourceRaw)) {
+  if (sourceRaw !== undefined && !['ted', 'ted-contracts', 'placsp', 'all'].includes(sourceRaw)) {
     console.error(
-      JSON.stringify({ level: 'fatal', msg: `invalid --source '${sourceRaw}' (ted|placsp|all)` }),
+      JSON.stringify({
+        level: 'fatal',
+        msg: `invalid --source '${sourceRaw}' (ted|ted-contracts|placsp|all)`,
+      }),
     );
     return 1;
   }

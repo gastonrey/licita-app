@@ -27,6 +27,7 @@ import { resolveBuyer, resolveCompany } from './identity.js';
 export interface NormalizedAwardRow extends NormalizedAward {
   startDate: string | null;
   endDate: string | null; // explicit end from the notice (not derived)
+  deadline: string | null; // TED submission deadline (contract notices)
   winnerNif: string | null;
 }
 
@@ -95,6 +96,27 @@ export function allLangValues(v: unknown): string[] {
   };
   walk(v);
   return [...new Set(out.map((s) => s.trim()).filter(Boolean))];
+}
+
+/** Combine TED deadline date + time (both may carry offsets) into UTC ISO. */
+export function parseTedDeadline(dateVal: unknown, timeVal: unknown): string | null {
+  const d = typeof dateVal === 'string' ? dateVal.trim() : '';
+  if (!/^\d{4}-\d{2}-\d{2}/.test(d)) return null;
+  const datePart = d.slice(0, 10);
+  const dateRest = d.slice(10); // e.g. "+01:00" or "Z" (often empty)
+  const t = typeof timeVal === 'string' ? timeVal.trim() : '';
+  let timePart = '23:59:00';
+  let tz = dateRest || 'Z';
+  const tm = t.match(/^(\d{2}:\d{2}(?::\d{2})?)(.*)$/);
+  if (tm) {
+    timePart = tm[1].length === 5 ? `${tm[1]}:00` : tm[1];
+    if (tm[2]) tz = tm[2];
+  }
+  // Normalize "+0100" offsets to "+01:00" for Date parsing.
+  if (/^[+-]\d{4}$/.test(tz)) tz = `${tz.slice(0, 3)}:${tz.slice(3)}`;
+  const parsed = new Date(`${datePart}T${timePart}${tz}`);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed.toISOString();
 }
 
 /** "2026-07-01+02:00" | "2026-07-01Z" | "20260701" → "2026-07-01". */
@@ -267,6 +289,10 @@ export function parseTedNotice(notice: TedNotice): NormalizedAwardRow[] {
     ),
     startDate: isoDate(asArray(notice['contract-duration-start-date-lot'])[0]),
     endDate: isoDate(asArray(notice['contract-duration-end-date-lot'])[0]),
+    deadline: parseTedDeadline(
+      asArray(notice['deadline-receipt-tender-date-lot'])[0],
+      asArray(notice['deadline-receipt-tender-time-lot'])[0],
+    ),
     url: TED_NOTICE_URL(sourceRef),
     raw: notice as unknown,
   };
@@ -411,7 +437,7 @@ export function buildTenderUpsert(t: {
   nuts: string | null;
   url: string | null;
   raw: unknown;
-  /** Optional columns populated by the PLACSP path (TED leaves them null). */
+  /** Optional columns populated by PLACSP or TED contract notices (cn-*). */
   procedureType?: string | null;
   deadline?: string | null;
   estimatedValue?: number | null;
@@ -640,6 +666,8 @@ export async function persistNotice(
       (await q.query(s.text, s.values)).rows;
 
     const first = rows[0];
+    const isContractNotice =
+      typeof first.noticeType === 'string' && first.noticeType.startsWith('cn-');
 
     for (const code of first.cpvs) await run(buildCpvInsert(code));
     const cpvMain = first.cpvs.find((c) => c.startsWith('72') || c.startsWith('48')) ?? first.cpvs[0] ?? null;
@@ -678,10 +706,22 @@ export async function persistNotice(
         nuts: first.buyer.nuts,
         url: first.url,
         raw: notice,
+        deadline: first.deadline,
+        // Contract notices carry the estimated tender value; award notice
+        // totals are award values and stay on awards, not estimated_value.
+        estimatedValue: isContractNotice ? first.value : null,
+        currency: isContractNotice ? first.currency : null,
       }),
     );
     const tenderId = tenderRows[0].id as number;
     counts.tenders += 1;
+
+    // Contract notices (cn-*) are open-tender records, not awards: stop here
+    // so no award/contract rows are fabricated without a winner.
+    if (isContractNotice) {
+      await client.query('COMMIT');
+      return counts;
+    }
 
     for (const row of rows) {
       let winnerCompanyId: number | null = null;
