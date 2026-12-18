@@ -54,6 +54,8 @@ export const searchQuerySchema = paginationSchema.extend({
   region: nutsSchema.optional(),
   from: isoDateSchema.optional(),
   to: isoDateSchema.optional(),
+  deadline_from: isoDateSchema.optional(),
+  deadline_to: isoDateSchema.optional(),
   type: z.enum(['award', 'tender', 'contract']).default('award'),
 });
 

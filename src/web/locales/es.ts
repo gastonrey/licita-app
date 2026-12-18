@@ -433,7 +433,7 @@ export const es: Locale = {
       intro:
         'Anuncios de adjudicación de contratación pública de la UE ingeridos de TED (Tenders Electronic Daily). La evidencia enlaza con el anuncio original (<code>ted.europa.eu/udl?uri=TED:NOTICE:…</code>).',
       bullets: [
-        '<strong>Cobertura</strong> — anuncios TED con número de publicación, comprador, adjudicatario, CPV, importes e indicadores de acuerdo marco. La cosecha en vivo cubre compradores TED de toda la UE; los recuentos operativos están en <a href="/es/status">estado</a> y <a href="/es/data">datos</a>.',
+        '<strong>Cobertura</strong> — anuncios TED con número de publicación, comprador, adjudicatario, CPV, importes e indicadores de acuerdo marco, más anuncios de licitación abiertos <code>cn-standard</code> con plazo de presentación. Las filas incluyen <code>deadline</code>, <code>notice_type</code> y <code>status</code>; usa <code>type=tender</code> con <code>deadline_from</code>/<code>deadline_to</code> para prospectar licitaciones abiertas. Los recuentos operativos están en <a href="/es/status">estado</a> y <a href="/es/data">datos</a>.',
         '<strong>Señales de renovación</strong> — las señales de vencimiento de duración, vencimiento de marco y recurrencia se derivan de adjudicaciones históricas (heurística determinista, confianza baja|media|alta).',
         '<strong>Consulta</strong> — <code>GET /v1/search</code>, <code>GET /v1/tenders/:id</code>, <code>POST /v1/research</code> (informe de tema), <code>GET /v1/renewals</code>.',
       ],

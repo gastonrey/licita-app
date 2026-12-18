@@ -77,6 +77,11 @@ export function tenderHandler(ctx: RouteCtx) {
       cpv_all: (t.cpv_all as string[]) ?? [],
       procedure_type: (t.procedure_type as string) ?? null,
       deadline: t.deadline ? new Date(t.deadline as string).toISOString() : null,
+      status: t.deadline
+        ? new Date(t.deadline as string).getTime() > Date.now()
+          ? 'open'
+          : 'closed'
+        : null,
       estimated_value: num(t.estimated_value),
       currency: (t.currency as string) ?? null,
       nuts: (t.nuts as string) ?? null,

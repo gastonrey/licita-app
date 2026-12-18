@@ -23,6 +23,8 @@ export const TED_FIELDS = [
   'notice-type',
   'publication-date',
   'dispatch-date',
+  'deadline-receipt-tender-date-lot',
+  'deadline-receipt-tender-time-lot',
   'buyer-name',
   'buyer-country',
   'buyer-identifier',
@@ -104,6 +106,15 @@ export function buildQuery(sinceYyyymmdd: string): string {
   );
 }
 
+/** Expert query: open TED contract notices (standard regime), IT CPV 72xx/48xx. */
+export function buildContractNoticeQuery(todayYyyymmdd: string): string {
+  return (
+    `notice-type=cn-standard ` +
+    `AND deadline-receipt-tender-date-lot>=${todayYyyymmdd} ` +
+    `AND classification-cpv IN (72* 48*)`
+  );
+}
+
 class HttpError extends Error {
   constructor(
     readonly status: number,
@@ -167,7 +178,8 @@ export async function tedSearch(
  * (Elasticsearch point-in-time: consistent pages, no 15k ceiling).
  * Safe to kill at any point: pages already processed are idempotently upserted.
  */
-export async function* harvestTedAwards(
+async function* harvestTedQuery(
+  query: string,
   opts: TedHarvestOptions,
 ): AsyncGenerator<TedNotice, TedHarvestStats, unknown> {
   const pageSize = Math.min(opts.pageSize ?? 250, 250);
@@ -176,7 +188,6 @@ export async function* harvestTedAwards(
   // One circuit-lite guard per harvest run (C2.3): after 3 consecutive
   // failures the next attempt waits 60s instead of the short backoff.
   const circuit = opts.circuit ?? createBackoffCircuit();
-  const query = buildQuery(windowStartYyyymmdd(opts.months, opts.now));
   log({ msg: 'ted harvest start', query, pageSize, maxNotices: opts.maxNotices ?? null });
 
   let token: string | undefined;
@@ -221,4 +232,19 @@ export async function* harvestTedAwards(
 
   log({ msg: 'ted harvest done', seen, pages, totalNoticeCount: total });
   return { noticesSeen: seen, pages, totalNoticeCount: total };
+}
+
+/** Stream EU-wide award notices (last N months). */
+export function harvestTedAwards(
+  opts: TedHarvestOptions,
+): AsyncGenerator<TedNotice, TedHarvestStats, unknown> {
+  return harvestTedQuery(buildQuery(windowStartYyyymmdd(opts.months, opts.now)), opts);
+}
+
+/** Stream open TED contract notices (deadline >= today) for tender prospecting. */
+export function harvestTedContractNotices(
+  opts: TedHarvestOptions,
+): AsyncGenerator<TedNotice, TedHarvestStats, unknown> {
+  const today = windowStartYyyymmdd(0, opts.now);
+  return harvestTedQuery(buildContractNoticeQuery(today), opts);
 }

@@ -429,7 +429,7 @@ export const en: Locale = {
       intro:
         'EU public procurement award notices ingested from TED (Tenders Electronic Daily). Provenance links to the original notice (<code>ted.europa.eu/udl?uri=TED:NOTICE:…</code>).',
       bullets: [
-        '<strong>Coverage</strong> — TED award notices with publication number, buyer, winner, CPV, values and framework flags. The live harvest covers TED buyers EU-wide; operational counts live on <a href="/status">status</a> and <a href="/data">data</a>.',
+        '<strong>Coverage</strong> — TED award notices with publication number, buyer, winner, CPV, values and framework flags, plus open <code>cn-standard</code> contract notices with submission deadlines. Search rows include <code>deadline</code>, <code>notice_type</code> and <code>status</code>; use <code>type=tender</code> with <code>deadline_from</code>/<code>deadline_to</code> to prospect open tenders. Operational counts live on <a href="/status">status</a> and <a href="/data">data</a>.',
         '<strong>Renewal signals</strong> — duration-expiry, framework-expiry and recurrence signals are derived from historical awards (deterministic heuristic, confidence low|medium|high).',
         '<strong>Query</strong> — <code>GET /v1/search</code>, <code>GET /v1/tenders/:id</code>, <code>POST /v1/research</code> (topic brief), <code>GET /v1/renewals</code>.',
       ],

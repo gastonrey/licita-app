@@ -295,9 +295,21 @@ const SEARCH_INPUT_SCHEMA = {
       description:
         'NUTS place-of-performance code or prefix, e.g. "ES61"; filters execution location, not buyer country. Omit region to search all Europe in one shot.',
     },
-    from: { type: 'string', description: 'YYYY-MM-DD' },
-    to: { type: 'string', description: 'YYYY-MM-DD' },
-    type: { type: 'string', enum: ['award', 'tender', 'contract'] },
+    from: { type: 'string', description: 'Publication date from, YYYY-MM-DD (not the deadline)' },
+    to: { type: 'string', description: 'Publication date to, YYYY-MM-DD (not the deadline)' },
+    deadline_from: {
+      type: 'string',
+      description: 'Submission deadline from, YYYY-MM-DD (use with type="tender" for open tenders)',
+    },
+    deadline_to: {
+      type: 'string',
+      description: 'Submission deadline to, YYYY-MM-DD (e.g. next 6 months with type="tender")',
+    },
+    type: {
+      type: 'string',
+      enum: ['award', 'tender', 'contract'],
+      description: 'award = closed awards (default); tender = use deadline filters for open tenders',
+    },
     page: { type: 'number' },
     size: { type: 'number' },
   },
@@ -473,7 +485,7 @@ const PAID_MCP_TOOLS: PaidMcpTool[] = [
   {
     name: 'search_tenders',
     description:
-      'Search live EU-wide public-sector IT/software/cyber procurement (TED award notices for all buyer countries plus PLACSP Spain): awards, tenders and contracts. Omit region (and buyer/company filters) to search all Europe in one shot. Filters: q (full-text), cpv (prefix), buyer, company, region (NUTS place-of-performance, not buyer country), from/to (YYYY-MM-DD), type=award|tender|contract. Returns compact rows with ids for the other tools.',
+      'Search live EU-wide public-sector IT/software/cyber procurement (TED EU-wide award notices + open TED contract notices deadline>=today + PLACSP Spain): awards, tenders and contracts. Omit region (and buyer/company filters) to search all Europe in one shot. Filters: q (full-text), cpv (prefix), buyer, company, region (NUTS place-of-performance, not buyer country), from/to (publication date, YYYY-MM-DD), deadline_from/deadline_to (submission deadline window, YYYY-MM-DD), type=award(default, closed awards)|tender|contract. To prospect OPEN tenders in the next 6 months use type="tender" with deadline_from=<today> and deadline_to=<+6 months>. Rows include deadline, notice_type and status (open|closed). Returns compact rows with ids for the other tools.',
     inputSchema: SEARCH_INPUT_SCHEMA,
     example: { q: 'cloud services', type: 'award', page: 1, size: 20 },
     output: OUTPUT_SEARCH,

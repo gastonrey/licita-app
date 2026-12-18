@@ -50,6 +50,8 @@ export interface TedNotice {
   'duration-period-value-lot'?: Array<number | string>;
   'dispatch-date'?: string[];
   'deadline'?: string[];
+  'deadline-receipt-tender-date-lot'?: string[];
+  'deadline-receipt-tender-time-lot'?: string[];
   'document-sent-date'?: string[];
   links?: { notice?: Record<string, string> };
   [key: string]: unknown;

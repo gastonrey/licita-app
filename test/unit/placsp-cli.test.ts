@@ -35,22 +35,23 @@ describe('resolveSources', () => {
   it('explicit --source wins', () => {
     const c = makeTestConfig();
     expect(resolveSources(c, 'ted')).toEqual(['ted']);
+    expect(resolveSources(c, 'ted-contracts')).toEqual(['ted-contracts']);
     expect(resolveSources(c, 'placsp')).toEqual(['placsp']);
-    expect(resolveSources(c, 'all')).toEqual(['ted', 'placsp']);
+    expect(resolveSources(c, 'all')).toEqual(['ted', 'ted-contracts', 'placsp']);
   });
 
-  it('default (scheduler/CLI without --source) is TED only', () => {
-    expect(resolveSources(makeTestConfig(), undefined)).toEqual(['ted']);
+  it('default (scheduler/CLI without --source) is TED awards + open contracts', () => {
+    expect(resolveSources(makeTestConfig(), undefined)).toEqual(['ted', 'ted-contracts']);
   });
 
   it('scheduler adds PLACSP only when PLACSP_SCHEDULE and PLACSP_ENABLED', () => {
     const off = makeTestConfig({
       placsp: { enabled: true, maxPages: 5, delayMs: 500, schedule: false },
     });
-    expect(resolveSources(off, undefined)).toEqual(['ted']);
+    expect(resolveSources(off, undefined)).toEqual(['ted', 'ted-contracts']);
     const on = makeTestConfig({
       placsp: { enabled: true, maxPages: 5, delayMs: 500, schedule: true },
     });
-    expect(resolveSources(on, undefined)).toEqual(['ted', 'placsp']);
+    expect(resolveSources(on, undefined)).toEqual(['ted', 'ted-contracts', 'placsp']);
   });
 });
