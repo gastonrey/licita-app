@@ -1024,7 +1024,8 @@ left. Effectively 24 of the 25 calls are usable; this is a conservative safety c
 ${priceTable(config, 'en')}
 <p class="muted"><code>GET /v1/stats</code> additionally requires header
 <code>x-operator-key</code>. Common query params: <code>page</code>, <code>size</code> (≤100),
-<code>cpv</code> (prefix), <code>region</code> (NUTS), <code>from</code>/<code>to</code> (YYYY-MM-DD).</p>
+<code>cpv</code> (prefix), <code>region</code> (NUTS place-of-performance), <code>from</code>/<code>to</code> (YYYY-MM-DD).</p>
+<p><strong>Live coverage</strong> — Spanish-focused index (TED buyer-country=ES and PLACSP); other EU member states are not indexed as standalone coverage yet. The <code>region</code> filter uses <code>place-of-performance</code> NUTS (execution location), not buyer country: a code like <code>DE</code> matches contracts executed in Germany.</p>
 
 <h2>MCP</h2>
 <p>Streamable-HTTP MCP server at <code>POST /mcp</code> (transport is free; tools are
@@ -1238,8 +1239,11 @@ last 90 days: >=2 types → high, 1 → medium, else low. Deterministic over the
 ## Endpoints (USD per call; JSON envelope {data, meta})
 - POST /v1/research — $${config.researchPriceUsd}/call (research brief; always paid, config-driven)
 ${lines}
-- Common params: q (full-text), cpv (prefix), buyer, company, region (NUTS), from/to (YYYY-MM-DD),
-  type=award|tender|contract, page, size (<=100)
+- Common params: q (full-text), cpv (prefix), buyer, company, region (NUTS place-of-performance),
+  from/to (YYYY-MM-DD), type=award|tender|contract, page, size (<=100)
+- Live coverage is Spanish-focused (TED buyer-country=ES and PLACSP); other EU member states are
+  not indexed as standalone coverage yet. region filters place-of-performance NUTS (execution location), not buyer country:
+  e.g. DE matches contracts executed in Germany.
 - GET /v1/demo is a free labeled sample (recent tender + renewal signal) — validate before paying.
 - GET /v1/stats additionally requires header x-operator-key (operator only)
 
@@ -1427,7 +1431,7 @@ const SERVER_CARD_TOOLS: Array<{
   {
     name: 'search_tenders',
     description:
-      'Search Spanish public-sector IT/software/cyber procurement: awards, tenders and contracts. Filters: q (full-text), cpv (prefix), buyer, company, region (NUTS), from/to (YYYY-MM-DD), type=award|tender|contract. Returns compact rows with ids for the other tools.',
+      'Search live Spanish-focused public-sector IT/software/cyber procurement (TED buyer-country=ES and PLACSP; other EU member states are not indexed as standalone coverage yet): awards, tenders and contracts. Filters: q (full-text), cpv (prefix), buyer, company, region (NUTS place-of-performance, not buyer country — a code like "DE" matches contracts executed in Germany), from/to (YYYY-MM-DD), type=award|tender|contract. Returns compact rows with ids for the other tools.',
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     inputSchema: {
       type: 'object',
@@ -1436,7 +1440,11 @@ const SERVER_CARD_TOOLS: Array<{
         cpv: { type: 'string', description: 'CPV code or prefix, e.g. "72"' },
         buyer: { type: 'string', minLength: 2, maxLength: 200 },
         company: { type: 'string', minLength: 2, maxLength: 200 },
-        region: { type: 'string', description: 'NUTS code or prefix, e.g. "ES61"' },
+        region: {
+          type: 'string',
+          description:
+            'NUTS place-of-performance code or prefix, e.g. "ES61"; filters execution location, not buyer country (e.g. "DE" matches contracts executed in Germany)',
+        },
         from: { type: 'string', description: 'YYYY-MM-DD' },
         to: { type: 'string', description: 'YYYY-MM-DD' },
         type: { type: 'string', enum: ['award', 'tender', 'contract'] },

@@ -718,7 +718,7 @@ export const es: Locale = {
 <h2>CPV 72 — servicios de TI</h2>
 <p>La división <strong>72</strong> cubre servicios de TI: consultoría, desarrollo, soporte y afines. Muchos contratos públicos de software y ciber están aquí o en divisiones IT vecinas. Los filtros de prefijo en el <a href="/es/radar">Radar</a> y la API usan el CPV publicado; no reclasifican anuncios.</p>
 <h2>Códigos de región NUTS</h2>
-<p>Los códigos <strong>NUTS</strong> (Nomenclatura de Unidades Territoriales Estadísticas) ubican compradores y adjudicaciones (por ejemplo ES511). EU Tenders AI guarda la región cuando la fuente la aporta. Los campos vacíos siguen vacíos: no se infieren del nombre del órgano.</p>
+<p>Los códigos <strong>NUTS</strong> (Nomenclatura de Unidades Territoriales Estadísticas) ubican el <strong>lugar de ejecución</strong> de las adjudicaciones (por ejemplo ES511), no el país del comprador. EU Tenders AI guarda la región cuando la fuente la aporta. Los campos vacíos siguen vacíos: no se infieren del nombre del órgano.</p>
 <h2>Acuerdo marco</h2>
 <p>Un <strong>acuerdo marco</strong> fija condiciones (a menudo un tope de valor y una duración) bajo las que se pueden adjudicar pedidos. EU Tenders AI puede mostrar señales de renovación por caducidad de marco cuando adjudicaciones y fechas históricas implican una ventana abierta. Los importes de marco en origen son techos, no gasto demostrado.</p>
 <h2>Tipos de señal de renovación</h2>

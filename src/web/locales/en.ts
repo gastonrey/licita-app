@@ -712,7 +712,7 @@ export const en: Locale = {
 <h2>CPV 72 — IT services</h2>
 <p>Division <strong>72</strong> covers IT services: consulting, development, support, and related services. Many public software and cyber contracts sit here or under neighbouring IT divisions. Prefix filters on <a href="/radar">Radar</a> and the API use the reported CPV string; they do not reclassify notices.</p>
 <h2>NUTS region codes</h2>
-<p><strong>NUTS</strong> (Nomenclature of Territorial Units for Statistics) codes locate buyers and awards geographically (for example ES511). EU Tenders AI stores the region when the source provides it. Empty region fields stay empty — they are not inferred from buyer names.</p>
+<p><strong>NUTS</strong> (Nomenclature of Territorial Units for Statistics) codes locate the <strong>place-of-performance</strong> of awards geographically (for example ES511), not the buyer country. EU Tenders AI stores the region when the source provides it. Empty region fields stay empty — they are not inferred from buyer names.</p>
 <h2>Framework agreement</h2>
 <p>A <strong>framework agreement</strong> sets terms (often a ceiling value and duration) under which call-offs can be awarded. EU Tenders AI may surface framework-expiry renewal signals when historical awards and dates imply an open re-tender window. Framework amounts in source data are ceiling figures, not proven spend.</p>
 <h2>Renewal signal types</h2>
