@@ -25,6 +25,7 @@ export function makeTestConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     ingestOnBoot: false,
     ingestCronHour: 4,
     placsp: { enabled: false, maxPages: 5, delayMs: 500, schedule: false },
+    national: { enabled: false, schedule: false, lookbackDays: 14, delayMs: 500 },
 creem: { enabled: false, apiKey: '', webhookSecret: '', productId: '', priceCents: 2900 },
     scheduledGenerationEvents: true,
     digestEnabled: false,

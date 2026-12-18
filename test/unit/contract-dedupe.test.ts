@@ -128,6 +128,7 @@ describe('refresh_contract_dups on Postgres', () => {
     db = createDb(makeTestConfig({ databaseUrl: url }));
     const first = await runMigrations(db);
     expect(first).toContain('013_contract_dedupe.sql');
+    expect(first).toContain('018_national_dedupe.sql');
     expect(await runMigrations(db)).toEqual([]);
     // The migrator runs the file once. The statements themselves must replay.
     await db.query(MIGRATION);

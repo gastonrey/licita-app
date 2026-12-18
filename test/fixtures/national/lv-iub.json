@@ -1,0 +1,104 @@
+{
+  "name": "Framework laravel/Fat free platformas uzturēšana",
+  "contactPoint": {
+    "name": null,
+    "telephone": null,
+    "electronicMail": null
+  },
+  "cpvType": "72230000-6",
+  "additionalCpvType": [],
+  "mainNatureType": null,
+  "noticeType": "contract-execution",
+  "tenderingProcess": {
+    "dynamicPurchasingSystem": null
+  },
+  "extraData": [],
+  "additionalInformation": {
+    "buyerList": null
+  },
+  "tenderingTerms": {
+    "isAgree": true
+  },
+  "lots": {},
+  "procurementProject": {
+    "mainNatureType": "services",
+    "additionalInformation": null,
+    "procurementIdentifier": "PSKUS 2025/42"
+  },
+  "identifier": "7a3c0e02-3ffe-41e6-be4d-a80bb46c2ed7",
+  "procurementProcedureIdentifier": "23697d3e-9012-4240-b2ca-cada14929abd",
+  "previousIdentifier": null,
+  "sourceFrom": "",
+  "organizationData": {
+    "city": "Rīga",
+    "name": "Valsts sabiedrība ar ierobežotu atbildību \"Paula Stradiņa klīniskā universitātes slimnīca\"",
+    "role": "buyer",
+    "type": [
+      "pil"
+    ],
+    "choice": "1",
+    "street": "Pilsoņu iela 13",
+    "nutsCode": "LV00A",
+    "postCode": "LV-1002",
+    "department": null,
+    "endPointId": "",
+    "identifier": "40003457109",
+    "personType": "legal",
+    "countryCode": "LVA",
+    "naturalPerson": null,
+    "buyerLegalType": "pub-undert-cga",
+    "classification": "gov",
+    "electronicMail": null,
+    "entityActivity": null,
+    "internetAddress": "https://www.stradini.lv",
+    "websiteURIClient": "https://www.eis.gov.lv/EKEIS/Supplier/Organizer/379",
+    "authorityActivity": "health",
+    "defaultContactPoint": {
+      "name": null,
+      "telephone": null,
+      "electronicMail": null
+    }
+  },
+  "buyerData": [],
+  "procedureLegalBasis": "law-9",
+  "formType": "execution",
+  "formVersion": 12,
+  "tenderResult": [],
+  "winnerOrganization": [],
+  "automaticallyCalculated": [],
+  "clonedFrom": null,
+  "draftContract": {
+    "id": 253013,
+    "uuid": "94655526-6c19-489f-88f8-56bf75326f55",
+    "winners": [
+      {
+        "id": 422499,
+        "uuid": "60bc86b9-f55b-4040-b51f-dc4d3475f8af",
+        "lotId": 416406,
+        "winnerType": "person",
+        "tenderValue": "31000",
+        "businessParty": [
+          {
+            "name": "SIA \"Apptron\"",
+            "companyId": "40203259609",
+            "countryCode": "LVA",
+            "isNaturalPerson": false
+          }
+        ]
+      }
+    ],
+    "buyerList": [
+      22966
+    ],
+    "contractTitle": "Framework larevelFat free platformas uzturēšana",
+    "durationEndDate": "25/03/2026",
+    "durationStartDate": null,
+    "contractIdentifier": "SKUS_239/25-LIG",
+    "frameworkAgreement": null,
+    "isContractSuspended": false,
+    "actualDurationEndDate": null,
+    "contractConclusionDate": "26/03/2025",
+    "contractSuspensionReason": null,
+    "contractFrameworkAgreement": null
+  }
+}

@@ -381,22 +381,22 @@ export const en: Locale = {
   data: {
     overview: {
       h1: 'Data',
-      metaTitle: 'TED and PLACSP procurement data',
+      metaTitle: 'TED, PLACSP and national procurement data',
       metaDescription:
-        "What EU Tenders AI indexes from TED and PLACSP, how to validate it before paying, and where each row's provenance sits.",
+        "What EU Tenders AI indexes from TED, PLACSP and selected national portals, how to validate it before paying, and where each row's provenance sits.",
       intro:
-        'TED is the primary EU source. What EU Tenders AI currently indexes, where it comes from, and how agents can validate it before paying. The live index covers EU-wide TED buyers plus Spain (PLACSP) for software and IT. Counts are updated on ingestion — they are operational facts, not projections.',
+        'TED is the primary EU source. What EU Tenders AI currently indexes, where it comes from, and how agents can validate it before paying. The live index covers EU-wide TED buyers. Spain (PLACSP) and selected national below-threshold sources are optional and appear only when that ingest is enabled. Counts are updated on ingestion — they are operational facts, not projections.',
       bullets: [
         '<strong>Current records and indexed ranges</strong> are returned from live source metadata; no fixed coverage claim is made.',
         '<strong>TED</strong> (Tenders Electronic Daily) — the primary EU award-notice source, live by default. The live harvest covers TED buyers EU-wide: <a href="/data/eu">TED data page</a>.',
         '<strong>PLACSP</strong> — optional Spanish national source (<code>2026/CONTRAT/…</code> refs) when PLACSP ingestion is enabled: <a href="/data/spain">Spain data page</a>.',
-        '<strong>German below-threshold notices</strong> — evaluated and not indexed. The official Open Data feed is reusable, but the sampled CPV 48/72 national slice was too thin to claim coverage.',
+        '<strong>National below-threshold sources</strong> — indexed only when national ingestion is enabled, and only for CPV 48 and 72: Germany (oeffentlichevergabe.de), France (BOAMP), Netherlands (TenderNed), Poland (BZP), Latvia (IUB), Greece (KHMDHS) and Portugal (BASE). A notice that also appears on TED is kept once. Italy and the other EU national portals are not indexed.',
       ],
       detail: `
 <h2>Provenance contract</h2>
-<p>Every paid row returns <code>meta.provenance</code> as <code>{ source, source_ref, url }</code>. <code>source</code> names the upstream system (TED or PLACSP). <code>source_ref</code> is the publication identifier. <code>url</code> is the upstream notice link when known. Missing fields stay null and render as <strong>Not reported</strong> in HTML — EU Tenders AI never fabricates buyers, amounts, or dates.</p>
+<p>Every paid row returns <code>meta.provenance</code> as <code>{ source, source_ref, url }</code>. <code>source</code> names the upstream system (TED, PLACSP, or a national source code such as <code>de</code> or <code>fr</code>). <code>source_ref</code> is the publication identifier. <code>url</code> is the upstream notice link when known. Missing fields stay null and render as <strong>Not reported</strong> in HTML — EU Tenders AI never fabricates buyers, amounts, or dates.</p>
 <h2>How to cite a row</h2>
-<p>Prefer quoting the upstream URL pattern plus the local provenance triad. TED notices look like <code>https://ted.europa.eu/udl?uri=TED:NOTICE:…</code>. PLACSP publication refs look like <code>2026/CONTRAT/000064</code> on contrataciondelestado.es when Spain ingestion is enabled. Free labeled samples are available at <a href="/v1/demo">GET /v1/demo</a> before any payment.</p>
+<p>Prefer quoting the upstream URL pattern plus the local provenance triad. TED notices look like <code>https://ted.europa.eu/udl?uri=TED:NOTICE:…</code>. PLACSP publication refs look like <code>2026/CONTRAT/000064</code> on contrataciondelestado.es when Spain ingestion is enabled. National rows keep the stored upstream URL when the source published one. Free labeled samples are available at <a href="/v1/demo">GET /v1/demo</a> before any payment.</p>
 <h2>Renewals and confidence</h2>
 <p>Renewal windows are deterministic heuristics over historical awards. Confidence is evidence strength (<code>low</code> | <code>medium</code> | <code>high</code>), not a probability. See <a href="/methodology">methodology</a> for the quotable definitions agents and reviewers should reuse.</p>`,
       accessTitle: 'Access',
@@ -512,9 +512,9 @@ export const en: Locale = {
 <h2>Confidence scale</h2>
 <p>Confidence is evidence strength on a fixed three-value scale: <strong>low</strong>, <strong>medium</strong>, or <strong>high</strong>. It is <em>not</em> a calibrated probability, a win rate, or a forecast interval. Sparse source fields, missing end dates, or thin recurrence history push confidence down. API responses state this framing in <code>meta.methodology</code> and expose <code>meta.confidence_scale</code> as <code>[low, medium, high]</code> only.</p>
 <h2>Provenance and “Not reported”</h2>
-<p>Paid JSON envelopes return <code>meta.provenance</code> as <code>{ source, source_ref, url }</code>. HTML tables show the same triad when present. When a field was absent upstream, EU Tenders AI writes <strong>Not reported</strong> — nulls are never fabricated into amounts, buyers, holders, or dates. Upstream URL patterns look like <code>ted.europa.eu/udl?uri=TED:NOTICE:…</code> for TED and PLACSP publication refs such as <code>2026/CONTRAT/…</code> when Spain ingestion is enabled.</p>
+<p>Paid JSON envelopes return <code>meta.provenance</code> as <code>{ source, source_ref, url }</code>. HTML tables show the same triad when present. When a field was absent upstream, EU Tenders AI writes <strong>Not reported</strong> — nulls are never fabricated into amounts, buyers, holders, or dates. Upstream URL patterns look like <code>ted.europa.eu/udl?uri=TED:NOTICE:…</code> for TED and PLACSP publication refs such as <code>2026/CONTRAT/…</code> when Spain ingestion is enabled. National rows keep the stored upstream URL when known.</p>
 <h2>Coverage honesty</h2>
-<p>Coverage counts, indexed date ranges, and last successful ingestion are operational facts from the live index. This page does not invent portal-wide coverage claims. Validate a labeled sample with free <a href="/v1/demo">GET /v1/demo</a> before paying; see also <a href="/data">data sources</a> and <a href="/status">status</a>.</p>`,
+<p>Coverage counts, indexed date ranges, and last successful ingestion are operational facts from the live index. TED covers EU-wide above-threshold notices. Below-threshold national coverage is limited to Spain (PLACSP) and, when national ingestion is enabled, Germany, France, the Netherlands, Poland, Latvia, Greece and Portugal. Other member-state national portals are not indexed. This page does not invent portal-wide coverage claims. Validate a labeled sample with free <a href="/v1/demo">GET /v1/demo</a> before paying; see also <a href="/data">data sources</a> and <a href="/status">status</a>.</p>`,
     },
     security: {
       title: 'Security',
@@ -567,7 +567,7 @@ export const en: Locale = {
     status: {
       title: 'Status',
       metaTitle: 'Procurement index status',
-      metaDescription: 'Service status and TED and PLACSP freshness are operational values. This page claims no uptime SLA.',
+      metaDescription: 'Service status and source freshness are operational values. This page claims no uptime SLA.',
       body: '<p>Service status and source freshness are operational values, not guarantees. Live record counts, indexed date ranges and last successful ingestion come from the index. Check the response metadata and contact us to report an issue. No uptime SLA is claimed here. This page does not invent coverage.</p>',
     },
   },

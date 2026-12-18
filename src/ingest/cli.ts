@@ -1,10 +1,12 @@
-// Ingest CLI (SPEC §8): `npm run ingest -- --once [--source ted|ted-contracts|placsp|all]`
+// Ingest CLI (SPEC §8): `npm run ingest -- --once [--source ted|ted-contracts|placsp|de|fr|nl|pl|lv|gr|pt|all]`
 // Runs one full harvest per selected source (window = INGEST_MONTHS) +
 // refresh_contract_dups(), recomputeSignals, and prints a JSON summary:
 // {notices_seen, upserted, companies, buyers, errors}.
 // Default sources are TED award notices + open TED contract notices;
-// PLACSP additionally requires PLACSP_ENABLED=true. The daily scheduler adds
-// PLACSP only when PLACSP_SCHEDULE=true (and PLACSP_ENABLED=true).
+// PLACSP additionally requires PLACSP_ENABLED=true. National below-threshold
+// sources require NATIONAL_ENABLED=true. The daily scheduler adds PLACSP
+// only when PLACSP_SCHEDULE=true (and PLACSP_ENABLED=true), and national
+// sources only when NATIONAL_SCHEDULE=true (and NATIONAL_ENABLED=true).
 
 import { loadConfig, type AppConfig } from '../config.js';
 import { createDb, type Db } from '../db/client.js';
@@ -15,6 +17,13 @@ import { ensureSource, persistNotice } from './normalize.js';
 import { ensurePlacspSource, persistPlacspDoc } from './normalize-placsp.js';
 import { harvestPlacsp } from './placsp.js';
 import { harvestTedAwards, harvestTedContractNotices } from './ted.js';
+import { harvestNational } from './national/harvest.js';
+import { ensureNationalSource, persistNationalNotice } from './national/persist.js';
+import {
+  isNationalSource,
+  NATIONAL_SOURCE_CODES,
+  type NationalSourceCode,
+} from './national/sources.js';
 
 export interface IngestSummary {
   notices_seen: number;
@@ -34,20 +43,34 @@ function log(entry: Record<string, unknown>): void {
   console.log(JSON.stringify({ ts: new Date().toISOString(), ...entry }));
 }
 
-export type IngestSource = 'ted' | 'ted-contracts' | 'placsp' | 'all';
-type HarvestSource = 'ted' | 'ted-contracts' | 'placsp';
+export type IngestSource =
+  | 'ted'
+  | 'ted-contracts'
+  | 'placsp'
+  | NationalSourceCode
+  | 'all';
+type HarvestSource = 'ted' | 'ted-contracts' | 'placsp' | NationalSourceCode;
+
+const EXPLICIT_SOURCES = new Set<string>([
+  'ted',
+  'ted-contracts',
+  'placsp',
+  'all',
+  ...NATIONAL_SOURCE_CODES,
+]);
 
 export interface RunIngestOptions {
   maxNotices?: number; // smoke/test cap (applies per source)
-  source?: IngestSource; // default: ted + ted-contracts (+ placsp on scheduler when PLACSP_SCHEDULE)
-  /** Test seam: injected into the PLACSP harvester. */
+  source?: IngestSource; // default: ted + ted-contracts (+ placsp/national on scheduler when scheduled)
+  /** Test seam: injected into the PLACSP and national harvesters. */
   fetchFn?: typeof fetch;
 }
 
 /**
  * Which sources a run covers. Explicit `source` wins; otherwise TED awards +
  * open TED contract notices, plus PLACSP on the scheduler path when
- * PLACSP_SCHEDULE && PLACSP_ENABLED.
+ * PLACSP_SCHEDULE && PLACSP_ENABLED, plus national sources when
+ * NATIONAL_SCHEDULE && NATIONAL_ENABLED.
  */
 export function resolveSources(
   config: AppConfig,
@@ -55,15 +78,20 @@ export function resolveSources(
 ): HarvestSource[] {
   const out: HarvestSource[] =
     source === 'all'
-      ? ['ted', 'ted-contracts', 'placsp']
+      ? ['ted', 'ted-contracts', 'placsp', ...NATIONAL_SOURCE_CODES]
       : source === 'placsp'
         ? ['placsp']
         : source === 'ted-contracts'
           ? ['ted-contracts']
           : source === 'ted'
             ? ['ted']
-            : ['ted', 'ted-contracts'];
+            : source && isNationalSource(source)
+              ? [source]
+              : ['ted', 'ted-contracts'];
   if (source === undefined && config.placsp.schedule && config.placsp.enabled) out.push('placsp');
+  if (source === undefined && config.national.schedule && config.national.enabled) {
+    out.push(...NATIONAL_SOURCE_CODES);
+  }
   return out;
 }
 
@@ -100,11 +128,19 @@ export async function runIngestOnce(
       });
       continue;
     }
+    if (isNationalSource(source) && !config.national.enabled) {
+      log({
+        level: 'warn',
+        msg: `${source} source skipped: NATIONAL_ENABLED is not true`,
+      });
+      continue;
+    }
     const before = summary.tenders;
     const errorsBefore = summary.errors;
     if (source === 'ted') await runTedIngest(config, db, summary, opts);
     else if (source === 'ted-contracts') await runTedContractIngest(config, db, summary, opts);
-    else await runPlacspIngest(config, db, summary, opts);
+    else if (source === 'placsp') await runPlacspIngest(config, db, summary, opts);
+    else await runNationalIngest(config, db, summary, opts, source);
     try {
       await db.query(
         `INSERT INTO ingest_runs (source, finished_at, records, ok) VALUES ($1, now(), $2, $3)`,
@@ -119,7 +155,7 @@ export async function runIngestOnce(
     }
   }
 
-  // Mark republications and TED/PLACSP crosses before signals are rebuilt.
+  // Mark republications and TED/national crosses before signals are rebuilt.
   // recomputeSignals deletes every signal, so duplicates must be flagged first.
   const dedupe = await db.query('SELECT * FROM refresh_contract_dups()');
   const dedupeRow = (dedupe.rows[0] ?? {}) as { groups?: number | string; marked?: number | string };
@@ -248,6 +284,43 @@ async function runPlacspIngest(
   }
 }
 
+async function runNationalIngest(
+  config: AppConfig,
+  db: Db,
+  summary: IngestSummary,
+  opts: RunIngestOptions,
+  code: NationalSourceCode,
+): Promise<void> {
+  const sourceId = await ensureNationalSource(db, code);
+  const harvest = harvestNational(code, {
+    lookbackDays: config.national.lookbackDays,
+    delayMs: config.national.delayMs,
+    maxNotices: opts.maxNotices,
+    fetchFn: opts.fetchFn,
+  });
+  for await (const doc of harvest) {
+    summary.notices_seen += 1;
+    try {
+      const counts = await persistNationalNotice(db, sourceId, doc);
+      summary.buyers += counts.buyers;
+      summary.companies += counts.companies;
+      summary.tenders += counts.tenders;
+      summary.upserted += counts.awards;
+      summary.contracts += counts.contracts;
+      if (counts.tenders === 0) summary.skipped += 1;
+    } catch (err) {
+      summary.errors += 1;
+      log({
+        level: 'error',
+        msg: 'national notice persist failed',
+        source: code,
+        source_ref: doc.sourceRef,
+        error: String(err),
+      });
+    }
+  }
+}
+
 /** CLI entry. Returns process exit code. */
 export async function main(argv: string[] = process.argv.slice(2)): Promise<number> {
   const once = argv.includes('--once');
@@ -255,11 +328,11 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   const maxNotices = maxIdx >= 0 ? Number(argv[maxIdx + 1]) : undefined;
   const srcIdx = argv.indexOf('--source');
   const sourceRaw = srcIdx >= 0 ? argv[srcIdx + 1] : undefined;
-  if (sourceRaw !== undefined && !['ted', 'ted-contracts', 'placsp', 'all'].includes(sourceRaw)) {
+  if (sourceRaw !== undefined && !EXPLICIT_SOURCES.has(sourceRaw)) {
     console.error(
       JSON.stringify({
         level: 'fatal',
-        msg: `invalid --source '${sourceRaw}' (ted|ted-contracts|placsp|all)`,
+        msg: `invalid --source '${sourceRaw}' (ted|ted-contracts|placsp|de|fr|nl|pl|lv|gr|pt|all)`,
       }),
     );
     return 1;

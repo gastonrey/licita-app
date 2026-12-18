@@ -1,0 +1,61 @@
+{
+  "idweb": "26-92958",
+  "id": "26_92958",
+  "contractfolderid": null,
+  "objet": "Le présent marché a pour objet la fourniture, en mode SaaS, d’une solution de coffre-fort numérique RH destinée aux établissements publics adhérents d’e-Collectivités.",
+  "filename": "26-92958",
+  "famille": "FNS",
+  "code_departement": [
+    "85"
+  ],
+  "code_departement_prestation": null,
+  "famille_libelle": "Marchés entre 90 k€ et seuils européens",
+  "dateparution": "2026-09-25",
+  "datefindiffusion": "2026-10-25",
+  "datelimitereponse": "2026-10-14T12:00:00+00:00",
+  "nomacheteur": "Syndicat Mixte e-Collectivités",
+  "titulaire": null,
+  "perimetre": "FNSimple",
+  "type_procedure": "OUVERT",
+  "soustype_procedure": null,
+  "procedure_libelle": "Procédure Ouverte",
+  "procedure_categorise": "OUVERT/",
+  "nature": "APPEL_OFFRE",
+  "sousnature": null,
+  "nature_libelle": "Avis de marché",
+  "sousnature_libelle": null,
+  "nature_categorise": "appeloffre/standard",
+  "nature_categorise_libelle": "Avis de marché/",
+  "criteres": null,
+  "marche_public_simplifie": null,
+  "marche_public_simplifie_label": null,
+  "etat": "INITIAL",
+  "descripteur_code": [
+    "163",
+    "186"
+  ],
+  "dc": [
+    "163",
+    "186"
+  ],
+  "descripteur_libelle": [
+    "Informatique (prestations de services)",
+    "Logiciel"
+  ],
+  "type_marche": [
+    "FOURNITURES"
+  ],
+  "type_marche_facette": [
+    "Fournitures"
+  ],
+  "type_avis": [
+    "5",
+    "1"
+  ],
+  "annonce_lie": null,
+  "annonces_anterieures": null,
+  "source_schema": "3.2.5",
+  "gestion": "{\"REFERENCE\": {\"IDWEB\": \"26-92958\", \"TYPE_AVIS\": {\"FAMILLE\": {\"FNS\": \"\"}, \"PERIMETRE\": {\"FNSimple\": \"\"}, \"NATURE\": {\"APPEL_OFFRE\": \"\"}, \"STATUT\": {\"INITIAL\": \"\"}}}, \"INDEXATION\": {\"SCHEMA\": \"3.2.5\", \"NOMORGANISME\": \"Syndicat Mixte e-Collectivités\", \"TYPE_PROCEDURE\": {\"OUVERT\": \"\"}, \"DATE_PUBLICATION\": \"2026-09-25\", \"DATE_LIMITE_REPONSE\": \"2026-10-14T12:00:00\", \"DATE_FIN_DIFFUSION\": \"2026-10-25\", \"DESCRIPTEURS\": {\"DESCRIPTEUR\": [{\"CODE\": \"163\", \"LIBELLE\": \"Informatique (prestations de services)\"}, {\"CODE\": \"186\", \"LIBELLE\": \"Logiciel\"}]}, \"NATURE_MARCHE\": {\"FOURNITURES\": \"\"}, \"DEP_PUBLICATION\": \"85\", \"RESUME_OBJET\": \"Le présent marché a pour objet la fourniture, en mode SaaS, d’une solution de coffre-fort numérique RH destinée aux établissements publics adhérents d’e-Collectivités.\"}}",
+  "donnees": "{\"FNSimple\": {\"organisme\": {\"nomOfficiel\": \"Syndicat Mixte e-Collectivités Vendée\", \"typeIdentificationNational\": {\"siret\": \"\"}, \"codeIdentificationNational\": \"20004311500019\", \"ville\": \"La Roche sur Yon Cedex\", \"cp\": \"85006\", \"grpCommandes\": {\"non\": \"\"}}, \"initial\": {\"communication\": {\"urlDocConsul\": \"https://v2.marches-securises.fr\", \"identifiantInterne\": \"2026FOUR04\", \"docSecurite\": {\"oui\": \"\"}, \"urlSecurite\": {\"non\": \"\"}, \"nomContact\": null}, \"procedure\": {\"procedureAdapteeO\": \"\", \"capaciteEcoFin\": \"– la capacité économique et financière du candidat ;\\n– les moyens humains et techniques dont il dispose pour assurer l’exécution du marché ;\", \"capaciteTech\": \"– l’expérience du candidat au regard de références récentes portant sur des prestations similaires ou comparables, notamment dans le domaine des solutions SaaS, des coffres-forts numériques, de la dématérialisation de documents RH et des prestations de déploiement ou de migration ;\\n\\n– les expériences significatives réalisées au bénéfice d’acteurs du secteur public, notamment de collectivités territoriales, d’établissements publics ou de structures publiques mutualisatrices.\", \"techAchat\": {\"autres\": \"\"}, \"dateReceptionOffres\": \"2026-10-14T12:00:00\", \"presOffres\": {\"interdite\": \"\"}, \"nbCandidatReduit\": {\"non\": \"\"}, \"attributionSansNegociation\": {\"oui\": \"\"}, \"variantes\": {\"non\": \"\"}, \"criteresAttrib\": \"Prix des prestations - 40 points :\\n\\nLe critère « Prix des prestations » sera apprécié au regard du montant total du Détail Quantitatif Estimatif (DQE), établi à partir des prix renseignés par le candidat dans le Bordereau des Prix Unitaires (BPU).\\n\\nLe DQE est utilisé exclusivement aux fins de comparaison des offres et n'a pas de valeur contractuelle pour l'exécution du marché.\\n\\nLa note attribuée au titre du critère prix sera calculée selon la formule suivante :\\n\\nL'offre recevable présentant le montant total du DQE le plus faible obtient ainsi la note maximale de 40 points.\\n\\nValeur technique de l'offre - 50 points :\\n\\nLa valeur technique de l'offre sera appréciée au regard des réponses apportées par le candidat dans le Cadre de Réponse Technique (CRT) et, lorsque cela est nécessaire, des éléments complémentaires figurant dans son mémoire technique et ses annexes.\\nPerformances environnementales de la solution et des prestations - 10 points :\\n\\nLes performance environnementales de la solution et des prestations seront appréciées au regard des réponses apportées par le candidat dans le Cadre de Réponse Technique (CRT) et, lorsque cela est nécessaire, des éléments complémentaires figurant dans son mémoire technique et ses annexes.\"}, \"natureMarche\": {\"intitule\": \"Fourniture, mise en œuvre et exploitation d’une solution de coffre-fort numérique RH en mode SaaS\", \"codeCPV\": {\"objetPrincipal\": {\"classPrincipale\": \"48000000\"}}, \"natureMarche\": {\"fournitures\": \"\"}, \"description\": \"Le présent marché a pour objet la fourniture, en mode SaaS, d'une solution de coffre-fort numérique RH destinée aux établissements publics adhérents d'e-Collectivités.\\nCette solution devra permettre aux adhérents qui le souhaitent de dématérialiser, de distribuer et de con-server les bulletins de paie ainsi que tout autre document RH destinés à leurs agents.\\nElle devra également permettre d'assurer la continuité de service pour les établissements ayant déjà dé-ployés les solutions eDocPerso et Desk RH, sous réserve de leur décision de migrer vers la nouvelle solu-tion au regard de ses caractéristiques fonctionnelles, techniques et financières.\\nLe marché comprend notamment :\\n-\\nle déploiement de la solution auprès des établissements ayant déjà mis en oeuvre les so-lutions de Silae et souhaitant migrer vers la nouvelle solution,\\n-\\nla fourniture et la mise à disposition de coffres-forts numériques RH pour les agents de ces établissements,\\n-\\nle déploiement par les équipes d'e-Collectivités de la solution auprès de nouveaux éta-blissements adhérents souhaitant dématérialiser les bulletins de paie et les autres docu-ments RH de leurs agents,\\n-\\nla fourniture des méthodes, outils, prestations d'accompagnement et d'assistance néces-saires à la collecte, à l'import, à la reconstitution et au paramétrage des données, comptes et configurations nécessaires à la migration des établissements par e-Collectivi-tés,\\n-\\nla formation des équipes d'e-Collectivités à l'administration, au paramétrage et à l'utili-sation de la solution,\\n-\\nle transfert de compétences au bénéfice des équipes d'e-Collectivités afin de leur per-mettre d'assurer de manière autonome le déploiement de la solution auprès des adhé-rents,\\n-\\nla mise à disposition des supports, procédures et outils nécessaires pour permettre à e-Collectivités de former et d'accompagner les utilisateurs des établissements adhérents.\", \"lieuExecution\": \"La Roche-sur-Yon\", \"dureeMois\": \"12\", \"valeurEstimee\": {\"@devise\": \"EUR\", \"fourchette\": \"\"}, \"tranches\": {\"non\": \"\"}, \"reservationMarche\": {\"non\": \"\"}, \"lotsMarche\": {\"non\": \"\"}}, \"informComplementaire\": {\"non\": \"\", \"autresInformComplementaire\": \"La présente consultation est passée selon une procédure adaptée, en application des articles L.2123-1 et R.2123-1 du Code de la commande publique, sans montant minimum et avec un montant maximum de 215 500 € HT pour la durée du marché conformément au Code de la commande publique.\\n.\\n\\nLe marché prend la forme d’un accord-cadre à bons de commande, conformément aux articles L.2125-1, R.2162-1 à R.2162-6 et R.2162-13 à R.2162-14 du Code de la commande publique.\\n\\nLe montant maximum constitue la limite des engagements susceptibles d’être commandés au titre du marché pendant toute la durée de l’accord-cadre.\"}}}}",
+  "url_avis": "https://www.boamp.fr/pages/avis/?q=idweb:26-92958"
+}

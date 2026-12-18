@@ -146,6 +146,13 @@ function sourceLabel(code: string | null): string {
   const lower = code.toLowerCase();
   if (lower === 'ted') return 'TED';
   if (lower === 'placsp') return 'PLACSP';
+  if (lower === 'de') return 'oeffentlichevergabe.de';
+  if (lower === 'fr') return 'BOAMP';
+  if (lower === 'nl') return 'TenderNed';
+  if (lower === 'pl') return 'BZP';
+  if (lower === 'lv') return 'IUB';
+  if (lower === 'gr') return 'KHMDHS';
+  if (lower === 'pt') return 'BASE';
   return code.toUpperCase();
 }
 

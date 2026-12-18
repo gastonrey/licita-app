@@ -581,16 +581,24 @@ describe('1.3 history and identity', () => {
   });
 });
 
-describe('2.1 German below-threshold evaluation', () => {
-  it('documents the German source as evaluated and not indexed on /data', async () => {
+describe('2.1 National below-threshold coverage copy', () => {
+  it('names indexed national sources and does not claim skipped countries', async () => {
     const app = Fastify({ logger: false });
     registerWeb(app, makeTestConfig());
     const en = await app.inject({ method: 'GET', url: '/data' });
     const es = await app.inject({ method: 'GET', url: '/es/data' });
-    expect(en.body).toMatch(/German below-threshold/i);
+    expect(en.body).toMatch(/Germany/i);
+    expect(en.body).toMatch(/France/i);
+    expect(en.body).toMatch(/Netherlands/i);
+    expect(en.body).toMatch(/Poland/i);
+    expect(en.body).toMatch(/Latvia/i);
+    expect(en.body).toMatch(/Greece/i);
+    expect(en.body).toMatch(/Portugal/i);
+    expect(en.body).not.toMatch(/German below-threshold notices<\/strong> — evaluated and not indexed/i);
+    expect(en.body).toMatch(/Italy/i);
     expect(en.body).toMatch(/not indexed/i);
-    expect(es.body).toMatch(/alemanes bajo umbral/i);
-    expect(es.body).toMatch(/no indexados/i);
+    expect(es.body).toMatch(/Alemania/i);
+    expect(es.body).toMatch(/no indexad/i);
     await app.close();
   });
 });

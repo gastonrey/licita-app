@@ -90,6 +90,10 @@ Optional with prod defaults (override in `.env` to change):
 | `PLACSP_MAX_PAGES` | `5` | RFC 5005 pages per PLACSP feed |
 | `PLACSP_DELAY_MS` | `1000` | minimum delay between PLACSP feed requests |
 | `PLACSP_SCHEDULE` | `true` | include PLACSP in the daily scheduler run |
+| `NATIONAL_ENABLED` | `true` | national below-threshold sources on in production (DE, FR, NL, PL, LV, GR, PT) |
+| `NATIONAL_SCHEDULE` | `true` | include those national sources in the daily scheduler run |
+| `NATIONAL_LOOKBACK_DAYS` | `14` | publication window for each national harvest |
+| `NATIONAL_DELAY_MS` | `500` | minimum delay between national upstream requests |
 | `PAY_HMAC_SECRET` | *(empty)* | local dev faucet secret only; surfaced so it can never be `change-me-in-prod` |
 | `LEAD_NOTIFY_EMAIL` | `eutendersai@gmail.com` | operator inbox for demo-request mail |
 | `RESEND_API_KEY` | *(empty)* | empty disables lead, digest, and trial mail |
@@ -188,25 +192,32 @@ npm run backfill-identity
 After 4a/4b the data is live and the scheduler handles everything from the
 next 04:00 UTC onward (TED + PLACSP, idempotent upserts) **only if the app
 process has `INGEST_ON_BOOT=true`**. `docker-compose.prod.yml` defaults that
-to `true`, plus `PLACSP_ENABLED=true` and `PLACSP_SCHEDULE=true`, but a host
+to `true`, plus `PLACSP_ENABLED=true`, `PLACSP_SCHEDULE=true`,
+`NATIONAL_ENABLED=true` and `NATIONAL_SCHEDULE=true`, but a host
 `.env` value wins. `INGEST_ON_BOOT=false` never arms the scheduler: no new
-TED or PLACSP notices arrive until the next manual `--once`. The code default
+TED, PLACSP or national notices arrive until the next manual `--once`. The code default
 in `src/config.ts` is also `false`. TED harvests EU-wide award notices
 (all buyer countries) and open contract notices in CPV 48* and 72* published
 in the last `INGEST_MONTHS` (default 48). Production compose sets
-`PLACSP_ENABLED=true`; `/status` reports whether PLACSP is active on that
-deployment. The
+`PLACSP_ENABLED=true` and `NATIONAL_ENABLED=true`; `/status` reports whether
+PLACSP and the national below-threshold sources are active on that
+deployment. Indexed national sources are Germany, France, the Netherlands,
+Poland, Latvia, Greece and Portugal. Other EU national portals are not
+indexed. The
 daily PLACSP crawl is newest-first and stops after `PLACSP_MAX_PAGES` pages
 per feed (default 5); `--once --source all` uses the same page cap.
+National harvests use `NATIONAL_LOOKBACK_DAYS` (default 14).
 
 ```bash
 docker compose -f docker-compose.prod.yml exec app printenv \
-  INGEST_ON_BOOT PLACSP_ENABLED PLACSP_SCHEDULE INGEST_CRON_HOUR INGEST_MONTHS PLACSP_MAX_PAGES
+  INGEST_ON_BOOT PLACSP_ENABLED PLACSP_SCHEDULE NATIONAL_ENABLED NATIONAL_SCHEDULE INGEST_CRON_HOUR INGEST_MONTHS PLACSP_MAX_PAGES
 
 # In the host .env, then recreate:
 #   INGEST_ON_BOOT=true
 #   PLACSP_ENABLED=true
 #   PLACSP_SCHEDULE=true
+#   NATIONAL_ENABLED=true
+#   NATIONAL_SCHEDULE=true
 docker compose -f docker-compose.prod.yml up -d app
 
 # Do not wait for 04:00 UTC. Same command as 4a:

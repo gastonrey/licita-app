@@ -1,0 +1,46 @@
+{
+  "idcontrato": "12014814",
+  "objectoContrato": "Aquisição de serviços para obtenção de Selo de Usabilidade e Acessibilidade Digital Ouro na Página/Portal/App SASocial ",
+  "CPV": [
+    {
+      "cpvID": "72210000-0",
+      "cpvdescricao": "Serviços de programação de pacotes de software",
+      "cpvValor": 9000.0,
+      "CPVObjeto": "Principal"
+    }
+  ],
+  "tipoprocedimento": "Ajuste Direto Regime Geral",
+  "regime": "Código dos Contratos Públicos (DL111-B/2017) e Lei n.º 30/2021, de 21.05",
+  "adjudicante": [
+    {
+      "nifEntContrato": "600052737",
+      "descEntContrato": "Serviços de Ação Social da Universidade Politécnica de Coimbra",
+      "codPaisEntContrato": "PRT",
+      "NUTsCod": "PT16E",
+      "NUTsDesc": "Região de Coimbra",
+      "adjudicatarioPME": null,
+      "tipoEntidade": null,
+      "atividadeEntidade": null
+    }
+  ],
+  "adjudicatarios": [
+    {
+      "nifEntContrato": "515615021",
+      "descEntContrato": "XpertGo - Business Solutions Development, Lda",
+      "codPaisEntContrato": "PRT",
+      "NUTsCod": "PT111",
+      "NUTsDesc": "Alto Minho",
+      "adjudicatarioPME": "Sim",
+      "tipoEntidade": null,
+      "atividadeEntidade": null
+    }
+  ],
+  "precoContratual": 9000.0,
+  "dataCelebracaoContrato": "2026-02-23",
+  "dataPublicacao": "2025-12-04",
+  "NUTs": [
+    "PT16E - Região de Coimbra"
+  ],
+  "nAnuncio": "",
+  "linkPecasProc": ""
+}

@@ -1,0 +1,333 @@
+{
+  "notice.csv": [
+    {
+      "noticeIdentifier": "63e74c26-ad69-4bbe-b6a1-e97855198ff1",
+      "noticeVersion": "01",
+      "procedureIdentifier": "428bed5c-4072-4666-b7b8-0306c86fb99c",
+      "procedureLegalBasis": "other",
+      "formType": "result",
+      "noticeType": "can-standard",
+      "publicationDate": "2026-10-15T00:00:00+02:00"
+    }
+  ],
+  "lot.csv": [
+    {
+      "noticeIdentifier": "63e74c26-ad69-4bbe-b6a1-e97855198ff1",
+      "noticeVersion": "01",
+      "lotIdentifier": "LOT-0000"
+    }
+  ],
+  "organisation.csv": [
+    {
+      "noticeIdentifier": "63e74c26-ad69-4bbe-b6a1-e97855198ff1",
+      "noticeVersion": "01",
+      "organisationName": "Stadtwerke Jena Netze GmbH",
+      "organisationIdentifier": "DE 257 742 024",
+      "organisationCity": "Jena",
+      "organisationPostCode": "07745",
+      "organisationCountrySubdivision": "DEG03",
+      "organisationCountryCode": "DEU",
+      "organisationInternetAddress": "https://www.stadtwerke-jena-netze.de/",
+      "organisationNaturalPerson": "",
+      "organisationRole": "buyer",
+      "buyerProfileURL": "",
+      "buyerLegalType": "org-sub",
+      "buyerContractingEntity": "false",
+      "winnerSize": "",
+      "winnerOwnerNationality": "",
+      "winnerListed": ""
+    },
+    {
+      "noticeIdentifier": "63e74c26-ad69-4bbe-b6a1-e97855198ff1",
+      "noticeVersion": "01",
+      "organisationName": "Stadtwerke Jena GmbH",
+      "organisationIdentifier": "DE 150 524 225",
+      "organisationCity": "Jena",
+      "organisationPostCode": "07745",
+      "organisationCountrySubdivision": "DEG03",
+      "organisationCountryCode": "DEU",
+      "organisationInternetAddress": "https://www.stadtwerke-jena.de",
+      "organisationNaturalPerson": "",
+      "organisationRole": "serv-prov",
+      "buyerProfileURL": "",
+      "buyerLegalType": "",
+      "buyerContractingEntity": "",
+      "winnerSize": "",
+      "winnerOwnerNationality": "",
+      "winnerListed": ""
+    },
+    {
+      "noticeIdentifier": "63e74c26-ad69-4bbe-b6a1-e97855198ff1",
+      "noticeVersion": "01",
+      "organisationName": "Vergabekammer des Freistaates Thüringen beim Thüringer\nLandesverwaltungsamt",
+      "organisationIdentifier": "16900334-0001-29",
+      "organisationCity": "Weimar",
+      "organisationPostCode": "99423",
+      "organisationCountrySubdivision": "DEG05",
+      "organisationCountryCode": "DEU",
+      "organisationInternetAddress": "https://www.thueringen.de/th3/tlvwa/vergabekammer/",
+      "organisationNaturalPerson": "",
+      "organisationRole": "reviewer",
+      "buyerProfileURL": "",
+      "buyerLegalType": "",
+      "buyerContractingEntity": "",
+      "winnerSize": "",
+      "winnerOwnerNationality": "",
+      "winnerListed": ""
+    },
+    {
+      "noticeIdentifier": "63e74c26-ad69-4bbe-b6a1-e97855198ff1",
+      "noticeVersion": "01",
+      "organisationName": "ACP IT Solutions AG",
+      "organisationIdentifier": "DE257612312",
+      "organisationCity": "Jena",
+      "organisationPostCode": "07745",
+      "organisationCountrySubdivision": "DEG03",
+      "organisationCountryCode": "DEU",
+      "organisationInternetAddress": "",
+      "organisationNaturalPerson": "",
+      "organisationRole": "tenderer",
+      "buyerProfileURL": "",
+      "buyerLegalType": "",
+      "buyerContractingEntity": "",
+      "winnerSize": "large",
+      "winnerOwnerNationality": "",
+      "winnerListed": ""
+    }
+  ],
+  "purpose.csv": [
+    {
+      "noticeIdentifier": "63e74c26-ad69-4bbe-b6a1-e97855198ff1",
+      "noticeVersion": "01",
+      "lotIdentifier": "",
+      "internalIdentifier": "",
+      "mainNature": "supplies",
+      "additionalNature": "",
+      "title": "Software Niederspannungsleitsystem",
+      "estimatedValue": "",
+      "estimatedValueCurrency": "",
+      "description": "HPE Morpheus VM Essentials Advanced für 4 Sockel inclusive 5 Jahre Support\nWindows Server 2025 Datacenter Edition 16 Core\nWindows Server 2025 Datacenter Edition Additional License 16 Core"
+    },
+    {
+      "noticeIdentifier": "63e74c26-ad69-4bbe-b6a1-e97855198ff1",
+      "noticeVersion": "01",
+      "lotIdentifier": "LOT-0000",
+      "internalIdentifier": "UVgO/E/43/26",
+      "mainNature": "supplies",
+      "additionalNature": "",
+      "title": "Software Niederspannungsleitsystem",
+      "estimatedValue": "",
+      "estimatedValueCurrency": "",
+      "description": "HPE Morpheus VM Essentials Advanced für 4 Sockel inclusive 5 Jahre Support\nWindows Server 2025 Datacenter Edition 16 Core\nWindows Server 2025 Datacenter Edition Additional License 16 Core"
+    }
+  ],
+  "classification.csv": [
+    {
+      "noticeIdentifier": "63e74c26-ad69-4bbe-b6a1-e97855198ff1",
+      "noticeVersion": "01",
+      "lotIdentifier": "",
+      "classificationType": "cpv",
+      "mainClassificationCode": "48620000",
+      "additionalClassificationCodes": "",
+      "options": ""
+    },
+    {
+      "noticeIdentifier": "63e74c26-ad69-4bbe-b6a1-e97855198ff1",
+      "noticeVersion": "01",
+      "lotIdentifier": "LOT-0000",
+      "classificationType": "cpv",
+      "mainClassificationCode": "48620000",
+      "additionalClassificationCodes": "",
+      "options": ""
+    }
+  ],
+  "placeOfPerformance.csv": [
+    {
+      "noticeIdentifier": "63e74c26-ad69-4bbe-b6a1-e97855198ff1",
+      "noticeVersion": "01",
+      "lotIdentifier": "",
+      "placePerformanceCity": "Jena",
+      "placePerformancePostCode": "",
+      "placePerformanceCountrySubdivision": "DEG03",
+      "placePerformanceCountryCode": "DEU"
+    },
+    {
+      "noticeIdentifier": "63e74c26-ad69-4bbe-b6a1-e97855198ff1",
+      "noticeVersion": "01",
+      "lotIdentifier": "LOT-0000",
+      "placePerformanceCity": "Jena",
+      "placePerformancePostCode": "07745",
+      "placePerformanceCountrySubdivision": "DEG03",
+      "placePerformanceCountryCode": "DEU"
+    }
+  ],
+  "duration.csv": [
+    {
+      "noticeIdentifier": "63e74c26-ad69-4bbe-b6a1-e97855198ff1",
+      "noticeVersion": "01",
+      "lotIdentifier": "LOT-0000",
+      "durationStartDate": "2026-10-01T00:00:00+02:00",
+      "durationPeriod": "",
+      "durationPeriodUnit": "",
+      "durationEndDate": "",
+      "durationOther": "",
+      "renewalMaximum": ""
+    }
+  ],
+  "procedure.csv": [
+    {
+      "noticeIdentifier": "63e74c26-ad69-4bbe-b6a1-e97855198ff1",
+      "noticeVersion": "01",
+      "crossBorderLaw": "",
+      "procedureType": "us-open",
+      "procedureFeatures": "",
+      "procedureAccelerated": "",
+      "lotsMaxAllowed": "",
+      "lotsAllRequired": "",
+      "lotsMaxAwarded": ""
+    }
+  ],
+  "secondStage.csv": [
+    {
+      "noticeIdentifier": "63e74c26-ad69-4bbe-b6a1-e97855198ff1",
+      "noticeVersion": "01",
+      "lotIdentifier": "LOT-0000",
+      "minimumCandidates": "",
+      "maximumCandidatesIndicator": "",
+      "maximumCandidatesNumber": "",
+      "successiveReduction": "",
+      "noNegotiationNecessary": ""
+    }
+  ],
+  "submissionTerms.csv": [
+    {
+      "noticeIdentifier": "63e74c26-ad69-4bbe-b6a1-e97855198ff1",
+      "noticeVersion": "01",
+      "lotIdentifier": "LOT-0000",
+      "tenderValidityDeadline": "",
+      "tenderValidityDeadlineUnit": "",
+      "guaranteeRequired": "",
+      "publicOpeningDate": ""
+    }
+  ],
+  "noticeResult.csv": [
+    {
+      "noticeIdentifier": "63e74c26-ad69-4bbe-b6a1-e97855198ff1",
+      "noticeVersion": "01",
+      "noticeValue": "45600",
+      "noticeValueCurrency": "EUR",
+      "noticeFrameworkValue": "",
+      "noticeFrameworkValueCurrency": ""
+    }
+  ],
+  "procedureLotResult.csv": [
+    {
+      "noticeIdentifier": "63e74c26-ad69-4bbe-b6a1-e97855198ff1",
+      "noticeVersion": "01",
+      "lotIdentifier": "LOT-0000",
+      "procedureLotResultNumber": "0",
+      "winnerChosen": "selec-w",
+      "notAwardedReason": "",
+      "frameworkMaximumValue": "",
+      "frameworkMaximumValueCurrency": "",
+      "frameworkEstimatedValue": "",
+      "frameworkEstimatedValueCurrency": "",
+      "tenderValueLowest": "",
+      "tenderValueLowestCurrency": "",
+      "tenderValueHighest": "",
+      "tenderValueHighestCurrency": ""
+    }
+  ],
+  "receivedSubmissions.csv": [
+    {
+      "noticeIdentifier": "63e74c26-ad69-4bbe-b6a1-e97855198ff1",
+      "noticeVersion": "01",
+      "procedureLotResultNumber": "0",
+      "receivedSubmissionsCount": "1",
+      "receivedSubmissionsType": "tenders"
+    },
+    {
+      "noticeIdentifier": "63e74c26-ad69-4bbe-b6a1-e97855198ff1",
+      "noticeVersion": "01",
+      "procedureLotResultNumber": "0",
+      "receivedSubmissionsCount": "0",
+      "receivedSubmissionsType": "t-sme"
+    },
+    {
+      "noticeIdentifier": "63e74c26-ad69-4bbe-b6a1-e97855198ff1",
+      "noticeVersion": "01",
+      "procedureLotResultNumber": "0",
+      "receivedSubmissionsCount": "0",
+      "receivedSubmissionsType": "t-oth-eea"
+    },
+    {
+      "noticeIdentifier": "63e74c26-ad69-4bbe-b6a1-e97855198ff1",
+      "noticeVersion": "01",
+      "procedureLotResultNumber": "0",
+      "receivedSubmissionsCount": "0",
+      "receivedSubmissionsType": "t-no-eea"
+    },
+    {
+      "noticeIdentifier": "63e74c26-ad69-4bbe-b6a1-e97855198ff1",
+      "noticeVersion": "01",
+      "procedureLotResultNumber": "0",
+      "receivedSubmissionsCount": "1",
+      "receivedSubmissionsType": "t-esubm"
+    }
+  ],
+  "cvdInformation.csv": [],
+  "tender.csv": [
+    {
+      "noticeIdentifier": "63e74c26-ad69-4bbe-b6a1-e97855198ff1",
+      "noticeVersion": "01",
+      "tenderIdentifier": "TEN-0000",
+      "lotIdentifier": "LOT-0000",
+      "tenderValue": "45600",
+      "tenderValueCurrency": "EUR",
+      "tenderPaymentValue": "",
+      "tenderPaymentValueCurrency": "",
+      "tenderPenalties": "",
+      "tenderPenaltiesCurrency": "",
+      "tenderRank": "",
+      "concessionRevenueUser": "",
+      "concessionRevenueUserCurrency": "",
+      "concessionRevenueBuyer": "",
+      "concessionRevenueBuyerCurrency": "",
+      "countryOrigin": ""
+    }
+  ],
+  "contract.csv": [
+    {
+      "noticeIdentifier": "63e74c26-ad69-4bbe-b6a1-e97855198ff1",
+      "noticeVersion": "01",
+      "contractIdentifier": "CON-0000",
+      "winnerDecisionDate": "",
+      "contractConclusionDate": "2026-09-21T00:00:00+02:00",
+      "contractFrameworkAgreement": ""
+    }
+  ],
+  "strategicProcurement.csv": [
+    {
+      "noticeIdentifier": "63e74c26-ad69-4bbe-b6a1-e97855198ff1",
+      "noticeVersion": "01",
+      "lotIdentifier": "LOT-0000",
+      "strategicProcurement": "",
+      "greenProcurementCriteria": "",
+      "greenProcurement": "",
+      "socialProcurement": "",
+      "innovativeProcurement": "",
+      "accessibility": "",
+      "cleanVehiclesDirective": "",
+      "cvdContractType": ""
+    }
+  ],
+  "additionalInformation.csv": [
+    {
+      "noticeIdentifier": "63e74c26-ad69-4bbe-b6a1-e97855198ff1",
+      "noticeVersion": "01",
+      "lotIdentifier": "LOT-0000",
+      "suitableForSMEs": ""
+    }
+  ],
+  "changes.csv": []
+}

@@ -63,6 +63,9 @@ export interface AppConfig {
   ingestCronHour: number;
   /** PLACSP ingestion (P0.3): disabled by default, opt-in via PLACSP_ENABLED. */
   placsp: { enabled: boolean; maxPages: number; delayMs: number; schedule: boolean };
+  /** National below-threshold sources (DE/FR/NL/PL/LV/GR/PT). Disabled by
+   *  default, opt-in via NATIONAL_ENABLED. Same flag pattern as PLACSP. */
+  national: { enabled: boolean; schedule: boolean; lookbackDays: number; delayMs: number };
   /** Creem MoR subscriptions (fiat-revenue-rails B2): flag-gated, default off.
    *  Secrets have no defaults — validateConfig fails closed in production
    *  when CREEM_ENABLED=true but CREEM_API_KEY / CREEM_WEBHOOK_SECRET
@@ -254,6 +257,12 @@ export function loadConfig(): AppConfig {
       maxPages: parseInt(env('PLACSP_MAX_PAGES', '5'), 10),
       delayMs: parseInt(env('PLACSP_DELAY_MS', '500'), 10),
       schedule: env('PLACSP_SCHEDULE', 'false') === 'true',
+    },
+    national: {
+      enabled: env('NATIONAL_ENABLED', 'false') === 'true',
+      schedule: env('NATIONAL_SCHEDULE', 'false') === 'true',
+      lookbackDays: parseInt(env('NATIONAL_LOOKBACK_DAYS', '14'), 10),
+      delayMs: parseInt(env('NATIONAL_DELAY_MS', '500'), 10),
     },
     creem: {
       enabled: env('CREEM_ENABLED', 'false') === 'true',

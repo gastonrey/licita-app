@@ -1,0 +1,83 @@
+{
+  "publicatieId": 454691,
+  "kenmerk": 631724,
+  "aanbestedingNaam": "Open source burgerzaken applicatie (Common Ground) voor Albrandswaard, Barendrecht en Ridderkerk",
+  "opdrachtgeverNaam": "De Bedrijfsvoeringspartner (Barendrecht, Albrandswaard, Ridderkerk, De Bedrijfsvoeringspartner)",
+  "numberOfDaysBeforeAanmeldenInschrijven": 45,
+  "opdrachtBeschrijving": "De BedrijfsvoeringsPartner (DBP) is voornemens de huidige BRP-applicatie (Basisregistratie Personen) te vervangen door een Common Ground oplossing op basis van Open Source Software voor de gemeenten Albrandswaard, Barendrecht en Ridderkerk, voor in totaal circa 120.000 inwoners. Om de uitvraag te concretiseren houdt DBP een marktconsultatie om te peilen hoe de markt over een aantal aspecten denkt. Zie bijlage",
+  "publicatieDatum": "2026-12-18T10:53:36.744857",
+  "sluitingsDatum": "2027-02-01T23:59:59",
+  "typePublicatie": "Marktconsultatie",
+  "publicatieCode": "EFE1",
+  "juridischKaderCode": {
+    "code": "NAW",
+    "omschrijving": "Aanbestedingswet 2012"
+  },
+  "nationaalOfEuropeesCode": {
+    "code": "NL",
+    "omschrijving": "Nationaal"
+  },
+  "typeOpdrachtCode": {
+    "code": "D",
+    "omschrijving": "Diensten"
+  },
+  "procedureCode": {
+    "code": "MAC",
+    "omschrijving": "Marktconsultatie"
+  },
+  "cpvCodes": [
+    {
+      "isHoofdOpdracht": true,
+      "code": "72260000",
+      "omschrijving": "Diensten in verband met software"
+    }
+  ],
+  "nutsCodes": [
+    {
+      "code": "NL366",
+      "omschrijving": "Groot-Rijnmond"
+    }
+  ],
+  "afgerondeAanbesteding": false,
+  "isGeimporteerd": false,
+  "isVroegtijdigBeeindigd": null,
+  "urlDigitaalSysteem": "https://www.tenderned.nl/aankondigingen/overzicht/454691",
+  "onlyGunningProcedure": false,
+  "sluitingsDatumMarktconsultatie": "2027-02-01",
+  "isGegund": false,
+  "digitaalInschrijvenCode": {
+    "code": "TEN",
+    "omschrijving": "TenderNed"
+  },
+  "looptijdCode": {
+    "code": "BKN",
+    "omschrijving": "Bekend"
+  },
+  "aankondigingCode": {
+    "code": "MAC",
+    "omschrijving": "Marktconsultatie"
+  },
+  "opdrachtAardCode": {
+    "code": "NA",
+    "omschrijving": "Not available"
+  },
+  "formType": "consultation",
+  "links": {
+    "pdf": {
+      "href": "/papi/tenderned-rs-tns/v2/publicaties/454691/pdf",
+      "title": "pdf"
+    },
+    "keepInformed": {
+      "href": "https://www.tenderned.nl/aanbestedende-dienst/aankondigingen/454691?keepInformed=true",
+      "title": "keepInformed"
+    },
+    "addToTenders": {
+      "href": "https://www.tenderned.nl/ondernemersplatform/aankondigingen/454691?addToTenders=true",
+      "title": "addToTenders"
+    },
+    "shareOnLinkedIn": {
+      "href": "https://www.linkedin.com/sharing/share-offsite/?url=https://www.tenderned.nl/aankondigingen/overzicht/454691",
+      "title": "shareOnLinkedIn"
+    }
+  }
+}

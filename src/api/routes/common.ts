@@ -225,7 +225,7 @@ export function publicNoticeUrl(
 ): string | null {
   const storedUrl = absoluteHttpUrl(stored);
   if (storedUrl) return storedUrl;
-  if (source === 'placsp') return null;
+  if (source !== 'ted') return null;
   return tedUrl(sourceRef) ?? null;
 }
 

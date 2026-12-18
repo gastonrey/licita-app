@@ -54,4 +54,11 @@ describe('publicNoticeUrl', () => {
     expect(publicNoticeUrl('placsp', '333-2026', null)).toBeNull();
     expect(publicNoticeUrl('placsp', 'placsp:S-02027-2026', 'null')).toBeNull();
   });
+
+  it('does not rebuild a TED url for a national source ref', () => {
+    expect(publicNoticeUrl('de', 'de:63e74c26-ad69-4bbe-b6a1-e97855198ff1', null)).toBeNull();
+    expect(publicNoticeUrl('pt', 'pt:12014814', 'https://www.base.gov.pt/base4/pesquisa?type=contratos')).toBe(
+      'https://www.base.gov.pt/base4/pesquisa?type=contratos',
+    );
+  });
 });

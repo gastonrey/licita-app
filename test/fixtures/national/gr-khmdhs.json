@@ -1,0 +1,213 @@
+{
+  "title": "«Νομική Υποστήριξη της Ειδικής Υπηρεσίας Διαχείρισης Προγράμματος «Αλιεία, Υδατοκαλλιέργεια και Θάλασσα» (ΕΥΔ ΠΑΛΥΘ) για το έτος 2027».",
+  "referenceNumber": "26PROC020478977",
+  "signedDate": "2026-12-17T00:00:00",
+  "publishedDate": null,
+  "finalSubmissionDate": "2026-12-24T13:00:00",
+  "submissionDate": "2026-12-17T16:38:23.276",
+  "lastUpdateDate": null,
+  "cancelled": false,
+  "cancellationDate": null,
+  "cancellationType": null,
+  "cancellationReason": null,
+  "cancellationADA": null,
+  "amendPreviousNotice": false,
+  "amendedNoticeADAM": null,
+  "frameworkAgreementNoticeADAM": null,
+  "protocolNumber": "328983/Σ: 167817",
+  "authorEmail": null,
+  "aaht": "1029.2030000000.0003",
+  "biddingWebsite": null,
+  "organizationVatNumber": "999790430",
+  "greekOrganizationVatNumber": null,
+  "budget": null,
+  "commitmentNo": null,
+  "relatedNoticeADAM": null,
+  "numberOfSections": 1,
+  "nutsCode": {
+    "key": "EL3",
+    "value": "ATTIKΗ"
+  },
+  "nutsCity": "ΑΘΗΝΑ",
+  "nutsPostalCode": "11527",
+  "nutsCountry": {
+    "key": "GR",
+    "value": "Ελλάδα"
+  },
+  "assignedContract": {
+    "key": "2",
+    "value": "Όχι"
+  },
+  "socialContract": {
+    "key": "1",
+    "value": "Ναι"
+  },
+  "centralGovernmentAuthority": {
+    "key": "1",
+    "value": "Ναι"
+  },
+  "contractingData": {
+    "unitsOperator": {
+      "key": "100086356",
+      "value": "ΕΙΔΙΚΗ ΥΠΗΡΕΣΙΑ ΔΙΑΧΕΙΡΙΣΗΣ  ΠΡΟΓΡΑΜΜΑΤΟΣ  \"ΑΛΙΕΙΑ ΥΔΑΤΟΚΑΛΛΙΕΡΓΕΙΑ ΚΑΙ ΘΑΛΑΣΣΑ\""
+    },
+    "signers": {
+      "key": "100099144",
+      "value": "ΣΠΥΡΟΣ ΠΡΩΤΟΨΑΛΤΗΣ - Γενικός Γραμματέας"
+    }
+  },
+  "fundingDetails": {
+    "publicFundingRef": "9867",
+    "publicFundingRefNum": "2023ΣΕ98670004",
+    "publicFundingRefOps": "6004293",
+    "cofundProgramRef": null,
+    "selfFundProgramRef": null,
+    "espaFundProgramRef": null,
+    "regularBudgetFundedProgramRef": null
+  },
+  "systemicNumbers": [],
+  "approvedRequests": [
+    {
+      "code": "26REQ019598946"
+    }
+  ],
+  "contractingAuthorities": [
+    {
+      "contractingAuthority": {
+        "key": "12",
+        "value": "Κεντρική Διοίκηση"
+      }
+    }
+  ],
+  "nutsCodes": [
+    {
+      "nutsCode": {
+        "key": "EL303",
+        "value": "Κεντρικός Τομέας Αθηνών"
+      }
+    }
+  ],
+  "organization": {
+    "key": "100015981",
+    "value": "ΥΠΟΥΡΓΕΙΟ ΑΓΡΟΤΙΚΗΣ ΑΝΑΠΤΥΞΗΣ ΚΑΙ ΤΡΟΦΙΜΩΝ"
+  },
+  "typeOfProcedure": {
+    "key": "6",
+    "value": "Απευθείας ανάθεση"
+  },
+  "contractType": {
+    "key": "9",
+    "value": "Υπηρεσίες"
+  },
+  "awardProcedure": null,
+  "centralizedMarkets": [
+    {
+      "centralizedMarket": {
+        "key": "8",
+        "value": "Δεν χρησιμοποιείται"
+      }
+    }
+  ],
+  "legalContext": {
+    "key": "5",
+    "value": "ν.4412/2016 - Βιβλίο Ι – κάτω των ορίων"
+  },
+  "conductingProceedings": {
+    "key": "2",
+    "value": "Μη ηλεκτρονική διαδικασία"
+  },
+  "digitalPlatform": null,
+  "criteriaCode": {
+    "key": "2",
+    "value": "Βάσει τιμής"
+  },
+  "classificationOfPublicLawOrganization": {
+    "key": "1",
+    "value": "Κεντρική Κυβέρνηση"
+  },
+  "noticeType": {
+    "key": "2",
+    "value": "Προκήρυξη"
+  },
+  "contractingAuthorityActivity": {
+    "key": "1",
+    "value": "Γενικές δημόσιες υπηρεσίες"
+  },
+  "contractDuration": 12,
+  "contractDurationUnitOfMeasure": {
+    "key": "3",
+    "value": "Μήνες"
+  },
+  "totalCostWithVAT": 49600.0,
+  "totalCostWithoutVAT": 40000.0,
+  "objectDetails": [
+    {
+      "quantity": 1,
+      "type": {
+        "key": "E48",
+        "value": "Υπηρεσία"
+      },
+      "costWithoutVAT": 40000,
+      "vat": "24",
+      "currency": {
+        "key": "EUR",
+        "value": "Ευρώ"
+      },
+      "shortDescription": "Η πράξη αφορά ενέργειες που περιλαμβάνονται: 1. Στην Υποδράση 2: «ΠΑΡΟΧΗ ΥΠΗΡΕΣΙΩΝ ΓΙΑ ΤΟ ΠΑΛΥΘ 2021 -2027» του Παραρτήματος της υπ' αριθμ. 2011/03-10-2023 Απόφασης έγκρισης του εγγράφου εξειδίκευσης της Τεχνικής Βοήθειας του ΠΑΛΥΘ 2021 - 2027 ΚΑΙ 2. Στην κατηγορία Β΄ «ΠΑΡΟΧΗ ΥΠΗΡΕΣΙΩΝ», των επιλέξιμων ενεργειών του Υποπρογράμματος Α’ - Τεχνικής Βοήθειας, όπως περιγράφεται και εγκρίθηκε με την.",
+      "cpvs": [
+        {
+          "key": "72000000-5",
+          "value": "Υπηρεσίες τεχνολογίας των πληροφοριών: παροχή συμβουλών"
+        },
+        {
+          "key": "79140000-7",
+          "value": "Υπηρεσίες παροχής νομικών συμβουλών και πληροφοριών"
+        },
+        {
+          "key": "71318000-0",
+          "value": "Υπηρεσίες παροχής συμβουλών και γνωμοδότησης σε θέματα μηχανικού"
+        },
+        {
+          "key": "79400000-8",
+          "value": "Υπηρεσίες παροχής γενικών επιχειρηματικών συμβουλών και συμβουλών σε θέματα διαχείρισης"
+        }
+      ],
+      "greenContracts": {
+        "key": "1",
+        "value": "Δεν εμπίπτει στο ΕΣΔ"
+      },
+      "goodServices": null,
+      "budgetCode": null
+    }
+  ],
+  "additionalContractTypes": null,
+  "mixedContract": false,
+  "offersValidTime": 3,
+  "offersValidTimeUnitOfMeasure": {
+    "key": "3",
+    "value": "Μήνες"
+  },
+  "maxNumberOfContractors": null,
+  "optionRight": {
+    "key": "2",
+    "value": "Όχι"
+  },
+  "optionRightDescription": null,
+  "abortReason": null,
+  "auctionRefNo": [],
+  "amendsNoticeRefNo": [],
+  "ada": null,
+  "diavgeiaLink": null,
+  "documentLink": null,
+  "thematicCategory": {
+    "key": "56",
+    "value": "ΓΕΩΡΓΙΑ, ΔΑΣΟΚΟΜΙΑ ΚΑΙ ΑΛΙΕΙΑ"
+  },
+  "revoked": false,
+  "revocationReason": null,
+  "version": 1,
+  "diavgeiaErrorCode": null,
+  "diavgeiaErrorMessage": null,
+  "revocationStatus": null,
+  "exceptions": null
+}
