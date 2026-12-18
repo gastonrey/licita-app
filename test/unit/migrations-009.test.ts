@@ -48,9 +48,9 @@ async function makeMigratedDb() {
   await db.query(
     'CREATE TABLE schema_migrations(name text PRIMARY KEY, applied_at timestamptz DEFAULT now())',
   );
-  // 001, 005, and 013 are pg-mem-incompatible (plpgsql / unaccent); everything else runs verbatim.
+  // 001, 005, 013, and 017 are pg-mem-incompatible (plpgsql / unaccent); everything else runs verbatim.
   await db.query(
-    "INSERT INTO schema_migrations(name) VALUES ('001_core.sql'), ('005_sequence_grants.sql'), ('013_contract_dedupe.sql')",
+    "INSERT INTO schema_migrations(name) VALUES ('001_core.sql'), ('005_sequence_grants.sql'), ('013_contract_dedupe.sql'), ('017_multilingual_fts.sql')",
   );
   return db as unknown as Parameters<typeof runMigrations>[0];
 }

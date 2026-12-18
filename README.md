@@ -64,7 +64,7 @@ For a project, white-label data deal or prepaid plan, contact `eutendersai@gmail
                     │                                                                                    │
  TED Search API ──► │ ingestion              REST /v1            payments           MCP            web   │
  v3 (no auth)       │ src/ingest/ted.ts      src/api/server.ts   src/pay/*          src/mcp/       src/   │
- (poll, 24 mo)      │ src/ingest/normalize   src/api/routes/*    middleware 402 →   server.ts      web/   │
+ (poll, 48 mo)      │ src/ingest/normalize   src/api/routes/*    middleware 402 →   server.ts      web/   │
  PLACSP ATOM ─────► │ src/ingest/placsp.ts   openapi, ratelimit  credits + Creem   11 tools,       pages   │
  (behind flag)      │ normalize-placsp.ts                                                    │
                     │ src/ingest/scheduler   openapi, ratelimit  credits + Creem   11 tools,       pages   │
@@ -144,7 +144,7 @@ missing/invalid variable (`src/config.validate.ts`, called from `src/index.ts`).
 | `PAYMENTS_MODE` | `dev` | `dev` = built-in HMAC faucet (local/test only); `credits` = prepaid API credits bought by card via Creem (production) |
 | `PAY_HMAC_SECRET` | **required in dev mode** | HMAC secret signing local dev payment tokens |
 | `OPERATOR_KEY` | **required always** | Header `x-operator-key` required by `GET /v1/stats` |
-| `INGEST_MONTHS` | `24` | Harvest window (months back from today) |
+| `INGEST_MONTHS` | `48` | Harvest window (months back from today) |
 | `INGEST_ON_BOOT` | `false` | `true` = start the daily ingest scheduler inside the app process |
 | `INGEST_CRON_HOUR` | `4` | Hour (server-local) the scheduler fires the daily ingest |
 | `PLACSP_ENABLED` | `false` | `true` = allow PLACSP ingestion via `--source placsp\|all` |
@@ -210,6 +210,10 @@ that harvest; it only gates the weekly digest. See DEPLOYMENT.md §4.
 | TED Search API v3 | **live** (default) | EU-wide award notices (all buyer countries) + open `cn-standard` contract notices with deadlines, CPV 72*/48*, `INGEST_MONTHS` window |
 | PLACSP sindicación (CODICE 3.2 over ATOM) | **live behind flag** (`PLACSP_ENABLED=true`) | Licitaciones feed (sindicacion_643) + contratos menores feed (sindicacion_1143), paged via RFC 5005 `rel=next`. Award rows only from TenderResults with awarded/formalized result codes; NIFs only from `schemeName="NIF"` — nothing is fabricated. License: datos abiertos, reuse per [datos.gob.es/avisolegal](https://www.datos.gob.es/avisolegal). |
 
+A German below-threshold evaluation is recorded in
+[`docs/german-below-threshold-source.md`](docs/german-below-threshold-source.md).
+That source is not indexed.
+
 Ingestion is idempotent (upserts keyed by `(source_id, source_ref)`) and safe
 to kill/re-run. Verified live run against TED (2026-08-13, CPV 72*/48*, Spain,
 last 24 months, capped at 25 notices):
@@ -219,7 +223,9 @@ notices_seen=25 → tenders=25, awards=44, companies=44, buyers=25,
 contracts=44, forecast_signals=28, skipped=0, errors=0
 ```
 
-A full 24-month harvest sees ~8,000 award notices. After each run the
+The harvest window is `INGEST_MONTHS` (default 48). A prior 24-month
+harvest saw ~8,000 award notices; that historical count is not a 48-month
+coverage claim. After each run the
 deterministic forecast signals (`duration_expiry`, `framework_expiry`,
 `recurrence`) are deleted and recomputed.
 
@@ -368,7 +374,8 @@ dashboard:
    (default `0 9 * * 1`, UTC) controls cadence and
    `SCHEDULED_GENERATION_EVENTS=false` kills the digest scheduler entirely.
    The same timer sends the customer radar: up to 5 real CPV 48/72 renewals
-   to each `demo_requests` address that has not unsubscribed. The sender is
+   to a free signup, and up to 25 when that address has an active Radar, Pro
+   or Team plan. Recurrence rows are labelled as a buyer award pattern. The sender is
    `DIGEST_FROM_EMAIL`, or `RESEND_FROM` when that is empty. Unsubscribe links
    are signed with the existing `OPERATOR_KEY`. No new environment variables.
    A manual run uses the same env and sends real mail when Resend is set:
@@ -502,8 +509,9 @@ tool list. **It skips gracefully if `api.ted.europa.eu` is unreachable.**
   the production profile flips it on with `PLACSP_ENABLED=true` +
   `PLACSP_SCHEDULE=true`). Enable it explicitly for `--source placsp|all` or
   scheduled runs. TED remains the default source.
-- **No LLM anywhere** — search is Postgres FTS (`spanish` config), forecast
-  signals are deterministic SQL/date math.
+- **No LLM anywhere** — search is Postgres FTS (`simple` + unaccent), forecast
+  signals are deterministic SQL/date math. Contract-end signals rank ahead of
+  buyer award patterns. Zero or negative amounts are null.
 - **Creem checkout is validated against its API contract and mocked calls in
   unit tests** — a real card payment and live webhook should be verified once
   against Creem test mode before switching to live keys.

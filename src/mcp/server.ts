@@ -32,6 +32,7 @@ import {
   RENEWALS_METHODOLOGY,
   buildRenewalsQuery,
   mapRenewalRow,
+  sortRenewalRows,
 } from '../api/routes/renewals.js';
 import {
   COMPANY_AWARDS_SQL,
@@ -44,9 +45,11 @@ import {
 import { researchBodySchema, researchData } from '../api/routes/research.js';
 import {
   BUYER_AWARD_DATES_SQL,
+  BUYER_AWARDS_COUNT_SQL,
   BUYER_AWARDS_SQL,
   BUYER_SQL,
   BUYER_SUPPLIERS_SQL,
+  awardDateDivisions,
   computeConcentration,
   computeRecurrence,
   type SupplierRow,
@@ -362,12 +365,13 @@ const TOOLS: Record<string, ToolDef> = {
       const bRes = await db.query(BUYER_SQL, [id]);
       if (bRes.rows.length === 0) return { error: { code: 'not_found', message: `Buyer ${id} not found` } };
       const b = bRes.rows[0];
-      const [awardsRes, suppliersRes, datesRes] = await Promise.all([
+      const [awardsRes, awardsCount, suppliersRes, datesRes] = await Promise.all([
         db.query(BUYER_AWARDS_SQL, [id]),
+        db.query(BUYER_AWARDS_COUNT_SQL, [id]),
         db.query(BUYER_SUPPLIERS_SQL, [id]),
         db.query(BUYER_AWARD_DATES_SQL, [id]),
       ]);
-      const totalAwards = awardsRes.rows.length > 0 ? Number(awardsRes.rows[0].total_count) : 0;
+      const totalAwards = Number(awardsCount.rows[0]?.n ?? 0);
       const supplierRows: SupplierRow[] = suppliersRes.rows.map((r) => ({
         id: Number(r.id),
         name: String(r.name),
@@ -393,9 +397,7 @@ const TOOLS: Record<string, ToolDef> = {
         awards_total: totalAwards,
         awards_returned: awardsRes.rows.length,
         supplier_concentration: computeConcentration(supplierRows),
-        recurrence: computeRecurrence(
-          datesRes.rows.map((r) => ({ division: String(r.division), award_date: r.award_date })),
-        ),
+        recurrence: computeRecurrence(awardDateDivisions(datesRes.rows)),
         provenance: provenanceFor(b.source_code as string, (b.source_ref as string) ?? null),
       };
     },
@@ -404,7 +406,7 @@ const TOOLS: Record<string, ToolDef> = {
   get_renewals: {
     endpointKey: 'GET /v1/renewals',
     description:
-      'Forecast signals for likely re-tenders: contracts/frameworks approaching renewal. Filters: cpv (prefix), buyer, window_months (default 12, max 36), min_confidence=low|medium|high.',
+      'Forecast signals for likely re-tenders. duration_expiry and framework_expiry are contract-end signals. recurrence is the buyer award pattern for a CPV division, not a contract expiry. Rows are ordered by that type, then window closeness. Zero or negative amounts are null; framework amounts are ceilings. Filters: cpv (prefix), buyer, window_months (default 12, max 36), min_confidence=low|medium|high.',
     hints: { readOnly: true, destructive: false, idempotent: true, openWorld: true },
     schema: {
       cpv: z.string().optional(),
@@ -419,7 +421,7 @@ const TOOLS: Record<string, ToolDef> = {
       const res = await db.query(text, values);
       const total = res.rows.length > 0 ? Number(res.rows[0].total_count) : 0;
       return {
-        renewals: res.rows.map(mapRenewalRow),
+        renewals: sortRenewalRows(res.rows.map(mapRenewalRow)),
         page: q.page,
         total,
         methodology: RENEWALS_METHODOLOGY,

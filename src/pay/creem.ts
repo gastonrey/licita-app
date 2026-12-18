@@ -52,6 +52,16 @@ export function creditPackProductId(creem: AppConfig['creem'], pack: CreditPack)
   return packs.pack25;
 }
 
+/** Reverse lookup: Creem product id → public plan, else null. */
+export function planForProduct(creem: AppConfig['creem'], productId: string | null): CreemPlan | null {
+  if (!productId) return null;
+  const plans = creemPlansOf(creem);
+  if (productId === plans.radarMonthly || productId === plans.radarAnnual) return 'radar';
+  if (productId === plans.proMonthly || productId === plans.proAnnual) return 'pro';
+  if (productId === plans.teamMonthly) return 'team';
+  return null;
+}
+
 /** Reverse lookup: Creem product id → configured credit pack, else null. */
 export function creditPackForProduct(creem: AppConfig['creem'], productId: string | null): CreditPack | null {
   if (!productId) return null;

@@ -49,7 +49,7 @@ export const TED_FIELDS = [
 ] as const;
 
 export interface TedHarvestOptions {
-  /** Harvest window: last N months (env INGEST_MONTHS, default 24). */
+  /** Harvest window: last N months (env INGEST_MONTHS, default 48). */
   months: number;
   /** Notices per page (max 250). */
   pageSize?: number;

@@ -29,11 +29,11 @@ async function seed(db: Awaited<ReturnType<typeof makeTestDb>>): Promise<void> {
       (1, 1, 'c1', 'Soft SL', 'soft sl')`,
   );
   await db.query(
-    `INSERT INTO tenders (id, source_id, source_ref, title, cpv_main, publication_date, buyer_id, estimated_value, currency, nuts, url) VALUES
-      (1, 1, '111-2026', 'Servicios de ciberseguridad', '72000000', $1, 1, 180000, 'EUR', 'ES511', NULL),
-      (2, 1, '222-2026', 'Obra civil', '45000000', $1, 2, 900000, 'EUR', 'ES300', NULL),
-      (3, 2, '333-2026', 'Licencias de software', '48000000', $1, 2, NULL, NULL, 'ES300', 'https://contrataciondelestado.es/wps/poc?uri=deeplink:detalle_licitacion&idEvl=abc')`,
-    [isoInDays(-10)],
+    `INSERT INTO tenders (id, source_id, source_ref, title, cpv_main, publication_date, buyer_id, estimated_value, currency, nuts, url, deadline) VALUES
+      (1, 1, '111-2026', 'Servicios de ciberseguridad', '72000000', $1, 1, 180000, 'EUR', 'ES511', NULL, $2),
+      (2, 1, '222-2026', 'Obra civil', '45000000', $1, 2, 900000, 'EUR', 'ES300', NULL, $2),
+      (3, 2, '333-2026', 'Licencias de software', '48000000', $1, 2, NULL, NULL, 'ES300', 'https://contrataciondelestado.es/wps/poc?uri=deeplink:detalle_licitacion&idEvl=abc', $2)`,
+    [isoInDays(-10), `${isoInDays(20)}T12:00:00Z`],
   );
   await db.query(
     `INSERT INTO awards (id, tender_id, source_ref, award_date) VALUES (1, 1, 'a1', $1)`,

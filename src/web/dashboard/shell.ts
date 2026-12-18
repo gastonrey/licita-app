@@ -457,7 +457,7 @@ export function renderDashboardHtml(title = 'Dashboard — EU Tenders AI (operat
           <div class="ledger-head">
             <div class="ledger-head-title">
               <h2>Weekly customer radar digest</h2>
-              <span id="digest-status-copy" class="ledger-sub">Sends up to 5 real CPV 48/72 renewals per active subscriber (idempotent per UTC week).</span>
+              <span id="digest-status-copy" class="ledger-sub">Sends up to 5 real CPV 48/72 renewals to a free signup, or up to 25 when the address has an active paid plan (idempotent per UTC week).</span>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
               <span id="digest-flag-badge" class="badge">Checking…</span>
@@ -676,7 +676,7 @@ export function renderDashboardHtml(title = 'Dashboard — EU Tenders AI (operat
       <h2 id="digest-confirm-title">Confirm weekly customer radar digest</h2>
     </div>
     <div class="confirm-body">
-      <p>This triggers <code>POST /v1/radar/digest</code> using your active operator key and emails up to 5 real CPV 48/72 renewal signals to each subscribed lead who has not yet received this week's digest.</p>
+      <p>This triggers <code>POST /v1/radar/digest</code> using your active operator key and emails up to 5 real CPV 48/72 renewal signals to a free signup, or up to 25 when the address has an active paid plan, if that lead has not yet received this week's digest.</p>
       <p class="muted" style="font-size:0.78rem">Delivery is idempotent per UTC week (<code>radar_digest_sends</code>). Unsubscribed leads are skipped automatically.</p>
     </div>
     <div class="confirm-foot">

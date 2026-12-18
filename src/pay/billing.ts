@@ -44,6 +44,8 @@ export interface CompleteCheckoutInput {
   email: string;
   /** Creem event id (carried for C2 webhook_events idempotency). */
   eventId?: string;
+  /** Public plan stored on api_clients.plan. Omitted keeps the previous plan. */
+  plan?: 'radar' | 'pro' | 'team';
 }
 
 export interface CompleteCheckoutResult {
@@ -70,6 +72,7 @@ export async function completeCheckout(
   }
   const email = input.email.trim().toLowerCase();
   const periodEnd = new Date(Date.now() + CREEM_PERIOD_MS);
+  const plan = input.plan ?? null;
   const client = await db.connect();
   try {
     await client.query('BEGIN');
@@ -94,27 +97,27 @@ export async function completeCheckout(
         issuedKey = key;
         await client.query(
           `UPDATE api_clients
-           SET kind = 'creem', current_period_end = $2, key_hash = $3
+           SET kind = 'creem', current_period_end = $2, key_hash = $3, plan = COALESCE($5, plan)
            WHERE id = $1 AND lower(email) = lower($4)`,
-          [clientId, periodEnd, hashKey(key), email],
+          [clientId, periodEnd, hashKey(key), email, plan],
         );
       } else {
         await client.query(
           `UPDATE api_clients
-           SET kind = 'creem', current_period_end = $2
+           SET kind = 'creem', current_period_end = $2, plan = COALESCE($4, plan)
            WHERE id = $1 AND lower(email) = lower($3)`,
-          [clientId, periodEnd, email],
+          [clientId, periodEnd, email, plan],
         );
       }
     } else {
       const key = generateKey();
       const keyHash = hashKey(key);
       const inserted = await client.query(
-        `INSERT INTO api_clients (key_hash, kind, email, current_period_end)
-         VALUES ($1, 'creem', $2, $3)
+        `INSERT INTO api_clients (key_hash, kind, email, current_period_end, plan)
+         VALUES ($1, 'creem', $2, $3, $4)
          ON CONFLICT (lower(email)) DO NOTHING
          RETURNING id`,
-        [keyHash, email, periodEnd],
+        [keyHash, email, periodEnd, plan],
       );
       if (inserted.rows.length === 0) {
         // lost a concurrent race (same email inserted between SELECT and
@@ -133,16 +136,16 @@ export async function completeCheckout(
           issuedKey = raceKey;
           await client.query(
             `UPDATE api_clients
-             SET kind = 'creem', current_period_end = $2, key_hash = $3
+             SET kind = 'creem', current_period_end = $2, key_hash = $3, plan = COALESCE($5, plan)
              WHERE id = $1 AND lower(email) = lower($4)`,
-            [clientId, periodEnd, hashKey(raceKey), email],
+            [clientId, periodEnd, hashKey(raceKey), email, plan],
           );
         } else {
           await client.query(
             `UPDATE api_clients
-             SET kind = 'creem', current_period_end = $2
+             SET kind = 'creem', current_period_end = $2, plan = COALESCE($4, plan)
              WHERE id = $1 AND lower(email) = lower($3)`,
-            [clientId, periodEnd, email],
+            [clientId, periodEnd, email, plan],
           );
         }
       } else {

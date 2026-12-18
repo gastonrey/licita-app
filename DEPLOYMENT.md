@@ -83,7 +83,7 @@ Optional with prod defaults (override in `.env` to change):
 | `TRUST_PROXY` | `true` | keep `true` behind a reverse proxy |
 | `RATE_LIMIT_MAX_KEYS` | `10000` | in-memory rate limiter bucket size |
 | `RATE_LIMIT_DENY_IPS` | _(empty)_ | soft denylist of client IPs (comma-separated); immediate 429 |
-| `INGEST_MONTHS` | `24` | harvest window in months |
+| `INGEST_MONTHS` | `48` | harvest window in months |
 | `INGEST_ON_BOOT` | `true` | arms the daily scheduler (first run at `INGEST_CRON_HOUR`) |
 | `INGEST_CRON_HOUR` | `4` | UTC hour of the daily ingest |
 | `PLACSP_ENABLED` | `true` | PLACSP on in production |
@@ -191,8 +191,11 @@ process has `INGEST_ON_BOOT=true`**. `docker-compose.prod.yml` defaults that
 to `true`, plus `PLACSP_ENABLED=true` and `PLACSP_SCHEDULE=true`, but a host
 `.env` value wins. `INGEST_ON_BOOT=false` never arms the scheduler: no new
 TED or PLACSP notices arrive until the next manual `--once`. The code default
-in `src/config.ts` is also `false`. TED asks for Spanish award notices in
-CPV 48* and 72* published in the last `INGEST_MONTHS` (default 24). The
+in `src/config.ts` is also `false`. TED harvests EU-wide award notices
+(all buyer countries) and open contract notices in CPV 48* and 72* published
+in the last `INGEST_MONTHS` (default 48). Production compose sets
+`PLACSP_ENABLED=true`; `/status` reports whether PLACSP is active on that
+deployment. The
 daily PLACSP crawl is newest-first and stops after `PLACSP_MAX_PAGES` pages
 per feed (default 5); `--once --source all` uses the same page cap.
 
@@ -337,8 +340,10 @@ failure takes the VM *and* its backups otherwise.
 ## 9. Monthly cost estimate (single VM, no Kubernetes)
 
 Assumptions: 1× 2 vCPU / 4 GB VM with 40 GB disk; Postgres 16 in the same
-compose stack (self-hosted, `pgdata` volume); ~8,000 TED award notices per
-24-month window plus PLACSP feeds, ~200–400 MB of data; 1 TB egress/month.
+compose stack (self-hosted, `pgdata` volume); harvest window `INGEST_MONTHS`
+(default 48) plus PLACSP feeds. A prior 24-month TED window was about 8,000
+award notices and ~200–400 MB of data; that figure is not a 48-month size
+claim. 1 TB egress/month.
 
 | Item | Cost/month |
 |---|---|

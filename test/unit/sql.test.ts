@@ -11,11 +11,11 @@ import {
 import { searchQuerySchema, renewalsQuerySchema } from '../../src/api/validate.js';
 
 describe('buildSearchQuery', () => {
-  it('defaults to awards with spanish FTS and pagination', () => {
+  it('defaults to awards with simple unaccented FTS and pagination', () => {
     const q = searchQuerySchema.parse({ q: 'software', size: '10', page: '2' });
     const { text, values } = buildSearchQuery(q);
     expect(text).toContain('FROM awards a');
-    expect(text).toContain("plainto_tsquery('spanish', $1)");
+    expect(text).toContain("plainto_tsquery('simple', immutable_unaccent($1))");
     expect(text).toContain('LIMIT $2 OFFSET $3');
     expect(values).toEqual(['software', 10, 10]);
     expect(text).toContain('count(*) OVER()');

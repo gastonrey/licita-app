@@ -29,6 +29,7 @@ import {
   type PersistCounts,
   type Sql,
 } from './normalize.js';
+import { matchNoticeAlerts } from '../api/routes/plans.js';
 import {
   parsePlacspEntry,
   type PlacspFeedEntry,
@@ -238,6 +239,11 @@ export async function persistPlacspDoc(
     }
 
     await client.query('COMMIT');
+    try {
+      await matchNoticeAlerts(db, tenderId);
+    } catch {
+      // Alert matching must not fail a successful ingest.
+    }
     return counts;
   } catch (err) {
     await client.query('ROLLBACK');

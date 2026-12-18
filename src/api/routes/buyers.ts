@@ -27,15 +27,24 @@ WHERE b.id = $1
 `;
 
 export const BUYER_AWARDS_SQL = `
-SELECT a.*, c.id AS c_id, c.name AS c_name,
-       t.id AS t_id, t.title AS t_title, t.cpv_main AS t_cpv, t.source_ref AS t_ref,
-       count(*) OVER() AS total_count
+SELECT a.id, a.tender_id, a.source_ref, a.award_date, a.winner_company_id, a.lot,
+       a.value, a.currency, a.bidders_count, a.framework, a.duration_months,
+       a.start_date, a.end_date,
+       c.id AS c_id, c.name AS c_name,
+       t.id AS t_id, t.title AS t_title, t.cpv_main AS t_cpv, t.source_ref AS t_ref
 FROM awards a
 JOIN tenders t ON t.id = a.tender_id
 LEFT JOIN companies c ON c.id = a.winner_company_id
 WHERE t.buyer_id = $1
 ORDER BY a.award_date DESC NULLS LAST, a.id
 LIMIT 50
+`;
+
+export const BUYER_AWARDS_COUNT_SQL = `
+SELECT count(*)::int AS n
+FROM awards a
+JOIN tenders t ON t.id = a.tender_id
+WHERE t.buyer_id = $1
 `;
 
 export const BUYER_SUPPLIERS_SQL = `
@@ -50,12 +59,21 @@ ORDER BY wins DESC, a.winner_company_id
 `;
 
 export const BUYER_AWARD_DATES_SQL = `
-SELECT left(t.cpv_main, 2) AS division, a.award_date
+SELECT t.cpv_main, a.award_date
 FROM awards a
 JOIN tenders t ON t.id = a.tender_id
 WHERE t.buyer_id = $1 AND a.award_date IS NOT NULL AND t.cpv_main IS NOT NULL
-ORDER BY division, a.award_date
+ORDER BY t.cpv_main, a.award_date
 `;
+
+export function awardDateDivisions(
+  rows: Array<{ cpv_main?: unknown; division?: unknown; award_date: unknown }>,
+): Array<{ division: string; award_date: Date | string }> {
+  return rows.map((row) => ({
+    division: String(row.division ?? String(row.cpv_main ?? '').slice(0, 2)),
+    award_date: row.award_date instanceof Date ? row.award_date : String(row.award_date ?? ''),
+  }));
+}
 
 // --- pure aggregation helpers (unit-tested) ---------------------------------------
 
@@ -157,13 +175,14 @@ export function buyerHistoryHandler(ctx: RouteCtx) {
     if (bRes.rows.length === 0) throw notFound(`Buyer ${id}`);
     const b = bRes.rows[0];
 
-    const [awardsRes, suppliersRes, datesRes] = await Promise.all([
+    const [awardsRes, awardsCount, suppliersRes, datesRes] = await Promise.all([
       ctx.db.query(BUYER_AWARDS_SQL, [id]),
+      ctx.db.query(BUYER_AWARDS_COUNT_SQL, [id]),
       ctx.db.query(BUYER_SUPPLIERS_SQL, [id]),
       ctx.db.query(BUYER_AWARD_DATES_SQL, [id]),
     ]);
 
-    const totalAwards = awardsRes.rows.length > 0 ? Number(awardsRes.rows[0].total_count) : 0;
+    const totalAwards = Number(awardsCount.rows[0]?.n ?? 0);
     req.zeroResult = totalAwards === 0;
     const supplierRows: SupplierRow[] = suppliersRes.rows.map((r) => ({
       id: Number(r.id),
@@ -191,9 +210,7 @@ export function buyerHistoryHandler(ctx: RouteCtx) {
       awards_total: totalAwards,
       awards_returned: awardsRes.rows.length,
       supplier_concentration: computeConcentration(supplierRows),
-      recurrence: computeRecurrence(
-        datesRes.rows.map((r) => ({ division: String(r.division), award_date: r.award_date })),
-      ),
+      recurrence: computeRecurrence(awardDateDivisions(datesRes.rows)),
     };
 
     return reply.send(

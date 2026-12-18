@@ -58,13 +58,13 @@ export const es: Locale = {
       intro: 'Quién los tiene hoy y por cuánto, con la evidencia de cada señal de renovación.',
       methodologySummary: 'Cómo lo calculamos',
       methodologyDetails:
-        'Son contratos de software e IT (CPV 48 y 72) cuya ventana sigue abierta y empieza como tarde dentro de 12 meses. La confianza es alta, media o baja; baja es una estimación a partir de poca evidencia, no una probabilidad. Si la fuente no trae un dato, la celda dice No consta.',
+        'Son contratos de software e IT (CPV 48 y 72) cuya ventana sigue abierta y empieza como tarde dentro de 12 meses. Las señales de fin de contrato van delante del patrón de adjudicaciones del órgano. La confianza es alta, media o baja; baja es una estimación a partir de poca evidencia, no una probabilidad. Si la fuente no trae un dato, o el importe es cero o negativo, la celda dice No consta. Un importe de acuerdo marco es un techo.',
       loading: 'Cargando la muestra del índice…',
       empty:
         'El índice no tiene ahora mismo señales de renovación de software o servicios TI en esta ventana. No hemos inventado filas.',
       emptyCta: 'Recibe el radar cuando aparezcan señales de tu CPV',
       lastIngestion: 'Última ingesta: {date}',
-      lastIngestionUnknown: 'Última ingesta: No consta (índice vacío en este entorno)',
+      lastIngestionUnknown: 'Última ingesta: No consta',
       coverageLine: 'Cobertura: TED (UE) activo · PLACSP {placsp}',
       historicalLabel: 'Ejemplo histórico etiquetado (no es una señal en vivo)',
       historicalTitle: 'Programa RETECH de gemelos digitales (CPV 72000000)',
@@ -393,6 +393,7 @@ export const es: Locale = {
         '<strong>Registros actuales y rangos indexados</strong> se devuelven desde los metadatos en vivo de la fuente; no se hace ninguna afirmación fija de cobertura.',
         '<strong>TED</strong> (Tenders Electronic Daily) — fuente europea principal de anuncios de adjudicación, en vivo por defecto. La cosecha en vivo cubre compradores TED de toda la UE: <a href="/es/data/eu">página de datos TED</a>.',
         '<strong>PLACSP</strong> — fuente nacional española opcional (refs <code>2026/CONTRAT/…</code>) cuando la ingesta de PLACSP está activada: <a href="/es/data/spain">página de datos de España</a>.',
+        '<strong>Anuncios alemanes bajo umbral</strong> — evaluados y no indexados. El feed oficial Open Data es reutilizable, pero el recorte nacional CPV 48/72 de la muestra era demasiado fino para afirmar cobertura.',
       ],
       detail: `
 <h2>Contrato de procedencia</h2>
@@ -509,9 +510,9 @@ export const es: Locale = {
         'Cómo EU Tenders AI calcula la ventana de renovación: heurística determinista, confianza como fuerza de la evidencia, sin probabilidades.',
       body: `
 <h2>Qué es una señal de renovación</h2>
-<p>Una señal de renovación es una heurística determinista sobre adjudicaciones públicas históricas. EU Tenders AI busca contratos cuya duración, acuerdo marco o cadencia de recurrencia del comprador implica una ventana de nueva licitación que sigue abierta. El resultado de producto es ayudar a un profesional a decidir dónde enfocar la siguiente actividad de contratación — no predecir una probabilidad de ganar.</p>
+<p>Una señal de renovación es una heurística determinista sobre adjudicaciones públicas históricas. EU Tenders AI busca contratos cuya duración o acuerdo marco implica una ventana de nueva licitación que sigue abierta. Un patrón de adjudicaciones del órgano (<code>recurrence</code>) se etiqueta como cadencia del comprador, no como vencimiento de contrato. El resultado de producto es ayudar a un profesional a decidir dónde enfocar la siguiente actividad de contratación — no predecir una probabilidad de ganar.</p>
 <h2>Heurísticas deterministas (no puntuaciones de aprendizaje automático)</h2>
-<p>Las señales son reglas. Los tipos habituales incluyen <code>duration_expiry</code> (la duración de la adjudicación implica una ventana de fin), <code>framework_expiry</code> (techo o fin de acuerdo marco) y <code>recurrence</code> (el mismo comprador vuelve a licitar un CPV similar con cierta cadencia). Cada señal lleva un objeto <code>basis</code> con la regla que se activó y la referencia de licitación de origen cuando se conoce.</p>
+<p>Las señales son reglas. <code>duration_expiry</code> y <code>framework_expiry</code> son señales de fin de contrato y van primero. <code>recurrence</code> es el mismo comprador adjudicando un CPV similar con cierta cadencia: los lotes de un mismo anuncio cuentan una vez, una mediana inferior a 90 días no emite señal, y un contrato cuyo fin queda años después de la ventana no se adjunta como titular a desplazar. Cada señal lleva un objeto <code>basis</code> con la regla que se activó y la referencia de licitación de origen cuando se conoce. Los importes cero o negativos quedan nulos. Un importe de acuerdo marco es un techo, no gasto registrado.</p>
 <h2>Escala de confianza</h2>
 <p>La confianza es la fuerza de la evidencia en una escala fija de tres valores: <strong>baja</strong> (low), <strong>media</strong> (medium) o <strong>alta</strong> (high). <em>No</em> es una probabilidad calibrada, una tasa de éxito ni un intervalo de previsión. Campos de origen escasos, fechas de fin ausentes o historial de recurrencia fino bajan la confianza. Las respuestas de la API lo declaran en <code>meta.methodology</code> y exponen <code>meta.confidence_scale</code> solo como <code>[low, medium, high]</code>.</p>
 <h2>Procedencia y «No consta»</h2>
@@ -573,7 +574,7 @@ export const es: Locale = {
       metaTitle: 'Estado del índice de licitaciones',
       metaDescription:
         'El estado del servicio y la frescura de TED y PLACSP son valores operativos. Esta página no declara un SLA.',
-      body: '<p>El estado del servicio y la actualización de las fuentes son valores operativos, no garantías. Consulta los metadatos de la respuesta y contacta con nosotros para informar de una incidencia. Aquí no se declara ningún SLA de disponibilidad.</p>',
+      body: '<p>El estado del servicio y la actualización de las fuentes son valores operativos, no garantías. Los recuentos, los rangos indexados y la última ingesta correcta salen del índice. Consulta los metadatos de la respuesta y contacta con nosotros para informar de una incidencia. Aquí no se declara ningún SLA de disponibilidad. Esta página no inventa cobertura.</p>',
     },
   },
   notFound: { title: 'No encontrado', heading: 'No encontrado' },

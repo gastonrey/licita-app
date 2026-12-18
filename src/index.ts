@@ -22,7 +22,7 @@ async function main(): Promise<void> {
   const db = createDb(config);
 
   const app = await buildServer(config, db);
-  registerWeb(app, config);
+  registerWeb(app, config, db);
   registerDashboard(app, config);
   mountMcp(app, config, db);
 

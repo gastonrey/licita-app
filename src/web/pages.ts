@@ -15,6 +15,11 @@ import { t, href, otherLocale, languageName, bareHumanPath, type LocaleCode } fr
 import type { TrustPageSlug } from './locales/types.js';
 import { homeScript, radarScript, signupScript } from './preview-script.js';
 import { OG_PNG } from './og-image.js';
+import type { Db } from '../db/client.js';
+import { radarPreviewData } from '../api/routes/radar.js';
+import { DEMO_SOURCE_SQL } from '../api/routes/demo.js';
+import { dateStr } from '../api/routes/common.js';
+import { contractAmount } from '../domain/amounts.js';
 import { LOGO_PNG } from './logo-image.js';
 import {
   OG_HOME_PNG,
@@ -365,6 +370,68 @@ ${renewalEmptyState(l, placspEnabled)}
 </div>`;
 }
 
+function ssrLoadingSample(locale: LocaleCode): string {
+  return `<div class="ssr-evidence citation-sample" data-live="loading"><p class="empty-note">${t(locale, 'home.renewalTable.loading')}</p></div>`;
+}
+
+function moneyCell(locale: LocaleCode, value: unknown, currency: unknown, ceiling: boolean): string {
+  const amount = contractAmount(value);
+  if (amount === null) return t(locale, 'home.renewalTable.notReported');
+  const formatted = new Intl.NumberFormat(locale === 'es' ? 'es-ES' : 'en-GB', {
+    style: typeof currency === 'string' && currency ? 'currency' : 'decimal',
+    currency: typeof currency === 'string' && currency ? currency : undefined,
+    maximumFractionDigits: 0,
+  }).format(amount);
+  if (!ceiling) return formatted;
+  return `${formatted} · ${locale === 'es' ? 'techo' : 'ceiling'}`;
+}
+
+function ssrLiveSample(locale: LocaleCode, rows: Array<Record<string, unknown>>): string {
+  const h = (key: string) => t(locale, `home.renewalTable.headers.${key}`);
+  const body = rows
+    .map((row) => {
+      const contract = row.contract as { title?: string | null; value?: number | null; currency?: string | null; value_kind?: string | null } | null;
+      const buyer = row.buyer as { name?: string | null } | null;
+      const holder = row.incumbent as { name?: string | null } | null;
+      const title = contract?.title ?? String(row.signal_type ?? '');
+      return `<tr>
+      <td data-label="${escapeAttr(h('contract'))}"><span class="row-title">${escapeAttr(title || t(locale, 'home.renewalTable.notReported'))}</span></td>
+      <td data-label="${escapeAttr(h('buyer'))}">${escapeAttr(buyer?.name ?? t(locale, 'home.renewalTable.notReported'))}</td>
+      <td data-label="${escapeAttr(h('holder'))}">${escapeAttr(holder?.name ?? t(locale, 'home.renewalTable.notReported'))}</td>
+      <td class="num" data-label="${escapeAttr(h('value'))}">${escapeAttr(moneyCell(locale, contract?.value, contract?.currency, contract?.value_kind === 'ceiling'))}</td>
+      <td data-label="${escapeAttr(h('window'))}">${escapeAttr(String(row.window_start ?? t(locale, 'home.renewalTable.notReported')))}</td>
+      <td data-label="${escapeAttr(h('source'))}">${escapeAttr(String(row.source ?? '').toUpperCase() || t(locale, 'home.renewalTable.notReported'))}</td>
+    </tr>`;
+    })
+    .join('');
+  return `<div class="ssr-evidence citation-sample" data-live="live">
+<table class="data-table stack">
+  <caption class="visually-hidden">${t(locale, 'home.renewalTable.title')}</caption>
+  <thead><tr>
+    <th scope="col">${h('contract')}</th>
+    <th scope="col">${h('buyer')}</th>
+    <th scope="col">${h('holder')}</th>
+    <th scope="col" class="num">${h('value')}</th>
+    <th scope="col">${h('window')}</th>
+    <th scope="col">${h('source')}</th>
+  </tr></thead>
+  <tbody>${body}</tbody>
+</table>
+</div>`;
+}
+
+async function homeSampleHtml(locale: LocaleCode, placspEnabled: boolean, db?: Db): Promise<string> {
+  if (!db) return ssrLoadingSample(locale);
+  try {
+    const data = await radarPreviewData(db, { window_months: 12 });
+    const rows = (data.renewals as { rows: Array<Record<string, unknown>> }).rows;
+    if (rows.length === 0) return ssrEvidenceSample(locale, placspEnabled);
+    return ssrLiveSample(locale, rows);
+  } catch {
+    return ssrLoadingSample(locale);
+  }
+}
+
 function renewalEmptyState(locale: LocaleCode, placspEnabled: boolean): string {
   const l = locale;
   const placsp = placspEnabled ? t(l, 'home.trustStrip.es.labelActive') : t(l, 'home.trustStrip.es.labelSoon');
@@ -399,7 +466,7 @@ function renewalEmptyState(locale: LocaleCode, placspEnabled: boolean): string {
 }
 
 // Homepage sample script is byte-identical on both locales (labels live in data-*).
-function renewalShell(locale: LocaleCode, id: string, placspEnabled: boolean): string {
+function renewalShell(locale: LocaleCode, id: string, placspEnabled: boolean, sampleHtml?: string): string {
   const l = locale;
   const d = (key: string) => escapeAttr(t(l, key));
   return `<div id="${id}" class="table-slot" data-state="loading" aria-live="polite" aria-busy="true"
@@ -425,7 +492,7 @@ function renewalShell(locale: LocaleCode, id: string, placspEnabled: boolean): s
     data-conf-low="${d('home.renewalTable.confidence.low')}"
     data-conf-medium="${d('home.renewalTable.confidence.medium')}"
     data-conf-high="${d('home.renewalTable.confidence.high')}"
-  >${ssrEvidenceSample(l, placspEnabled)}<p hidden>${t(l, 'home.renewalTable.loading')}</p></div>`;
+  >${sampleHtml ?? ssrLoadingSample(l)}<p hidden>${t(l, 'home.renewalTable.loading')}</p></div>`;
 }
 
 type PlanKey = 'free' | 'radar' | 'pro' | 'team';
@@ -617,6 +684,7 @@ ${regionOptions}
 </div>
 <p class="field-hint">${t(l, 'home.signupExtra.regionNote')}</p>
 ${opts.plan ? `<input type="hidden" name="plan" value="${escapeAttr(opts.plan)}">` : '<input type="hidden" name="plan" value="">'}
+<input type="hidden" name="locale" value="${l}">
 <input type="hidden" name="interval" value="${opts.interval ?? 'monthly'}">
 <button class="btn btn-lg" type="submit">${t(l, buttonKey)}</button>
 <p id="${opts.messageId}" class="cta-message" role="status" aria-live="polite"${messageAttr}></p>
@@ -717,7 +785,7 @@ function heroHorizonSvg(locale: LocaleCode): string {
 </figure>`;
 }
 
-function homePage(config: AppConfig, locale: LocaleCode, demoStatus = false): string {
+function homePage(config: AppConfig, locale: LocaleCode, demoStatus = false, sampleHtml?: string): string {
   const l = locale;
   const path = href(l, '/');
   const vars = { email: CONTACT_EMAIL, year: String(new Date().getFullYear()) };
@@ -796,7 +864,7 @@ function homePage(config: AppConfig, locale: LocaleCode, demoStatus = false): st
         <p>${t(l, 'home.renewalTable.methodologyDetails')}</p>
       </details>
     </div>
-    ${renewalShell(l, 'renewal-table', placspEnabled)}
+    ${renewalShell(l, 'renewal-table', placspEnabled, sampleHtml)}
     <p class="pricing-note">${t(l, 'home.renewalTable.sampleNote')} <a href="${href(l, '/radar')}">${t(l, 'home.renewalTable.openRadar')}</a></p>
   </div>
 </section>
@@ -1070,7 +1138,14 @@ a static card over a live scan.</li>
 <li>Framework agreement values are ceiling amounts, not actual spend.</li>
 <li>Renewal signals (<code>GET /v1/renewals</code>) are deterministic heuristics over historical awards
 and contract dates with confidence <code>low</code>/<code>medium</code>/<code>high</code> — not calibrated
-probabilities. Each signal exposes its full evidence in <code>basis</code>.</li>
+probabilities. <code>duration_expiry</code> and <code>framework_expiry</code> are contract-end signals;
+<code>recurrence</code> is a buyer award pattern, not a contract expiry. Rows rank by signal type, then
+window closeness. Zero or negative amounts are null; a framework amount is a ceiling. Each signal
+exposes its full evidence in <code>basis</code>.</li>
+<li>Radar, Pro and Team subscriptions authenticate plan routes with <code>x-client-key</code>:
+<code>GET /v1/radar/list</code> (fuller market list), Pro <code>GET /v1/plans/buyers/:id</code> and
+<code>GET /v1/plans/companies/:id</code>, Team <code>POST /v1/team/invites</code> (five seats) plus a
+read key. These plan routes do not debit prepaid API credits. Team read access is capped.</li>
 </ul>`,
     {
       config,
@@ -1228,7 +1303,7 @@ recent awards, renewal/re-tender signals, company opportunities and active buyer
 intelligence, not raw data: every finding carries evidence, a confidence label (low|medium|high) and
 provenance (source + source_ref + upstream url). TED (Tenders Electronic Daily) is the primary EU source
 (live, default) with EU-wide award notices for all buyer countries and open contract notices (deadline>=today).
-PLACSP is an optional Spanish national source when PLACSP ingestion is enabled. To find tenders across all Europe in one shot, omit
+PLACSP is the Spanish national source; production enables it, and /status reports whether it is active on this deployment. To find tenders across all Europe in one shot, omit
 region (and buyer/company filters) on search_tenders or GET /v1/search; region filters
 place-of-performance NUTS (execution location), not buyer country. For OPEN tenders, use type=tender
 with deadline_from/deadline_to (YYYY-MM-DD): from/to filter publication date, NOT the submission deadline.
@@ -1317,6 +1392,9 @@ ${lines}
 ## Renewals honesty
 - GET /v1/renewals signals (framework_expiry | duration_expiry | recurrence) are a DETERMINISTIC
   HEURISTIC over historical awards and contract dates — NOT calibrated probabilities.
+  duration_expiry and framework_expiry are contract-end signals. recurrence is a buyer award
+  pattern, not a contract expiry. Rows are ordered by signal type, then window closeness.
+  Framework amounts are ceilings; zero or negative amounts are null.
   meta.methodology states this framing; meta.confidence_scale is only [low, medium, high]; every
   signal exposes its full evidence in basis.
 
@@ -1540,7 +1618,7 @@ const SERVER_CARD_TOOLS: Array<{
   {
     name: 'get_renewals',
     description:
-      'Forecast signals for likely re-tenders: contracts/frameworks approaching renewal. Filters: cpv (prefix), buyer, window_months (default 12, max 36), min_confidence=low|medium|high.',
+      'Forecast signals for likely re-tenders. duration_expiry and framework_expiry are contract-end signals. recurrence is a buyer award pattern, not a contract expiry. Ordered by signal type, then window closeness. Framework amounts are ceilings; zero or negative amounts are null. Filters: cpv (prefix), buyer, window_months (default 12, max 36), min_confidence=low|medium|high.',
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     inputSchema: {
       type: 'object',
@@ -1740,7 +1818,8 @@ function dataPage(config: AppConfig, locale: LocaleCode, kind: 'overview' | 'spa
   const base = kind === 'overview' ? 'data.overview' : kind === 'spain' ? 'data.spain' : 'data.eu';
   const path = kind === 'overview' ? '/data' : kind === 'spain' ? '/data/spain' : '/data/eu';
   const localizedPath = href(l, path);
-  const bullets = [0, 1, 2].map((i) => `<li>${t(l, `${base}.bullets.${i}`)}</li>`).join('\n');
+  const bulletCount = kind === 'overview' ? 4 : 3;
+  const bullets = Array.from({ length: bulletCount }, (_, i) => `<li>${t(l, `${base}.bullets.${i}`)}</li>`).join('\n');
   const detail = t(l, `${base}.detail`);
   const crumbs =
     kind === 'overview'
@@ -1780,13 +1859,65 @@ ${tail}`,
 
 const TRUST_SLUGS: TrustPageSlug[] = ['about', 'methodology', 'security', 'privacy', 'terms', 'status'];
 
-function trustPage(config: AppConfig, locale: LocaleCode, slug: TrustPageSlug): string {
+async function statusFactsHtml(locale: LocaleCode, config: AppConfig, db?: Db): Promise<string> {
+  if (!db) {
+    return `<p>${locale === 'es' ? 'Los recuentos en vivo no están disponibles en este proceso porque no hay base de datos conectada.' : 'Live counts are not available in this process because no database is wired.'}</p>`;
+  }
+  try {
+    const sources = await db.query(DEMO_SOURCE_SQL);
+    const ingest = await db
+      .query(`SELECT source, MAX(finished_at) AS last_ingestion FROM ingest_runs WHERE ok = true GROUP BY source`)
+      .catch(() => ({ rows: [] as Array<Record<string, unknown>> }));
+    const last = new Map(
+      (ingest.rows as Array<{ source: string; last_ingestion: unknown }>).map((row) => [
+        String(row.source),
+        row.last_ingestion ? new Date(String(row.last_ingestion)).toISOString() : null,
+      ]),
+    );
+    const rows = (sources.rows as Array<Record<string, unknown>>)
+      .map((row) => {
+        const code = String(row.source);
+        const enabled = code === 'placsp' ? config.placsp.enabled : true;
+        const records = code === 'placsp' && !config.placsp.enabled ? null : Number(row.records);
+        const from = dateStr(row.first_published);
+        const to = dateStr(row.last_published);
+        const ingested = last.get(code) ?? null;
+        const nr = locale === 'es' ? 'No consta' : 'Not reported';
+        return `<tr>
+          <td>${escapeAttr(code.toUpperCase())}</td>
+          <td>${enabled ? (locale === 'es' ? 'activo' : 'active') : locale === 'es' ? 'inactivo' : 'inactive'}</td>
+          <td>${records === null ? nr : String(records)}</td>
+          <td>${escapeAttr(from ?? nr)}</td>
+          <td>${escapeAttr(to ?? nr)}</td>
+          <td>${escapeAttr(ingested ?? nr)}</td>
+        </tr>`;
+      })
+      .join('');
+    return `<table class="data-table stack">
+      <caption>${locale === 'es' ? 'Índice vivo' : 'Live index'}</caption>
+      <thead><tr>
+        <th scope="col">${locale === 'es' ? 'Fuente' : 'Source'}</th>
+        <th scope="col">${locale === 'es' ? 'Estado' : 'State'}</th>
+        <th scope="col">${locale === 'es' ? 'Registros' : 'Records'}</th>
+        <th scope="col">${locale === 'es' ? 'Desde' : 'From'}</th>
+        <th scope="col">${locale === 'es' ? 'Hasta' : 'To'}</th>
+        <th scope="col">${locale === 'es' ? 'Última ingesta' : 'Last ingestion'}</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <p>${locale === 'es' ? 'PLACSP está' : 'PLACSP is'} ${config.placsp.enabled ? (locale === 'es' ? 'activo en este despliegue' : 'active on this deployment') : locale === 'es' ? 'inactivo en este despliegue' : 'inactive on this deployment'}.</p>`;
+  } catch {
+    return `<p>${locale === 'es' ? 'No se pudieron leer los recuentos del índice.' : 'Index counts could not be read.'}</p>`;
+  }
+}
+
+function trustPage(config: AppConfig, locale: LocaleCode, slug: TrustPageSlug, extraHtml = ''): string {
   const l = locale;
   const path = href(l, `/${slug}`);
   return page(
     l,
     t(l, `trust.${slug}.metaTitle`),
-    `\n<h1>${t(l, `trust.${slug}.title`)}</h1>${t(l, `trust.${slug}.body`, { email: CONTACT_EMAIL })}<p><a href="${href(l, '/')}">${t(l, 'footer.backToLicita')}</a></p>`,
+    `\n<h1>${t(l, `trust.${slug}.title`)}</h1>${t(l, `trust.${slug}.body`, { email: CONTACT_EMAIL })}${extraHtml}<p><a href="${href(l, '/')}">${t(l, 'footer.backToLicita')}</a></p>`,
     {
       config,
       path,
@@ -2075,7 +2206,7 @@ ${radarScript()}`,
  * /.well-known/mcp/server-card.json, /robots.txt, /sitemap.xml — all free —
  * plus the dev faucet (POST /v1/dev-faucet). Legacy `/en` URLs 301 to English.
  */
-export function registerWeb(app: FastifyInstance, config: AppConfig): void {
+export function registerWeb(app: FastifyInstance, config: AppConfig, db?: Db): void {
   const demoStatus = (req: FastifyRequest) => (req.query as { demo?: string }).demo === 'success';
   const notFound = (locale: LocaleCode) => renderWeb404(config, locale);
   const redirectLegacyEn = (req: FastifyRequest, reply: { redirect: (url: string, code: number) => unknown }) => {
@@ -2087,8 +2218,12 @@ export function registerWeb(app: FastifyInstance, config: AppConfig): void {
     return reply.redirect(`${target}${query}`, 301);
   };
 
-  app.get('/', async (req, reply) => reply.type('text/html; charset=utf-8').send(homePage(config, 'en', demoStatus(req))));
-  app.get('/es', async (req, reply) => reply.type('text/html; charset=utf-8').send(homePage(config, 'es', demoStatus(req))));
+  app.get('/', async (req, reply) =>
+    reply.type('text/html; charset=utf-8').send(homePage(config, 'en', demoStatus(req), await homeSampleHtml('en', config.placsp.enabled, db))),
+  );
+  app.get('/es', async (req, reply) =>
+    reply.type('text/html; charset=utf-8').send(homePage(config, 'es', demoStatus(req), await homeSampleHtml('es', config.placsp.enabled, db))),
+  );
   app.get('/es/', async (req, reply) => {
     const qIndex = (req.url ?? '').indexOf('?');
     const query = qIndex === -1 ? '' : (req.url ?? '').slice(qIndex);
@@ -2128,8 +2263,14 @@ export function registerWeb(app: FastifyInstance, config: AppConfig): void {
   app.get('/data/eu', async (_req, reply) => reply.type('text/html; charset=utf-8').send(dataPage(config, 'en', 'eu')));
   app.get('/es/data/eu', async (_req, reply) => reply.type('text/html; charset=utf-8').send(dataPage(config, 'es', 'eu')));
   for (const slug of TRUST_SLUGS) {
-    app.get(`/${slug}`, async (_req, reply) => reply.type('text/html; charset=utf-8').send(trustPage(config, 'en', slug)));
-    app.get(`/es/${slug}`, async (_req, reply) => reply.type('text/html; charset=utf-8').send(trustPage(config, 'es', slug)));
+    app.get(`/${slug}`, async (_req, reply) => {
+      const extra = slug === 'status' ? await statusFactsHtml('en', config, db) : '';
+      return reply.type('text/html; charset=utf-8').send(trustPage(config, 'en', slug, extra));
+    });
+    app.get(`/es/${slug}`, async (_req, reply) => {
+      const extra = slug === 'status' ? await statusFactsHtml('es', config, db) : '';
+      return reply.type('text/html; charset=utf-8').send(trustPage(config, 'es', slug, extra));
+    });
   }
   app.get('/pricing', async (req, reply) => reply.type('text/html; charset=utf-8').send(pricingPage(config, 'en', chosenPlan(req), chosenInterval(req))));
   app.get('/es/pricing', async (req, reply) => reply.type('text/html; charset=utf-8').send(pricingPage(config, 'es', chosenPlan(req), chosenInterval(req))));

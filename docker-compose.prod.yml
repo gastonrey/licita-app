@@ -108,7 +108,7 @@ services:
       # Ingestion: daily scheduler on by default (arms for the next
       # INGEST_CRON_HOUR UTC — it does NOT ingest at boot; the first harvest
       # is a manual `--once` run, see DEPLOYMENT.md).
-      INGEST_MONTHS: ${INGEST_MONTHS:-24}
+      INGEST_MONTHS: ${INGEST_MONTHS:-48}
       INGEST_ON_BOOT: ${INGEST_ON_BOOT:-true}
       INGEST_CRON_HOUR: ${INGEST_CRON_HOUR:-4}
       # PLACSP: on in production (TED + PLACSP daily), polite crawl defaults.

@@ -246,7 +246,7 @@ export function loadConfig(): AppConfig {
       .split(/[,\s]+/)
       .map((s) => s.trim())
       .filter(Boolean),
-    ingestMonths: parseInt(env('INGEST_MONTHS', '24'), 10),
+    ingestMonths: parseInt(env('INGEST_MONTHS', '48'), 10),
     ingestOnBoot: env('INGEST_ON_BOOT', 'false') === 'true',
     ingestCronHour: parseInt(env('INGEST_CRON_HOUR', '4'), 10),
     placsp: {

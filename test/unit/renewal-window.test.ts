@@ -50,7 +50,7 @@ async function seed(db: Awaited<ReturnType<typeof makeTestDb>>): Promise<void> {
 }
 
 describe('future renewal window', () => {
-  it('drops expired signals and ranks confidence, then closeness of window_start', async () => {
+  it('drops expired signals and ranks contract-end signals by closeness of window_start', async () => {
     const db = await makeTestDb();
     await seed(db);
     const data = await radarPreviewData(db, { window_months: 12 });
@@ -59,8 +59,8 @@ describe('future renewal window', () => {
     expect(renewals.rows.map((row) => row.id)).not.toContain(5);
     expect(renewals.rows.map((row) => row.id)).not.toContain(6);
     expect(renewals.total).toBe(4);
-    expect(renewals.rows.map((row) => row.confidence)).toEqual(['high', 'medium', 'medium', 'low']);
-    expect(new Set(renewals.rows.map((row) => row.id))).toEqual(new Set([2, 3, 4, 7]));
+    expect(renewals.rows.map((row) => row.id)).toEqual([3, 4, 2, 7]);
+    expect(renewals.rows.map((row) => row.signal_type ?? 'duration_expiry').slice(0, 3).every((type) => type !== 'recurrence')).toBe(true);
     expect(buildRenewalPreviewQuery({ window_months: 12 }).text).toContain('CURRENT_DATE::date - fs.window_start::date');
     await db.end();
   });
@@ -72,7 +72,7 @@ describe('future renewal window', () => {
     const sixIds = (six.renewals as { rows: Array<{ id: number }> }).rows.map((row) => row.id);
     expect(sixIds).not.toContain(2);
     expect(new Set(sixIds)).toEqual(new Set([3, 4, 7]));
-    expect((six.renewals as { rows: Array<{ confidence: string }> }).rows.map((row) => row.confidence)).toEqual(['medium', 'medium', 'low']);
+    expect((six.renewals as { rows: Array<{ id: number }> }).rows.map((row) => row.id)).toEqual([3, 4, 7]);
 
     const cpv = await radarPreviewData(db, { window_months: 12, cpv: '48' });
     expect((cpv.renewals as { rows: Array<{ id: number }> }).rows.map((row) => row.id)).toEqual([4]);
@@ -97,7 +97,8 @@ describe('future renewal window', () => {
     expect(ids).not.toContain(5);
     expect(ids).not.toContain(4);
     expect(new Set(ids)).toEqual(new Set([2, 3, 7]));
-    expect(res.rows.map((row) => String(row.confidence))).toEqual(['high', 'medium', 'low']);
+    expect(built.text).toContain('duration_expiry');
+    expect(built.text).toContain('CURRENT_DATE::date - fs.window_start::date');
     await db.end();
   });
 });
@@ -111,7 +112,7 @@ describe('demo CPV 48/72 sample', () => {
     await seed(db);
     const data = await demoData(db, {});
     expect(data.tender).toMatchObject({ title: 'Ciberseguridad reciente', cpv_main: '72200000' });
-    expect(data.renewal).toMatchObject({ confidence: 'high', cpv: '72000000' });
+    expect(data.renewal).toMatchObject({ signal_type: 'duration_expiry', cpv: '72000000' });
     await db.end();
   });
 

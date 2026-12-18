@@ -34,7 +34,7 @@ export const PLACSP_FEEDS = {
 export type PlacspFeedName = keyof typeof PLACSP_FEEDS;
 
 export interface PlacspHarvestOptions {
-  /** Harvest window in months back from `now` (default 24). */
+  /** Harvest window in months back from `now` (default 48 via INGEST_MONTHS). */
   months?: number;
   /** Max feed pages per feed (default 5). */
   maxPages?: number;

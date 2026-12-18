@@ -55,13 +55,13 @@ export const en: Locale = {
       intro: 'Who holds them today, and for how much, with the evidence behind each renewal signal.',
       methodologySummary: 'How we calculate it',
       methodologyDetails:
-        'These are software and IT contracts (CPV 48 and 72) whose window is still open and starts no later than 12 months from today. Confidence is high, medium or low; low is an estimate from thin evidence, not a probability. If a value was not in the source, the cell says Not reported.',
+        'These are software and IT contracts (CPV 48 and 72) whose window is still open and starts no later than 12 months from today. Contract-end signals rank ahead of a buyer award pattern. Confidence is high, medium or low; low is an estimate from thin evidence, not a probability. If a value was not in the source, or was zero or negative, the cell says Not reported. A framework amount is a ceiling.',
       loading: 'Loading the index sample…',
       empty:
         'The index has no software or IT renewal signals in this window right now. No rows were invented.',
       emptyCta: 'Get the radar when signals appear for your CPV',
       lastIngestion: 'Last ingestion: {date}',
-      lastIngestionUnknown: 'Last ingestion: Not reported (empty index in this environment)',
+      lastIngestionUnknown: 'Last ingestion: Not reported',
       coverageLine: 'Coverage: TED (EU) active · PLACSP {placsp}',
       historicalLabel: 'Labeled historical example (not a live signal)',
       historicalTitle: 'RETECH digital-twin acceleration programme (CPV 72000000)',
@@ -232,7 +232,7 @@ export const en: Locale = {
         tedVsPlacsp: {
           question: 'What is TED vs PLACSP?',
           answer:
-            '<strong>TED</strong> (Tenders Electronic Daily) is the primary EU award-notice source. EU Tenders AI indexes it by default with EU-wide coverage. <strong>PLACSP</strong> is the optional Spanish national source, ingested when that source is enabled. Each row names its source and links upstream when the notice URL is known.',
+            '<strong>TED</strong> (Tenders Electronic Daily) is the primary EU award-notice source. EU Tenders AI indexes it by default with EU-wide coverage. <strong>PLACSP</strong> is the Spanish national source. Production enables PLACSP ingest; the code default remains off until that flag is set. Live counts and whether PLACSP is active on this deployment are on <a href="/status">status</a>. Each row names its source and links upstream when the notice URL is known.',
         },
         confidenceHonesty: {
           question: 'Is confidence a probability?',
@@ -390,6 +390,7 @@ export const en: Locale = {
         '<strong>Current records and indexed ranges</strong> are returned from live source metadata; no fixed coverage claim is made.',
         '<strong>TED</strong> (Tenders Electronic Daily) — the primary EU award-notice source, live by default. The live harvest covers TED buyers EU-wide: <a href="/data/eu">TED data page</a>.',
         '<strong>PLACSP</strong> — optional Spanish national source (<code>2026/CONTRAT/…</code> refs) when PLACSP ingestion is enabled: <a href="/data/spain">Spain data page</a>.',
+        '<strong>German below-threshold notices</strong> — evaluated and not indexed. The official Open Data feed is reusable, but the sampled CPV 48/72 national slice was too thin to claim coverage.',
       ],
       detail: `
 <h2>Provenance contract</h2>
@@ -430,7 +431,7 @@ export const en: Locale = {
         'EU public procurement award notices ingested from TED (Tenders Electronic Daily). Provenance links to the original notice (<code>ted.europa.eu/udl?uri=TED:NOTICE:…</code>).',
       bullets: [
         '<strong>Coverage</strong> — TED award notices with publication number, buyer, winner, CPV, values and framework flags, plus open <code>cn-standard</code> contract notices with submission deadlines. Search rows include <code>deadline</code>, <code>notice_type</code> and <code>status</code>; use <code>type=tender</code> with <code>deadline_from</code>/<code>deadline_to</code> to prospect open tenders. Operational counts live on <a href="/status">status</a> and <a href="/data">data</a>.',
-        '<strong>Renewal signals</strong> — duration-expiry, framework-expiry and recurrence signals are derived from historical awards (deterministic heuristic, confidence low|medium|high).',
+        '<strong>Renewal signals</strong> — duration-expiry and framework-expiry are contract-end signals. Recurrence is a buyer award pattern, not a contract expiry. Ranking is by signal type, then window closeness (deterministic heuristic, confidence low|medium|high).',
         '<strong>Query</strong> — <code>GET /v1/search</code>, <code>GET /v1/tenders/:id</code>, <code>POST /v1/research</code> (topic brief), <code>GET /v1/renewals</code>.',
       ],
       detail: `
@@ -505,9 +506,9 @@ export const en: Locale = {
         'How EU Tenders AI estimates a renewal window: a deterministic heuristic, confidence as evidence strength, not a probability.',
       body: `
 <h2>What a renewal signal is</h2>
-<p>A renewal signal is a deterministic heuristic over historical public awards. EU Tenders AI looks for contracts whose duration, framework agreement, or buyer recurrence pattern implies a re-tender window that is still open. The product outcome is to help a professional decide where to focus procurement activity next — not to predict a win probability.</p>
+<p>A renewal signal is a deterministic heuristic over historical public awards. EU Tenders AI looks for contracts whose duration or framework agreement implies a re-tender window that is still open. A buyer award pattern (<code>recurrence</code>) is labelled as cadence of the buyer, not as a contract expiry. The product outcome is to help a professional decide where to focus procurement activity next — not to predict a win probability.</p>
 <h2>Deterministic heuristics (not machine learning scores)</h2>
-<p>Signals are rule-based. Typical signal types include <code>duration_expiry</code> (award duration implies an end window), <code>framework_expiry</code> (framework ceiling or end date), and <code>recurrence</code> (the same buyer historically retenders a similar CPV on a cadence). Every signal carries a <code>basis</code> object with the rule that fired and the upstream tender reference when known.</p>
+<p>Signals are rule-based. <code>duration_expiry</code> and <code>framework_expiry</code> are contract-end signals and rank first. <code>recurrence</code> is the same buyer awarding a similar CPV on a cadence: lots of one notice count once, a median gap under 90 days emits no signal, and a contract whose end date sits years after the window is not attached as the holder to displace. Every signal carries a <code>basis</code> object with the rule that fired and the upstream tender reference when known. Zero or negative amounts are stored as null. A framework amount is a ceiling, not recorded spend.</p>
 <h2>Confidence scale</h2>
 <p>Confidence is evidence strength on a fixed three-value scale: <strong>low</strong>, <strong>medium</strong>, or <strong>high</strong>. It is <em>not</em> a calibrated probability, a win rate, or a forecast interval. Sparse source fields, missing end dates, or thin recurrence history push confidence down. API responses state this framing in <code>meta.methodology</code> and expose <code>meta.confidence_scale</code> as <code>[low, medium, high]</code> only.</p>
 <h2>Provenance and “Not reported”</h2>
@@ -567,7 +568,7 @@ export const en: Locale = {
       title: 'Status',
       metaTitle: 'Procurement index status',
       metaDescription: 'Service status and TED and PLACSP freshness are operational values. This page claims no uptime SLA.',
-      body: '<p>Service status and source freshness are operational values, not guarantees. Check the response metadata and contact us to report an issue. No uptime SLA is claimed here.</p>',
+      body: '<p>Service status and source freshness are operational values, not guarantees. Live record counts, indexed date ranges and last successful ingestion come from the index. Check the response metadata and contact us to report an issue. No uptime SLA is claimed here. This page does not invent coverage.</p>',
     },
   },
   notFound: { title: 'Not found', heading: 'Not found' },

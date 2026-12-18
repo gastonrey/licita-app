@@ -26,7 +26,7 @@ function relicitaUrl(u){
 function relicitaMoney(value, currency, notReported){
   if (value == null || value === '') return relicitaEsc(notReported);
   var n = Number(value);
-  if (!isFinite(n)) return relicitaEsc(notReported);
+  if (!isFinite(n) || n <= 0) return relicitaEsc(notReported);
   var formatted = new Intl.NumberFormat(document.documentElement.lang || 'en', { maximumFractionDigits: 0 }).format(n);
   if (!currency) return relicitaEsc(formatted) + ' · ' + relicitaEsc(notReported);
   try {
@@ -83,6 +83,7 @@ function relicitaRenewalTable(rows, labels, heads){
     var buyer = row.buyer && row.buyer.name;
     var holder = row.incumbent && row.incumbent.name;
     var amount = row.contract ? relicitaMoney(row.contract.value, row.contract.currency, labels.notReported) : relicitaEsc(labels.notReported);
+    if (row.contract && row.contract.value_kind === 'ceiling' && row.contract.value != null) amount += ' · ceiling';
     var windowText = relicitaDay(row.window_start, labels.notReported) + ' – ' + relicitaDay(row.window_end, labels.notReported);
     return '<tr>'
       + relicitaCell(heads.contract, '<span class="row-title">' + relicitaEsc(contract || labels.notReported) + '</span>' + (row.cpv ? '<span class="row-meta">CPV ' + relicitaEsc(row.cpv) + '</span>' : ''))

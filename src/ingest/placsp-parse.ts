@@ -26,6 +26,7 @@
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import {
   isoDate,
+  moneyAmount,
   monthsFromDuration,
   normalizeName,
   num,
@@ -97,7 +98,7 @@ function child(node: unknown, tag: string): unknown {
 
 /** Amount with currencyID attribute → { value, currency }. */
 function amount(node: unknown): { value: number | null; currency: string | null } {
-  return { value: num(txt(node)), currency: attr(node, 'currencyID') };
+  return { value: moneyAmount(txt(node)), currency: attr(node, 'currencyID') };
 }
 
 // ---------------------------------------------------------------------------
