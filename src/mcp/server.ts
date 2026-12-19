@@ -41,8 +41,13 @@ import {
   SCORE_EXPLANATION,
   companyProfileData,
   loadCompany,
+  opportunityStatus,
 } from '../api/routes/companies.js';
-import { researchBodySchema, researchData } from '../api/routes/research.js';
+import {
+  isZeroResultRefundEndpoint,
+  researchBodySchema,
+  researchData,
+} from '../api/routes/research.js';
 import {
   BUYER_AWARD_DATES_SQL,
   BUYER_AWARDS_COUNT_SQL,
@@ -319,7 +324,7 @@ const TOOLS: Record<string, ToolDef> = {
   get_company_opportunities: {
     endpointKey: 'GET /v1/companies/:id/opportunities',
     description:
-      'Active/recent tenders matching a company\'s historical CPV/buyer profile, with a deterministic similarity score (explained in score_explanation).',
+      'OPEN tenders (submission deadline in the future) matching a company\'s historical CPV/buyer profile, with a deterministic similarity score (explained in score_explanation). Award notices and expired deadlines are never returned.',
     hints: { readOnly: true, destructive: false, idempotent: true, openWorld: true },
     schema: { ...idShape, ...pageShape },
     run: async (db, args) => {
@@ -337,6 +342,7 @@ const TOOLS: Record<string, ToolDef> = {
           title: (r.title as string) ?? null,
           publication_date: dateStr(r.publication_date),
           deadline: r.deadline ? new Date(r.deadline as string).toISOString() : null,
+          status: opportunityStatus(r.deadline),
           cpv_main: (r.cpv_main as string) ?? null,
           estimated_value: num(r.estimated_value),
           currency: (r.currency as string) ?? null,
@@ -406,11 +412,17 @@ const TOOLS: Record<string, ToolDef> = {
   get_renewals: {
     endpointKey: 'GET /v1/renewals',
     description:
-      'Forecast signals for likely re-tenders. duration_expiry and framework_expiry are contract-end signals. recurrence is the buyer award pattern for a CPV division, not a contract expiry. Rows are ordered by that type, then window closeness. Zero or negative amounts are null; framework amounts are ceilings. Filters: cpv (prefix), buyer, window_months (default 12, max 36), min_confidence=low|medium|high.',
+      'Forecast signals for likely re-tenders. duration_expiry and framework_expiry are contract-end signals. recurrence is the buyer award pattern for a CPV division, not a contract expiry. Rows are ordered by that type, then window closeness, and carry buyer country/NUTS, incumbent country and contract place of performance (nuts). Zero or negative amounts are null; framework amounts are ceilings. Filters: cpv (prefix), buyer, region (NUTS code or prefix, e.g. "DE": contract performed there or buyer seated in that country), window_months (default 12, max 36), min_confidence=low|medium|high.',
     hints: { readOnly: true, destructive: false, idempotent: true, openWorld: true },
     schema: {
       cpv: z.string().optional(),
       buyer: z.string().min(2).max(200).optional(),
+      region: z
+        .string()
+        .optional()
+        .describe(
+          'NUTS code or prefix, e.g. "DE" or "ES61": keeps signals whose contract is performed there or whose buyer is seated in that country. Omit for all Europe.',
+        ),
       window_months: z.number().int().min(1).max(36).default(12),
       min_confidence: z.enum(['low', 'medium', 'high']).default('low'),
       ...pageShape,
@@ -626,6 +638,24 @@ export interface McpServerOpts {
   /** client IP, used to derive the pseudonymous client_key when no payment was made */
   clientIp?: string;
   log?: Logger;
+  /** Prepaid key supplied by the transport (x-client-key or Authorization:
+   *  Bearer) instead of a tool argument, so it never enters the model context. */
+  headerClientKey?: string;
+}
+
+/** Prepaid API key from the HTTP headers of an /mcp request, if any.
+ *  x-client-key wins over Authorization: Bearer; unknown shapes are ignored. */
+export function mcpHeaderClientKey(headers: Record<string, unknown>): string | undefined {
+  const raw = headers['x-client-key'];
+  const first = Array.isArray(raw) ? raw[0] : raw;
+  if (typeof first === 'string' && first.trim().length > 0) return first.trim();
+  const auth = headers['authorization'];
+  const a = Array.isArray(auth) ? auth[0] : auth;
+  if (typeof a === 'string') {
+    const match = /^Bearer\s+(.+)$/i.exec(a.trim());
+    if (match && match[1].trim().length > 0) return match[1].trim();
+  }
+  return undefined;
 }
 
 /** Build the MCP server with all 11 tools registered. Exported for tests. */
@@ -645,10 +675,13 @@ export function buildMcpServer(
         'To find tenders across all Europe in one shot, call search_tenders without region. ' +
         'To prospect OPEN tenders in the next 6 months use type="tender" with deadline_from=<today YYYY-MM-DD> and deadline_to=<+6 months YYYY-MM-DD>; from/to filter publication date, not the deadline. ' +
         'Rows include deadline, notice_type and status (open|closed). region filters place-of-performance NUTS, not buyer country. ' +
+        'get_renewals accepts region (NUTS code or prefix, e.g. "DE") and rows carry buyer country/NUTS, incumbent country and contract place of performance; get_company_opportunities returns OPEN tenders only. ' +
+        'research interprets the topic first (country names become a region filter, domain words expand to cross-language phrases; literal topic tried first) and refunds a charge when the brief has zero findings. ' +
         'Spanish public procurement intelligence (IT/software/cyber CPV 72*/48*). ' +
         'Most tools are paid per call from a prepaid credit balance. If a tool returns {"payment_required": true, ...}, ' +
         'follow its how_to_pay steps: buy a credit pack with card through Creem (billing_purchase_credits or POST ' +
-        '/v1/creem/checkout), then send the API key emailed after payment as client_key on every paid tool. ' +
+        '/v1/creem/checkout), then send the API key emailed after payment as client_key on every paid tool — ' +
+        'or send it once per /mcp request as the x-client-key header (or Authorization: Bearer <key>) so it stays out of the model context. ' +
         'Start with get_pricing (free) and search_tenders to discover ids.',
     },
   );
@@ -691,7 +724,11 @@ export function buildMcpServer(
         const { payment_token: token, ...rest } = args as Record<string, unknown> & {
           payment_token?: string;
         };
-        const client_key = rest.client_key as string | undefined;
+        // An explicit client_key argument wins; otherwise the transport-supplied
+        // header key pays the call without the key entering the model context.
+        const argClientKey =
+          typeof rest.client_key === 'string' && rest.client_key.length > 0 ? rest.client_key : undefined;
+        const client_key = argClientKey ?? opts.headerClientKey;
         const endpointKey = def.endpointKeyFor ? def.endpointKeyFor(rest) : def.endpointKey;
         const started = Date.now();
         let clientKey: string | undefined;
@@ -699,7 +736,7 @@ export function buildMcpServer(
         let refundable: ReturnType<typeof buildRefundableCharge>;
         try {
           const price = provider.price(endpointKey);
-          const paid = price !== '0.00';
+          let paid = price !== '0.00';
           const hasClientKey = typeof client_key === 'string' && client_key.length > 0;
           let debited = false;
           if (paid && hasClientKey) {
@@ -772,6 +809,27 @@ export function buildMcpServer(
             return errorResult(code, err.message ?? 'not found');
           }
           const zero = isEmptyResult(data);
+          // A zero-result research brief is refunded: the caller paid for
+          // evidence that does not exist. Exactly once, keyed by the debit proof.
+          let refunded = false;
+          if (zero && paid && refundable && isZeroResultRefundEndpoint(endpointKey)) {
+            try {
+              refunded = await refundCharge(db, refundable);
+              if (refunded) paid = false;
+              log.info('payment_refund', {
+                endpoint: refundable.endpoint,
+                provider: refundable.provider,
+                amount_cents: refundable.amountCents,
+                refunded,
+              });
+            } catch (refundErr) {
+              log.warn('payment_refund_failed', {
+                endpoint: refundable.endpoint,
+                provider: refundable.provider,
+                error: String(refundErr),
+              });
+            }
+          }
           toolCallLog(db, log, config, name, rest, {
             clientIp,
             clientKey,
@@ -781,10 +839,18 @@ export function buildMcpServer(
             paid,
             priceUsd: price,
             ...(chargedProvider ? { provider: chargedProvider } : {}),
+            ...(refunded ? { refunded: true } : {}),
           });
+          const refundableEndpoint = isZeroResultRefundEndpoint(endpointKey);
           return textResult({
             data,
-            meta: { price_usd: price, paid },
+            meta: {
+              price_usd: price,
+              paid,
+              ...(refundableEndpoint
+                ? { refunded, ...(refunded ? { refund_reason: 'no_findings' } : {}) }
+                : {}),
+            },
           });
         } catch (err) {
           // The debit was committed before the tool ran: an internal failure
@@ -857,7 +923,11 @@ export function mountMcp(app: FastifyInstance, config: AppConfig, db: Db): void 
       // 'mcp' as tool calls, so discovery is countable without storing IPs.
       logMcpHandshake(req, db, log, config);
       reply.hijack();
-      const server = buildMcpServer(provider, db, config, { clientIp: req.ip, log });
+      const server = buildMcpServer(provider, db, config, {
+        clientIp: req.ip,
+        log,
+        headerClientKey: mcpHeaderClientKey(req.headers as Record<string, unknown>),
+      });
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
       reply.raw.on('close', () => {
         void transport.close().catch(() => undefined);

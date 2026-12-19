@@ -66,6 +66,9 @@ export const opportunitiesQuerySchema = paginationSchema;
 export const renewalsQuerySchema = paginationSchema.extend({
   cpv: cpvSchema.optional(),
   buyer: textFragment('buyer').optional(),
+  /** NUTS code or prefix: keeps signals whose contract is performed there or
+   *  whose buyer is seated in that NUTS country. */
+  region: nutsSchema.optional(),
   window_months: z.coerce.number().int().min(1).max(36, 'window_months must be ≤ 36').default(12),
   min_confidence: z.enum(['low', 'medium', 'high']).default('low'),
 });

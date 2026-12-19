@@ -4,11 +4,17 @@
 // evidence-strength heuristic over the findings themselves (see
 // computeResearchConfidence). Shared by the REST handler and the MCP `research`
 // tool via researchData().
+//
+// The topic is interpreted first (src/domain/research-topic.ts): a country
+// name becomes a region filter, domain words expand to cross-language search
+// phrases, and the remaining words drive name matching. The literal topic is
+// always tried first. A brief with no findings is refunded.
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Provenance } from '../../domain/types.js';
 import type { Db } from '../../db/client.js';
+import { interpretResearchTopic, type InterpretedTopic } from '../../domain/research-topic.js';
 import {
   dateStr,
   envelope,
@@ -18,7 +24,7 @@ import {
   validate,
   type RouteCtx,
 } from './common.js';
-import { buildSearchQuery, mapSearchRow } from './search.js';
+import { buildSearchQuery, mapSearchRow, type SearchRow } from './search.js';
 import { buildRenewalsQuery, mapRenewalRow } from './renewals.js';
 import { COMPANY_AGG_SQL, OPPORTUNITIES_SQL, SCORE_EXPLANATION } from './companies.js';
 import { searchQuerySchema, renewalsQuerySchema } from '../validate.js';
@@ -37,13 +43,25 @@ export const TENDERS_WINDOW_DAYS = 90;
 /** Renewal signals are looked at within this forward window (matches /v1/renewals). */
 export const RENEWALS_WINDOW_DAYS = 365;
 
+/** Endpoints whose empty answer is refunded: a brief with no findings is
+ *  worth nothing to the caller, so a reversible charge is given back. */
+export const ZERO_RESULT_REFUND_ENDPOINTS = ['POST /v1/research'] as const;
+
+export function isZeroResultRefundEndpoint(endpointKey: string): boolean {
+  return (ZERO_RESULT_REFUND_ENDPOINTS as readonly string[]).includes(endpointKey);
+}
+
 export const RESEARCH_METHODOLOGY =
   'Deterministic high-level EU procurement intelligence over the licita database: ' +
+  'the topic is interpreted before querying (country names become a NUTS region filter, ' +
+  'domain words expand to cross-language search phrases, remaining words match names; ' +
+  'the literal topic is always tried first), then ' +
   'tenders (full-text match on title/description, published within the last 90 days), ' +
   'renewal signals (forecast_signals in a 12-month window, relevance-filtered on incumbent/buyer/contract), ' +
-  'company opportunities (similarity-ranked tenders for companies whose name matches the topic), ' +
-  'and active buyers (award activity for buyers whose name matches the topic). ' +
-  'Confidence is an evidence-strength heuristic over distinct finding types with recent data — NOT a probability estimate.';
+  'company opportunities (open tenders similarity-ranked for companies whose name matches a topic keyword), ' +
+  'and active buyers (award activity for buyers whose name matches a topic keyword). ' +
+  'Confidence is an evidence-strength heuristic over distinct finding types with recent data — NOT a probability estimate. ' +
+  'A brief with no findings refunds a reversible charge.';
 
 // --- shared shapes -------------------------------------------------------------
 
@@ -57,12 +75,20 @@ export interface ResearchFinding {
   evidence: string[];
 }
 
+export interface ResearchInterpretation {
+  original: string;
+  region: string | null;
+  phrases_tried: string[];
+  keywords: string[];
+}
+
 export interface ResearchData {
   topic: string;
   confidence: 'low' | 'medium' | 'high';
   summary: string;
   findings: ResearchFinding[];
   windows: { tenders_days: number; renewals_days: number };
+  interpreted: ResearchInterpretation;
 }
 
 // --- pure helpers ---------------------------------------------------------------
@@ -105,18 +131,21 @@ export function tenderWindowDays(
   return Math.min(days, maxDays);
 }
 
-/** Renewal relevance filter: does the signal mention the topic in incumbent,
- *  buyer or contract title? Pure and unit-testable. */
-export function renewalRelevant(row: Record<string, unknown>, query: string): boolean {
-  const q = query.trim().toLowerCase();
-  if (!q) return false;
+/** Renewal relevance filter: does the signal mention any of the given terms
+ *  (a single term or a list from the interpreted topic) in incumbent, buyer or
+ *  contract title? Pure and unit-testable. */
+export function renewalRelevant(row: Record<string, unknown>, query: string | string[]): boolean {
+  const terms = (Array.isArray(query) ? query : [query])
+    .map((t) => t.trim().toLowerCase())
+    .filter((t) => t.length > 0);
+  if (terms.length === 0) return false;
   const incumbent = row.incumbent as { name?: string | null } | null;
   const buyer = row.buyer as { name?: string | null } | null;
   const contract = row.contract as { title?: string | null } | null;
-  const haystacks = [incumbent?.name, buyer?.name, contract?.title].filter(
-    (s): s is string => typeof s === 'string' && s.length > 0,
-  );
-  return haystacks.some((s) => s.toLowerCase().includes(q));
+  const haystacks = [incumbent?.name, buyer?.name, contract?.title]
+    .filter((s): s is string => typeof s === 'string' && s.length > 0)
+    .map((s) => s.toLowerCase());
+  return haystacks.some((s) => terms.some((term) => s.includes(term)));
 }
 
 export function buildResearchSummary(
@@ -169,17 +198,36 @@ async function tenderSources(
 
 async function loadTenderFindings(
   db: Db,
-  query: string,
+  topic: InterpretedTopic,
   limit: number,
-): Promise<ResearchFinding[]> {
-  const q = searchQuerySchema.parse({ type: 'tender', q: query, page: 1, size: limit });
-  const { text, values } = buildSearchQuery(q);
-  const res = await db.query(text, values);
-  if (res.rows.length === 0) return [];
-  const rows = res.rows.map((r) => mapSearchRow('tender', r));
-  const ids = rows.map((r) => r.tender_id ?? r.id);
-  const srcs = await tenderSources(db, ids);
-  return rows.map((r) => {
+): Promise<{ findings: ResearchFinding[]; phrasesTried: string[] }> {
+  const phrasesTried: string[] = [];
+  const rows: SearchRow[] = [];
+  const seen = new Set<number>();
+  for (const phrase of topic.phrases) {
+    phrasesTried.push(phrase);
+    const q = searchQuerySchema.parse({
+      type: 'tender',
+      q: phrase,
+      page: 1,
+      size: limit,
+      ...(topic.region ? { region: topic.region } : {}),
+    });
+    const { text, values } = buildSearchQuery(q);
+    const res = await db.query(text, values);
+    for (const r of res.rows) {
+      const row = mapSearchRow('tender', r);
+      const id = row.tender_id ?? row.id;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      rows.push(row);
+      if (rows.length >= limit) break;
+    }
+    if (rows.length >= limit) break;
+  }
+  if (rows.length === 0) return { findings: [], phrasesTried };
+  const srcs = await tenderSources(db, rows.map((r) => r.tender_id ?? r.id));
+  const findings = rows.map((r) => {
     const s = srcs.get(r.tender_id ?? r.id);
     const ref = r.source_ref ?? r.tender_source_ref ?? null;
     const url = publicNoticeUrl(s?.source_code, ref, (s?.url ?? null) as string | null);
@@ -195,13 +243,24 @@ async function loadTenderFindings(
       evidence: [`tender: ${r.title ?? r.id}`],
     };
   });
+  return { findings, phrasesTried };
 }
 
-async function loadRenewalFindings(db: Db, query: string, limit: number): Promise<ResearchFinding[]> {
-  const q = renewalsQuerySchema.parse({ page: 1, size: 20, min_confidence: 'low' });
+async function loadRenewalFindings(
+  db: Db,
+  topic: InterpretedTopic,
+  limit: number,
+): Promise<ResearchFinding[]> {
+  const q = renewalsQuerySchema.parse({
+    page: 1,
+    size: 20,
+    min_confidence: 'low',
+    ...(topic.region ? { region: topic.region } : {}),
+  });
   const { text, values } = buildRenewalsQuery(q);
   const res = await db.query(text, values);
-  const rows = res.rows.map(mapRenewalRow).filter((r) => renewalRelevant(r, query));
+  const terms = topic.phrases.length > 0 ? topic.phrases : topic.keywords;
+  const rows = res.rows.map(mapRenewalRow).filter((r) => renewalRelevant(r, terms));
   return rows.slice(0, limit).map((r) => {
     const basis = (r.basis as Record<string, unknown> | null) ?? {};
     const incumbent = r.incumbent as { name?: string | null } | null;
@@ -226,28 +285,44 @@ async function loadRenewalFindings(db: Db, query: string, limit: number): Promis
   });
 }
 
-/** Companies whose normalized name contains the topic (case-insensitive). */
+/** Companies whose normalized name contains any topic keyword (case-insensitive). */
 async function matchCompanies(
   db: Db,
-  query: string,
+  keywords: string[],
 ): Promise<Array<{ id: number; name: string; country: string | null }>> {
-  const res = await db.query(
-    `SELECT c.id, c.name, c.country
-     FROM companies c
-     WHERE c.name_norm LIKE '%' || lower(unaccent($1)) || '%'
-     ORDER BY c.id
-     LIMIT 3`,
-    [query.trim().toLowerCase()],
-  );
-  return res.rows.map((r) => ({
-    id: Number(r.id),
-    name: String(r.name),
-    country: (r.country as string) ?? null,
-  }));
+  const found: Array<{ id: number; name: string; country: string | null }> = [];
+  const seen = new Set<number>();
+  for (const keyword of keywords) {
+    if (found.length >= 3) break;
+    const res = await db.query(
+      `SELECT c.id, c.name, c.country
+       FROM companies c
+       WHERE c.name_norm LIKE '%' || lower(unaccent($1)) || '%'
+       ORDER BY c.id
+       LIMIT 3`,
+      [keyword.trim().toLowerCase()],
+    );
+    for (const r of res.rows) {
+      const id = Number(r.id);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      found.push({
+        id,
+        name: String(r.name),
+        country: (r.country as string) ?? null,
+      });
+      if (found.length >= 3) break;
+    }
+  }
+  return found;
 }
 
-async function loadOpportunityFindings(db: Db, query: string, limit: number): Promise<ResearchFinding[]> {
-  const companies = await matchCompanies(db, query);
+async function loadOpportunityFindings(
+  db: Db,
+  topic: InterpretedTopic,
+  limit: number,
+): Promise<ResearchFinding[]> {
+  const companies = await matchCompanies(db, topic.keywords);
   if (companies.length === 0) return [];
   const ctxs: Array<{
     row: Record<string, unknown>;
@@ -280,7 +355,7 @@ async function loadOpportunityFindings(db: Db, query: string, limit: number): Pr
     return {
       type: 'opportunity' as const,
       title: (r.title as string) ?? `Opportunity ${r.id}`,
-      detail: `Opportunity for ${x.company.name} matching its historical CPV/buyer profile.`,
+      detail: `Open opportunity for ${x.company.name} matching its historical CPV/buyer profile.`,
       source: s?.source_code ?? 'ted',
       source_ref: url ?? ref ?? String(r.id),
       timestamp: dateStr(r.publication_date) ?? '',
@@ -294,39 +369,56 @@ async function loadOpportunityFindings(db: Db, query: string, limit: number): Pr
   });
 }
 
-async function loadBuyerFindings(db: Db, query: string, limit: number): Promise<ResearchFinding[]> {
-  const res = await db.query(
-    `SELECT b.id, b.name, b.country, b.source_ref, s.code AS source_code,
-            (SELECT count(*)::int FROM awards a JOIN tenders t2 ON t2.id = a.tender_id WHERE t2.buyer_id = b.id) AS awards_total,
-            (SELECT max(a2.award_date) FROM awards a2 JOIN tenders t3 ON t3.id = a2.tender_id WHERE t3.buyer_id = b.id) AS last_award_date
-     FROM buyers b
-     JOIN sources s ON s.id = b.source_id
-     WHERE b.name_norm LIKE '%' || lower(unaccent($1)) || '%'
-     ORDER BY b.id
-     LIMIT 3`,
-    [query.trim().toLowerCase()],
-  );
-  return res.rows.slice(0, limit).map((r) => ({
-    type: 'buyer' as const,
-    title: `Active buyer: ${String(r.name)}`,
-    detail: `${String(r.name)}${r.country ? ` (${String(r.country)})` : ''} has ${Number(r.awards_total ?? 0)} recorded award(s).`,
-    source: String(r.source_code),
-    source_ref: (r.source_ref as string) ?? `buyer-${Number(r.id)}`,
-    timestamp: dateStr(r.last_award_date) ?? '',
-    evidence: [
-      `buyer: ${String(r.name)}`,
-      `awards_total: ${Number(r.awards_total ?? 0)}`,
-      `country: ${(r.country as string) ?? 'unknown'}`,
-    ],
-  }));
+async function loadBuyerFindings(
+  db: Db,
+  topic: InterpretedTopic,
+  limit: number,
+): Promise<ResearchFinding[]> {
+  const findings: ResearchFinding[] = [];
+  const seen = new Set<number>();
+  for (const keyword of topic.keywords) {
+    if (findings.length >= limit) break;
+    const res = await db.query(
+      `SELECT b.id, b.name, b.country, b.source_ref, s.code AS source_code,
+              (SELECT count(*)::int FROM awards a JOIN tenders t2 ON t2.id = a.tender_id WHERE t2.buyer_id = b.id) AS awards_total,
+              (SELECT max(a2.award_date) FROM awards a2 JOIN tenders t3 ON t3.id = a2.tender_id WHERE t3.buyer_id = b.id) AS last_award_date
+       FROM buyers b
+       JOIN sources s ON s.id = b.source_id
+       WHERE b.name_norm LIKE '%' || lower(unaccent($1)) || '%'
+       ORDER BY b.id
+       LIMIT 3`,
+      [keyword.trim().toLowerCase()],
+    );
+    for (const r of res.rows) {
+      const id = Number(r.id);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      findings.push({
+        type: 'buyer' as const,
+        title: `Active buyer: ${String(r.name)}`,
+        detail: `${String(r.name)}${r.country ? ` (${String(r.country)})` : ''} has ${Number(r.awards_total ?? 0)} recorded award(s).`,
+        source: String(r.source_code),
+        source_ref: (r.source_ref as string) ?? `buyer-${id}`,
+        timestamp: dateStr(r.last_award_date) ?? '',
+        evidence: [
+          `buyer: ${String(r.name)}`,
+          `awards_total: ${Number(r.awards_total ?? 0)}`,
+          `country: ${(r.country as string) ?? 'unknown'}`,
+        ],
+      });
+      if (findings.length >= limit) break;
+    }
+  }
+  return findings;
 }
 
 // --- orchestration ---------------------------------------------------------------
 
 /**
- * The shared research pipeline (REST handler + MCP tool). Runs the four legs in
- * parallel, computes confidence over the FULL findings set, then caps the
- * returned array at `limit`. Counts in the summary come from real leg results.
+ * The shared research pipeline (REST handler + MCP tool). Interprets the topic,
+ * runs the four legs in parallel, computes confidence over the FULL findings
+ * set, then caps the returned array at `limit`. Counts in the summary come from
+ * real leg results.
  */
 export async function researchData(
   db: Db,
@@ -335,12 +427,14 @@ export async function researchData(
   now: Date = new Date(),
 ): Promise<ResearchData> {
   const topic = query.trim();
-  const [tenders, renewals, opportunities, buyers] = await Promise.all([
-    loadTenderFindings(db, topic, limit),
-    loadRenewalFindings(db, topic, limit),
-    loadOpportunityFindings(db, topic, limit),
-    loadBuyerFindings(db, topic, limit),
+  const interpreted = interpretResearchTopic(topic);
+  const [tenderLeg, renewals, opportunities, buyers] = await Promise.all([
+    loadTenderFindings(db, interpreted, limit),
+    loadRenewalFindings(db, interpreted, limit),
+    loadOpportunityFindings(db, interpreted, limit),
+    loadBuyerFindings(db, interpreted, limit),
   ]);
+  const tenders = tenderLeg.findings;
   const all = [...tenders, ...renewals, ...opportunities, ...buyers];
   const counts = {
     tenders: tenders.length,
@@ -359,22 +453,63 @@ export async function researchData(
     ),
     findings: all.slice(0, limit),
     windows: { tenders_days: TENDERS_WINDOW_DAYS, renewals_days: RENEWALS_WINDOW_DAYS },
+    interpreted: {
+      original: interpreted.original,
+      region: interpreted.region,
+      phrases_tried: tenderLeg.phrasesTried,
+      keywords: interpreted.keywords,
+    },
   };
 }
 
 // --- REST handler ----------------------------------------------------------------
+
+const RESEARCH_ENDPOINT = 'POST /v1/research';
 
 export function researchHandler(ctx: RouteCtx) {
   return async (req: FastifyRequest, reply: FastifyReply) => {
     const { query, limit } = researchBodySchema.parse(req.body);
     const now = new Date();
     const data = await researchData(ctx.db, query, limit, now);
-    req.zeroResult = data.findings.length === 0;
-    ctx.metrics.inc('api_requests', { endpoint: 'POST /v1/research' });
+    const zero = data.findings.length === 0;
+    req.zeroResult = zero;
+
+    // A brief with no findings is worth nothing to the caller: give a
+    // reversible charge back exactly once and report it in meta.
+    let refunded = false;
+    const debit = req.payment?.debit;
+    if (zero && req.payment?.paid && debit && ctx.refund && isZeroResultRefundEndpoint(RESEARCH_ENDPOINT)) {
+      try {
+        refunded = await ctx.refund(debit);
+      } catch (err) {
+        ctx.log.warn('payment_refund_failed', {
+          endpoint: debit.endpoint,
+          provider: debit.provider,
+          amount_cents: debit.amountCents,
+          error: String(err),
+        });
+      }
+      if (refunded) {
+        req.payment = {
+          ...req.payment,
+          paid: false,
+          debit: undefined,
+          refunded: true,
+          refundReason: 'no_findings',
+        };
+      }
+    }
+
+    ctx.metrics.inc('api_requests', { endpoint: RESEARCH_ENDPOINT });
     return reply.send(
       envelope(req, data, {
         provenance: provenanceFromFindings(data.findings),
-        meta: { generated_at: now.toISOString(), methodology: RESEARCH_METHODOLOGY },
+        meta: {
+          generated_at: now.toISOString(),
+          methodology: RESEARCH_METHODOLOGY,
+          refunded,
+          ...(refunded ? { refund_reason: 'no_findings' } : {}),
+        },
       }),
     );
   };

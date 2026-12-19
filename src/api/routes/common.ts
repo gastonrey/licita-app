@@ -34,6 +34,11 @@ export interface RequestPayment {
   provider?: string;
   /** Present only for reversible charges; consumed by the refund path. */
   debit?: RefundableCharge;
+  /** true once the handler refunded this charge (e.g. a zero-result research
+   *  brief); onResponse records it instead of attempting a second refund. */
+  refunded?: boolean;
+  /** Machine reason for a handler-initiated refund (e.g. 'no_findings'). */
+  refundReason?: string;
 }
 
 declare module 'fastify' {
@@ -58,6 +63,10 @@ export interface RouteCtx {
   db: Db;
   log: Logger;
   metrics: Metrics;
+  /** Handler-initiated refund of a reversible charge (injected by server.ts so
+   *  route modules stay importable without src/pay). Returns true when this
+   *  call performed the refund. */
+  refund?: (charge: RefundableCharge) => Promise<boolean>;
 }
 
 /** Factory signature of W3's paymentPreHandler — injected by server.ts so route
