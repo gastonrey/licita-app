@@ -50,7 +50,7 @@ export function normalizeNif(nif: string): string {
 
 export interface ResolveCompanyInput {
   sourceId: number;
-  /** Source code used as identifier scheme: 'ted' | 'placsp'. */
+  /** Source code used as identifier scheme: 'ted' | 'placsp' | national source code. */
   sourceCode: string;
   /** Per-source dedupe key (the source's source_ref convention). */
   sourceRef: string;
