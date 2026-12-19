@@ -199,7 +199,7 @@ const researchBody = {
       type: 'string',
       minLength: 1,
       maxLength: 200,
-      description: 'Topic to research: matched against tender full-text, company/buyer names and renewal signals.',
+      description: 'Topic to research. Interpreted before querying: a country name becomes a region filter, domain words expand to cross-language phrases, remaining words match names; the literal topic is always tried first.',
       example: 'health sector IT services',
     },
     limit: {
@@ -246,6 +246,16 @@ const researchData = {
       properties: {
         tenders_days: { type: 'integer', example: 90 },
         renewals_days: { type: 'integer', example: 365 },
+      },
+    },
+    interpreted: {
+      type: 'object',
+      description: 'How the topic was interpreted before querying.',
+      properties: {
+        original: { type: 'string' },
+        region: { type: ['string', 'null'], description: 'NUTS country prefix detected in the topic, or null.' },
+        phrases_tried: { type: 'array', items: { type: 'string' }, description: 'Full-text phrases tried, literal topic first.' },
+        keywords: { type: 'array', items: { type: 'string' }, description: 'Normalized content words used for name matching.' },
       },
     },
   },
@@ -722,7 +732,7 @@ function paths(): Record<string, unknown> {
         summary: 'Active tenders matching a company\'s historical CPV/buyer profile',
         description: desc(
           'GET /v1/companies/:id/opportunities',
-          'Active/recent tenders (published within 90 days or future deadline) sharing cpv_main or buyer with the company\'s award history, ranked by a deterministic score explained in meta.score_explanation.',
+          'OPEN tenders only (submission deadline in the future) sharing cpv_main or buyer with the company\'s award history, ranked by a deterministic score explained in meta.score_explanation. Award notices and expired deadlines are never returned; each row carries status and deadline.',
         ),
         parameters: [idPathParam, ...pageParams],
         responses: stdResponses(
@@ -736,6 +746,7 @@ function paths(): Record<string, unknown> {
                 title: { type: ['string', 'null'] },
                 publication_date: { type: ['string', 'null'], format: 'date' },
                 deadline: { type: ['string', 'null'], format: 'date-time' },
+                status: { type: ['string', 'null'], enum: ['open', 'closed', null], description: 'Derived from deadline vs now; opportunities are only returned while open.' },
                 cpv_main: { type: ['string', 'null'] },
                 estimated_value: { type: ['number', 'null'] },
                 currency: { type: ['string', 'null'] },
@@ -821,11 +832,14 @@ function paths(): Record<string, unknown> {
           'GET /v1/renewals',
           'Forecast signals (framework_expiry | duration_expiry | recurrence) joined with contract, buyer and incumbent. ' +
             'Signals are a deterministic heuristic over historical awards and contract dates — NOT calibrated probabilities; ' +
-            'meta.methodology and each signal\'s basis expose the evidence and confidence rule behind every row.',
+            'meta.methodology and each signal\'s basis expose the evidence and confidence rule behind every row. ' +
+            'A renewal matches region when the contract is performed there or the buyer is seated in that NUTS area/country; ' +
+            'rows carry buyer.country, buyer.nuts, incumbent.country and contract.nuts.',
         ),
         parameters: [
           cpvParam,
           qParam('buyer', 'Buyer name fragment (case/accent-insensitive)', { type: 'string', minLength: 2, maxLength: 200 }),
+          qParam('region', 'NUTS code or prefix (e.g. "DE", "ES61"): keeps signals whose contract is performed there or whose buyer is seated in that country. Omit for all Europe.', { type: 'string', pattern: '^[A-Za-z]{2}[A-Za-z0-9]{0,3}$' }),
           qParam('window_months', 'Open windows only: window_end >= today and window_start <= today plus this many months (default 12, max 36). Ordered by signal type (duration_expiry, framework_expiry, then recurrence), then by how close window_start is to today, then confidence.', {
             type: 'integer', minimum: 1, maximum: 36, default: 12,
           }),
@@ -846,8 +860,35 @@ function paths(): Record<string, unknown> {
                 confidence: { type: ['string', 'null'], enum: ['low', 'medium', 'high', null] },
                 basis: {},
                 computed_at: { type: ['string', 'null'], format: 'date-time' },
-                buyer: entityRef,
-                incumbent: entityRef,
+                buyer: {
+                  anyOf: [
+                    {
+                      type: 'object',
+                      required: ['id', 'name'],
+                      properties: {
+                        id: { type: 'integer' },
+                        name: { type: 'string' },
+                        country: { type: ['string', 'null'] },
+                        nuts: { type: ['string', 'null'] },
+                      },
+                    },
+                    { type: 'null' },
+                  ],
+                },
+                incumbent: {
+                  anyOf: [
+                    {
+                      type: 'object',
+                      required: ['id', 'name'],
+                      properties: {
+                        id: { type: 'integer' },
+                        name: { type: 'string' },
+                        country: { type: ['string', 'null'] },
+                      },
+                    },
+                    { type: 'null' },
+                  ],
+                },
                 contract: {
                   anyOf: [
                     {
@@ -859,6 +900,7 @@ function paths(): Record<string, unknown> {
                         currency: { type: ['string', 'null'] },
                         start_date: { type: ['string', 'null'], format: 'date' },
                         end_date: { type: ['string', 'null'], format: 'date' },
+                        nuts: { type: ['string', 'null'] },
                         value_kind: { type: ['string', 'null'], enum: ['ceiling', 'amount', null] },
                         value_caveat: { type: ['string', 'null'] },
                       },
@@ -1009,7 +1051,7 @@ function paths(): Record<string, unknown> {
         security: [{ clientKey: [] }],
         summary: 'Research a topic across EU procurement',
         description:
-          'Deterministic high-level EU procurement intelligence for a topic: recent tenders (full-text match, 90-day window), renewal signals (12-month window), company opportunities and active buyers. Confidence is an evidence-strength heuristic over distinct finding types with recent data (>=2 types with a finding in the last 90 days → high; 1 → medium; else low) — NOT a probability estimate. Price is config-driven (RESEARCH_PRICE_USD, default $0.50 per call) and always paid.',
+          'Deterministic high-level EU procurement intelligence for a topic: recent tenders (full-text match, 90-day window), renewal signals (12-month window), open company opportunities and active buyers. The topic is interpreted first: country names become a NUTS region filter, domain words expand to cross-language search phrases (the literal topic is always tried first), and the remaining words match company/buyer names; data.interpreted reports what was tried. Confidence is an evidence-strength heuristic over distinct finding types with recent data (>=2 types with a finding in the last 90 days → high; 1 → medium; else low) — NOT a probability estimate. Price is config-driven (RESEARCH_PRICE_USD, default $0.50 per call) and always paid. A brief with zero findings refunds a reversible charge: meta.refunded is true, meta.paid false and meta.refund_reason is "no_findings".',
         requestBody: {
           required: true,
           content: { 'application/json': { schema: researchBody } },

@@ -3,6 +3,7 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { CONFIDENCE_RANK, renewalsQuerySchema, type RenewalsQuery } from '../validate.js';
 import { contractAmount, amountKind } from '../../domain/amounts.js';
+import { nutsCountryCode } from '../../domain/regions.js';
 import { dateStr, envelope, limitOffset, Params, validate, type RouteCtx } from './common.js';
 
 export const renewalsValidation = validate(renewalsQuerySchema, 'query');
@@ -100,6 +101,17 @@ export function buildRenewalsQuery(q: RenewalsQuery): { text: string; values: un
   if (q.buyer) {
     where.push(`b.name_norm LIKE '%' || lower(unaccent(${p.push(q.buyer.trim().toLowerCase())})) || '%'`);
   }
+  if (q.region) {
+    // A renewal belongs to a region when the contract is performed there, the
+    // buyer is seated there, or the buyer's country is that NUTS country.
+    const geography = [
+      `tt.nuts LIKE ${p.push(`${q.region}%`)}`,
+      `b.nuts LIKE ${p.push(`${q.region}%`)}`,
+    ];
+    const alpha3 = nutsCountryCode(q.region);
+    if (alpha3) geography.push(`b.country = ${p.push(alpha3)}`);
+    where.push(`(${geography.join(' OR ')})`);
+  }
   where.push(
     `CASE fs.confidence WHEN 'high' THEN 3 WHEN 'medium' THEN 2 WHEN 'low' THEN 1 ELSE 0 END >= ${p.push(
       CONFIDENCE_RANK[q.min_confidence] ?? 1,
@@ -109,16 +121,19 @@ export function buildRenewalsQuery(q: RenewalsQuery): { text: string; values: un
   const text = `
 SELECT
   fs.id, fs.signal_type, fs.cpv, fs.window_start, fs.window_end, fs.confidence, fs.basis, fs.computed_at,
-  b.id AS buyer_id, b.name AS buyer_name,
-  c.id AS incumbent_id, c.name AS incumbent_name,
+  b.id AS buyer_id, b.name AS buyer_name, b.country AS buyer_country, b.nuts AS buyer_nuts,
+  c.id AS incumbent_id, c.name AS incumbent_name, c.country AS incumbent_country,
   ct.id AS contract_id, ct.title AS contract_title, ct.value AS contract_value,
   ct.currency AS contract_currency, ct.start_date AS contract_start, ct.end_date AS contract_end,
   ct.framework AS contract_framework,
+  tt.nuts AS contract_nuts,
   count(*) OVER() AS total_count
 FROM forecast_signals fs
 LEFT JOIN buyers b ON b.id = fs.buyer_id
 LEFT JOIN companies c ON c.id = fs.incumbent_company_id
 LEFT JOIN contracts ct ON ct.id = fs.contract_id
+LEFT JOIN awards aw ON aw.id = ct.award_id
+LEFT JOIN tenders tt ON tt.id = aw.tender_id
 WHERE ${where.join('\nAND ')}
 ${SIGNAL_ORDER_SQL}
 ${limitOffset(p, q.page, q.size)}
@@ -136,9 +151,23 @@ export function mapRenewalRow(r: Record<string, unknown>): Record<string, unknow
     confidence: (r.confidence as string) ?? null,
     basis: r.basis ?? null,
     computed_at: r.computed_at ? new Date(r.computed_at as string).toISOString() : null,
-    buyer: r.buyer_id != null ? { id: Number(r.buyer_id), name: String(r.buyer_name) } : null,
+    buyer:
+      r.buyer_id != null
+        ? {
+            id: Number(r.buyer_id),
+            name: String(r.buyer_name),
+            country: (r.buyer_country as string) ?? null,
+            nuts: (r.buyer_nuts as string) ?? null,
+          }
+        : null,
     incumbent:
-      r.incumbent_id != null ? { id: Number(r.incumbent_id), name: String(r.incumbent_name) } : null,
+      r.incumbent_id != null
+        ? {
+            id: Number(r.incumbent_id),
+            name: String(r.incumbent_name),
+            country: (r.incumbent_country as string) ?? null,
+          }
+        : null,
     contract:
       r.contract_id != null
         ? {
@@ -148,6 +177,7 @@ export function mapRenewalRow(r: Record<string, unknown>): Record<string, unknow
             currency: (r.contract_currency as string) ?? null,
             start_date: dateStr(r.contract_start),
             end_date: dateStr(r.contract_end),
+            nuts: (r.contract_nuts as string) ?? null,
             value_kind: amountKind(r.contract_framework === true || r.contract_framework === 't'),
             value_caveat:
               r.contract_framework === true || r.contract_framework === 't'

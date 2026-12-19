@@ -194,10 +194,13 @@ export function companyAwardsHandler(ctx: RouteCtx) {
  * Deterministic similarity ranking (explained in meta.score_explanation):
  *   +2 tender buyer == a buyer this company has won from before
  *   +1 tender CPV division (first 2 digits of cpv_main) matches any historical award CPV division
- * Ties broken by publication_date DESC NULLS LAST, then id ASC.
+ * Ties broken by submission deadline (soonest first), then id ASC.
+ *
+ * Candidates are OPEN tenders only. An award notice published yesterday that
+ * shares the buyer is history, not an opportunity: it has already been decided.
  */
 export const SCORE_EXPLANATION =
-  'score = 2*(same buyer as a past win) + 1*(same CPV division, first 2 digits of cpv_main, as a past win); ties: publication_date desc, id asc. Candidates: tenders published in the last 90 days or with a future deadline that share cpv_main or buyer with the company\'s award history. Deterministic heuristic over the company\'s award history; NOT a probability estimate.';
+  'score = 2*(same buyer as a past win) + 1*(same CPV division, first 2 digits of cpv_main, as a past win); ties: deadline asc, id asc. Candidates: OPEN tenders only (submission deadline in the future) that share cpv_main or buyer with the company\'s award history; award notices and expired deadlines are never opportunities. Deterministic heuristic over the company\'s award history; NOT a probability estimate.';
 
 export const OPPORTUNITIES_SQL = `
 WITH hist AS (
@@ -218,14 +221,22 @@ scored AS (
   FROM tenders t
   JOIN sources s ON s.id = t.source_id
   LEFT JOIN buyers b ON b.id = t.buyer_id
-  WHERE (t.publication_date >= CURRENT_DATE - INTERVAL '90 days' OR t.deadline > now())
+  WHERE t.deadline > now()
     AND (t.buyer_id IN (SELECT buyer_id FROM hist) OR t.cpv_main IN (SELECT cpv_main FROM hist))
 )
 SELECT *, count(*) OVER() AS total_count
 FROM scored
-ORDER BY score DESC, publication_date DESC NULLS LAST, id ASC
+ORDER BY score DESC, deadline ASC, id ASC
 LIMIT $2 OFFSET $3
 `;
+
+/** Open/closed derived from the submission deadline vs now; null when unknown.
+ *  Shared by the REST route and the MCP get_company_opportunities tool. */
+export function opportunityStatus(deadline: unknown, now = Date.now()): 'open' | 'closed' | null {
+  const t = deadline instanceof Date ? deadline.getTime() : Date.parse(String(deadline ?? ''));
+  if (!Number.isFinite(t)) return null;
+  return t > now ? 'open' : 'closed';
+}
 
 export function opportunitiesHandler(ctx: RouteCtx) {
   return async (req: FastifyRequest, reply: FastifyReply) => {
@@ -241,6 +252,8 @@ export function opportunitiesHandler(ctx: RouteCtx) {
       title: (r.title as string) ?? null,
       publication_date: dateStr(r.publication_date),
       deadline: r.deadline ? new Date(r.deadline as string).toISOString() : null,
+      /** derived from deadline vs now; an opportunity is only returned while open */
+      status: opportunityStatus(r.deadline),
       cpv_main: (r.cpv_main as string) ?? null,
       estimated_value: num(r.estimated_value),
       currency: (r.currency as string) ?? null,
