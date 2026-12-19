@@ -2,7 +2,7 @@ import { execFile, spawn } from 'node:child_process';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { createInterface } from 'node:readline';
+import { StringDecoder } from 'node:string_decoder';
 import { promisify } from 'node:util';
 import { parseDeExport } from './parse-de.js';
 import { parseFrBoamp } from './parse-fr.js';
@@ -334,49 +334,75 @@ async function* harvestGr(opts: NationalHarvestOptions): AsyncGenerator<National
   }
 }
 
-async function* iterateJsonArrayStream(
+/**
+ * Incremental JSON-array object parser. The PT BASE export is a single
+ * minified array line; readline buffers the whole line and crashes with
+ * RangeError: Invalid string length once it exceeds V8's string cap. This
+ * scanner only buffers one object at a time and tolerates arbitrary chunks,
+ * including split UTF-8/JSON tokens and pretty-printed input.
+ */
+export async function* iterateJsonArrayStream(
   stream: NodeJS.ReadableStream,
 ): AsyncGenerator<Record<string, unknown>> {
-  const rl = createInterface({ input: stream, crlfDelay: Infinity });
-  let buf = '';
+  const decoder = new StringDecoder('utf8');
   let started = false;
-  for await (const line of rl) {
-    buf += (buf ? '\n' : '') + line;
-    if (!started) {
-      const idx = buf.indexOf('[');
-      if (idx < 0) continue;
-      buf = buf.slice(idx + 1);
-      started = true;
-    }
-    while (true) {
-      buf = buf.replace(/^[\s,]+/, '');
-      if (!buf || buf[0] === ']') return;
-      if (buf[0] !== '{') break;
-      let depth = 0;
-      let quoted = false;
-      let end = -1;
-      for (let i = 0; i < buf.length; i += 1) {
-        const ch = buf[i];
-        if (quoted) {
-          if (ch === '\\') i += 1;
-          else if (ch === '"') quoted = false;
-          continue;
+  let done = false;
+  let inObject = false;
+  let depth = 0;
+  let quoted = false;
+  let escaped = false;
+  let parts: string[] = [];
+
+  function* consume(text: string): Generator<Record<string, unknown>> {
+    for (let i = 0; i < text.length; i += 1) {
+      const ch = text[i];
+      if (!started) {
+        if (ch === '[') started = true;
+        continue;
+      }
+      if (done) return;
+      if (!inObject) {
+        if (ch === ']') {
+          done = true;
+          return;
         }
-        if (ch === '"') quoted = true;
-        else if (ch === '{') depth += 1;
-        else if (ch === '}') {
-          depth -= 1;
-          if (depth === 0) {
-            end = i;
-            break;
-          }
+        if (ch === '{') {
+          inObject = true;
+          depth = 1;
+          quoted = false;
+          escaped = false;
+          parts = [ch];
+        }
+        continue;
+      }
+      parts.push(ch);
+      if (quoted) {
+        if (escaped) escaped = false;
+        else if (ch === '\\') escaped = true;
+        else if (ch === '"') quoted = false;
+      } else if (ch === '"') {
+        quoted = true;
+      } else if (ch === '{') {
+        depth += 1;
+      } else if (ch === '}') {
+        depth -= 1;
+        if (depth === 0) {
+          const raw = parts.join('');
+          parts = [];
+          inObject = false;
+          yield JSON.parse(raw) as Record<string, unknown>;
         }
       }
-      if (end < 0) break;
-      yield JSON.parse(buf.slice(0, end + 1)) as Record<string, unknown>;
-      buf = buf.slice(end + 1);
     }
   }
+
+  for await (const chunk of stream as AsyncIterable<Buffer | string>) {
+    const text = typeof chunk === 'string' ? chunk : decoder.write(chunk);
+    if (text) yield* consume(text);
+    if (done) return;
+  }
+  const tail = decoder.end();
+  if (tail) yield* consume(tail);
 }
 
 async function* harvestPt(opts: NationalHarvestOptions): AsyncGenerator<NationalNotice> {

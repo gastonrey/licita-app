@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crc32 } from 'node:zlib';
+import { Readable } from 'node:stream';
 import { afterEach, describe, expect, it } from 'vitest';
-import { harvestNational } from '../../src/ingest/national/harvest.js';
+import { harvestNational, iterateJsonArrayStream } from '../../src/ingest/national/harvest.js';
 import type { NationalNotice } from '../../src/ingest/national/types.js';
 
 const fixtureDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', 'national');
@@ -249,5 +250,29 @@ describe('national harvest zip listing', () => {
       const pt = await collect('pt', ptFetch(ptZip), 400);
       expect(pt[0]?.sourceRef).toBe('pt:12014814');
     });
+  });
+});
+
+describe('Portugal JSON array streaming (no readline line buffering)', () => {
+  it('does not use readline/createInterface to parse the PT stream', async () => {
+    const src = await readFile(harvestSrcPath, 'utf8');
+    expect(src).not.toMatch(/node:readline/);
+    expect(src).not.toMatch(/createInterface\s*\(/);
+  });
+
+  it('streams a single-line JSON array split mid-token and mid-UTF8 without newlines', async () => {
+    const rows = [
+      { id: 1, name: 'Universidade Politécnica de Coimbra', nested: { braces: '}{"' } },
+      { id: 2, name: 'Câmara Municipal de Évora', list: [1, 2, 3] },
+    ];
+    const bytes = Buffer.from(`\uFEFF  ${JSON.stringify(rows)}  `, 'utf8');
+    const chunks: Buffer[] = [];
+    for (let i = 0; i < bytes.length; i += 5) {
+      chunks.push(bytes.subarray(i, Math.min(i + 5, bytes.length)));
+    }
+    const stream = Readable.from(chunks, { objectMode: false });
+    const out: Array<Record<string, unknown>> = [];
+    for await (const row of iterateJsonArrayStream(stream)) out.push(row);
+    expect(out).toEqual(rows);
   });
 });
