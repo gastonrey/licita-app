@@ -384,20 +384,20 @@ export const es: Locale = {
   data: {
     overview: {
       h1: 'Datos',
-      metaTitle: 'Datos TED y PLACSP de contratación',
+      metaTitle: 'Datos TED, PLACSP y nacionales de contratación',
       metaDescription:
-        'Qué indexa EU Tenders AI de TED y PLACSP, cómo validarlo antes de pagar y dónde está la evidencia de cada fila.',
+        'Qué indexa EU Tenders AI de TED, PLACSP y portales nacionales seleccionados, cómo validarlo antes de pagar y dónde está la evidencia de cada fila.',
       intro:
-        'TED es la fuente europea principal. Qué indexa ahora EU Tenders AI, de dónde procede y cómo pueden validarlo los agentes antes de pagar. El índice actual cubre compradores TED de toda la UE y España (PLACSP) para software e IT. Los recuentos se actualizan en cada ingesta: son hechos operativos, no proyecciones.',
+        'TED es la fuente europea principal. Qué indexa ahora EU Tenders AI, de dónde procede y cómo pueden validarlo los agentes antes de pagar. El índice actual cubre compradores TED de toda la UE. España (PLACSP) y las fuentes nacionales bajo umbral seleccionadas son opcionales y solo aparecen cuando esa ingesta está activada. Los recuentos se actualizan en cada ingesta: son hechos operativos, no proyecciones.',
       bullets: [
         '<strong>Registros actuales y rangos indexados</strong> se devuelven desde los metadatos en vivo de la fuente; no se hace ninguna afirmación fija de cobertura.',
         '<strong>TED</strong> (Tenders Electronic Daily) — fuente europea principal de anuncios de adjudicación, en vivo por defecto. La cosecha en vivo cubre compradores TED de toda la UE: <a href="/es/data/eu">página de datos TED</a>.',
         '<strong>PLACSP</strong> — fuente nacional española opcional (refs <code>2026/CONTRAT/…</code>) cuando la ingesta de PLACSP está activada: <a href="/es/data/spain">página de datos de España</a>.',
-        '<strong>Anuncios alemanes bajo umbral</strong> — evaluados y no indexados. El feed oficial Open Data es reutilizable, pero el recorte nacional CPV 48/72 de la muestra era demasiado fino para afirmar cobertura.',
+        '<strong>Fuentes nacionales bajo umbral</strong> — indexadas solo cuando la ingesta nacional está activada, y solo para CPV 48 y 72: Alemania (oeffentlichevergabe.de), Francia (BOAMP), Países Bajos (TenderNed), Polonia (BZP), Letonia (IUB), Grecia (KHMDHS) y Portugal (BASE). Un anuncio que también aparece en TED se conserva una sola vez. Italia y el resto de portales nacionales de la UE: no indexados.',
       ],
       detail: `
 <h2>Contrato de procedencia</h2>
-<p>Cada fila de pago devuelve <code>meta.provenance</code> como <code>{ source, source_ref, url }</code>. <code>source</code> nombra el sistema de origen (TED o PLACSP). <code>source_ref</code> es el identificador de publicación. <code>url</code> es el enlace al anuncio de origen cuando se conoce. Los campos ausentes siguen siendo nulos y se muestran como <strong>No consta</strong> en HTML: EU Tenders AI nunca inventa compradores, importes ni fechas.</p>
+<p>Cada fila de pago devuelve <code>meta.provenance</code> como <code>{ source, source_ref, url }</code>. <code>source</code> nombra el sistema de origen (TED, PLACSP o un código nacional como <code>de</code> o <code>fr</code>). <code>source_ref</code> es el identificador de publicación. <code>url</code> es el enlace al anuncio de origen cuando se conoce. Los campos ausentes siguen siendo nulos y se muestran como <strong>No consta</strong> en HTML: EU Tenders AI nunca inventa compradores, importes ni fechas.</p>
 <h2>Cómo citar una fila</h2>
 <p>Prefiere citar el patrón de URL de origen más la tríada local de procedencia. Los anuncios TED tienen la forma <code>https://ted.europa.eu/udl?uri=TED:NOTICE:…</code>. Las refs PLACSP tienen la forma <code>2026/CONTRAT/000064</code> en contrataciondelestado.es cuando la ingestión de España está activada. Hay muestras etiquetadas gratis en <a href="/v1/demo">GET /v1/demo</a> antes de cualquier pago.</p>
 <h2>Renovaciones y confianza</h2>
@@ -516,9 +516,9 @@ export const es: Locale = {
 <h2>Escala de confianza</h2>
 <p>La confianza es la fuerza de la evidencia en una escala fija de tres valores: <strong>baja</strong> (low), <strong>media</strong> (medium) o <strong>alta</strong> (high). <em>No</em> es una probabilidad calibrada, una tasa de éxito ni un intervalo de previsión. Campos de origen escasos, fechas de fin ausentes o historial de recurrencia fino bajan la confianza. Las respuestas de la API lo declaran en <code>meta.methodology</code> y exponen <code>meta.confidence_scale</code> solo como <code>[low, medium, high]</code>.</p>
 <h2>Procedencia y «No consta»</h2>
-<p>Los sobres JSON de pago devuelven <code>meta.provenance</code> como <code>{ source, source_ref, url }</code>. Las tablas HTML muestran la misma tríada cuando existe. Cuando un campo faltaba en origen, EU Tenders AI escribe <strong>No consta</strong>: los nulos nunca se inventan como importes, compradores, titulares o fechas. Los patrones de URL de origen son <code>ted.europa.eu/udl?uri=TED:NOTICE:…</code> para TED y referencias PLACSP como <code>2026/CONTRAT/…</code> cuando la ingestión de España está activada.</p>
+<p>Los sobres JSON de pago devuelven <code>meta.provenance</code> como <code>{ source, source_ref, url }</code>. Las tablas HTML muestran la misma tríada cuando existe. Cuando un campo faltaba en origen, EU Tenders AI escribe <strong>No consta</strong>: los nulos nunca se inventan como importes, compradores, titulares o fechas. Los patrones de URL de origen son <code>ted.europa.eu/udl?uri=TED:NOTICE:…</code> para TED y referencias PLACSP como <code>2026/CONTRAT/…</code> cuando la ingestión de España está activada. Las filas nacionales conservan la URL de origen almacenada cuando se conoce.</p>
 <h2>Honestidad de cobertura</h2>
-<p>Los recuentos de cobertura, los rangos de fechas indexados y la última ingestión correcta son hechos operativos del índice en vivo. Esta página no inventa reivindicaciones de cobertura de todo el portal. Valida una muestra etiquetada con <a href="/v1/demo">GET /v1/demo</a> gratis antes de pagar; ver también <a href="/es/data">fuentes de datos</a> y <a href="/es/status">estado</a>.</p>`,
+<p>Los recuentos de cobertura, los rangos de fechas indexados y la última ingestión correcta son hechos operativos del índice en vivo. TED cubre los anuncios por encima del umbral en toda la UE. La cobertura nacional bajo umbral se limita a España (PLACSP) y, cuando la ingesta nacional está activada, Alemania, Francia, Países Bajos, Polonia, Letonia, Grecia y Portugal. El resto de portales nacionales no están indexados. Esta página no inventa reivindicaciones de cobertura de todo el portal. Valida una muestra etiquetada con <a href="/v1/demo">GET /v1/demo</a> gratis antes de pagar; ver también <a href="/es/data">fuentes de datos</a> y <a href="/es/status">estado</a>.</p>`,
     },
     security: {
       title: 'Seguridad',

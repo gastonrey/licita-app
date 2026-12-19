@@ -1,15 +1,16 @@
 # German below-threshold source evaluation
 
-Date of evaluation: 18 December 2026.
+Date of first evaluation: 18 December 2026.
+Date of 90-day recheck: 18 December 2026.
 
 ## Decision
 
-**Do not index** the German national publication feed in this change.
+**Index** the German national publication feed.
 
-The source is official and reusable. The CPV 48/72 slice that TED does not
-already cover is too thin, on the sampled days, to claim German
-below-threshold IT coverage. Indexing it now would mostly duplicate TED and
-would invite a coverage claim the counts do not support.
+The source is official and reusable (CC0). A seven-day sample in mid-December
+2026 was too thin (4 national CPV 48/72 notices). A 90-day recheck from
+2026-09-19 to 2026-12-17 found enough national CPV 48/72 volume to index.
+The seven-day sample is not the coverage decision.
 
 ## Source
 
@@ -30,53 +31,53 @@ practice; the license does not require it.
 
 ## CPV cut
 
-If this source is indexed later, keep the same product cut as TED and the
-public radar: **CPV divisions 48 and 72 only**. Do not ingest the rest of
-the German notice stream.
+Keep the same product cut as TED and the public radar: **CPV divisions 48
+and 72 only**.
 
 National below-threshold notices are those whose `procedureLegalBasis` is
-not an EU directive (`320…`). EU-directive notices in this feed overlap TED.
+not an EU directive (`320…`). EU-directive notices in this feed overlap TED
+and are skipped. Empty legal basis is kept: the 90-day sample showed those
+rows are legacy national notices with numeric identifiers, not TED
+publications.
 
-## Sample counts (not a coverage claim)
-
-These counts are from the live CSV exports. They are sample facts, not a
-portal-wide volume.
+## Seven-day sample (not the decision)
 
 | Publication day (Europe/Berlin) | Notices in export | CPV 48/72 notices | National (non-`320…`) CPV 48/72 |
 |---|---:|---:|---:|
-| 2026-12-11 | 720 | 61 | 1 (`de-uvgo`, `cn-standard` change) |
+| 2026-12-11 | 720 | 61 | 1 |
 | 2026-12-12 | 159 | 17 | 0 |
 | 2026-12-13 | 654 | 39 | 0 |
 | 2026-12-14 | 72 | 1 | 0 |
-| 2026-12-15 | 386 | 13 | 1 (`other`, `cn-standard` competition) |
+| 2026-12-15 | 386 | 13 | 1 |
 | 2026-12-16 | 1180 | 76 | 0 |
-| 2026-12-17 | 802 | 62 | 2 (`pmc` consultation, `can-modif`) |
+| 2026-12-17 | 802 | 62 | 2 |
 | **Seven-day total** | **3973** | **269** | **4** |
 
-On 2026-12-17 the CPV 48/72 legal bases were 52× `32014L0024`, 7×
-`32014L0025`, 1× `32009L0081`, and 2× `other`. The same day's full export
-did contain national bases (`de-vob` 14, `de-uvgo` 13, `other` 6, `de-hhr` 1),
-but those rows were almost entirely outside CPV 48/72.
+December was thin. October and November were not.
 
-Destatis 2024 reports that about 88% of German contracts were below the EU
-threshold. That national fact does not mean this Open Data feed currently
-publishes a usable CPV 48/72 below-threshold stream.
+## Ninety-day recheck
 
-## Why the bar is not met
+Window: 2026-09-19 through 2026-12-17 (90/90 daily exports downloaded).
 
-The competitive plan indexes a German below-threshold source only after the
-TED renewal signal is usable, and only when the source is officially
-reusable. The license test passes. The coverage test does not: in the
-sampled week, 265 of 269 CPV 48/72 notices were EU-directive notices already
-in the TED harvest, and only two national rows were competition or change
-contract notices.
+| Slice | Count |
+|---|---:|
+| Notices in export | 67,365 |
+| Any CPV 48/72 | 3,982 |
+| Main CPV 48/72 | 3,522 |
+| National any-CPV 48/72 | 866 |
+| National main-CPV 48/72 | 816 |
+| National main CPV 48/72 competition or result | 807 |
+| Explicit national legal bases | 316 (`de-vol` 153, `de-uvgo` 111, `other` 26, `de-vob` 25, `de-hhr` 1) |
+| Empty legal basis, national CPV 48/72 | 550 |
 
-`/data` and `/status` therefore continue to report TED and PLACSP only. No
-German record counts are published.
+These counts are sample facts from the live exports, not a portal-wide
+coverage percentage.
 
-## What would reopen indexing
+## Indexing rules
 
-A later sample in which national CPV 48/72 competition or result notices
-appear in useful volume, with the same provenance and explicit nulls as TED
-and PLACSP. Until then the German below-threshold gap stays documented and
-unindexed.
+- Source code `de`.
+- Provenance `{ source, source_ref, url }` with explicit nulls.
+- Zero, negative or non-numeric amounts stored as null.
+- A contract that also appears on TED is marked duplicate; the national row
+  is preferred over TED.
+- Ingest stays behind `NATIONAL_ENABLED`, same pattern as PLACSP.

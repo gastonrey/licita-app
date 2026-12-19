@@ -50,7 +50,7 @@ async function makeMigratedDb() {
   );
   // 001, 005, 013, and 017 are pg-mem-incompatible (plpgsql / unaccent); everything else runs verbatim.
   await db.query(
-    "INSERT INTO schema_migrations(name) VALUES ('001_core.sql'), ('005_sequence_grants.sql'), ('013_contract_dedupe.sql'), ('017_multilingual_fts.sql')",
+    "INSERT INTO schema_migrations(name) VALUES ('001_core.sql'), ('005_sequence_grants.sql'), ('013_contract_dedupe.sql'), ('017_multilingual_fts.sql'), ('018_national_dedupe.sql')",
   );
   return db as unknown as Parameters<typeof runMigrations>[0];
 }

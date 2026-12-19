@@ -37,7 +37,18 @@ describe('resolveSources', () => {
     expect(resolveSources(c, 'ted')).toEqual(['ted']);
     expect(resolveSources(c, 'ted-contracts')).toEqual(['ted-contracts']);
     expect(resolveSources(c, 'placsp')).toEqual(['placsp']);
-    expect(resolveSources(c, 'all')).toEqual(['ted', 'ted-contracts', 'placsp']);
+    expect(resolveSources(c, 'all')).toEqual([
+      'ted',
+      'ted-contracts',
+      'placsp',
+      'de',
+      'fr',
+      'nl',
+      'pl',
+      'lv',
+      'gr',
+      'pt',
+    ]);
   });
 
   it('default (scheduler/CLI without --source) is TED awards + open contracts', () => {

@@ -1,0 +1,23 @@
+{
+  "clientType": "1.1.12",
+  "orderType": "Services",
+  "tenderType": "1.1.1",
+  "noticeType": "ContractNotice",
+  "noticeNumber": "2026/BZP 00590303/01",
+  "bzpNumber": "2026/BZP 00590303",
+  "isTenderAmountBelowEU": true,
+  "publicationDate": "2026-12-10T12:23:28.6512114Z",
+  "orderObject": "„Opieka pogwarancyjna z rozbudową systemu informatycznego - 2026”",
+  "cpvCode": "72000000-5 (Usługi informatyczne: konsultacyjne, opracowywania oprogramowania, internetowe i wsparcia)",
+  "submittingOffersDate": "2026-12-18T10:00:00Z",
+  "procedureResult": null,
+  "organizationName": "SAMODZIELNY PUBLICZNY ZESPÓŁ ZAKŁADÓW OPIEKI ZDROWOTNEJ W JANOWIE LUBELSKIM",
+  "organizationCity": "Janów Lubelski",
+  "organizationProvince": "PL06",
+  "organizationCountry": "PL",
+  "organizationNationalId": "8621439920",
+  "organizationId": "13699",
+  "tenderId": "ocds-148610-40616b11-ebf0-4c85-801b-702784a3ab74",
+  "contractors": null,
+  "objectId": "08df56b8-657d-b6d5-2a2b-3b00011e75f0"
+}

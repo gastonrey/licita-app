@@ -50,7 +50,8 @@ async function makeMigratedDb() {
       ('008_demo_funnel.sql'),
       ('009_trial_api_keys.sql'),
       ('013_contract_dedupe.sql'),
-      ('017_multilingual_fts.sql')`,
+      ('017_multilingual_fts.sql'),
+      ('018_national_dedupe.sql')`,
   );
   return db as unknown as Parameters<typeof runMigrations>[0];
 }

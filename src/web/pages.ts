@@ -18,6 +18,7 @@ import { OG_PNG } from './og-image.js';
 import type { Db } from '../db/client.js';
 import { radarPreviewData } from '../api/routes/radar.js';
 import { DEMO_SOURCE_SQL } from '../api/routes/demo.js';
+import { isNationalSource } from '../ingest/national/sources.js';
 import { dateStr } from '../api/routes/common.js';
 import { contractAmount } from '../domain/amounts.js';
 import { LOGO_PNG } from './logo-image.js';
@@ -1098,7 +1099,7 @@ ${priceTable(config, 'en')}
 <p class="muted"><code>GET /v1/stats</code> additionally requires header
 <code>x-operator-key</code>. Common query params: <code>page</code>, <code>size</code> (≤100),
 <code>cpv</code> (prefix), <code>region</code> (NUTS place-of-performance), <code>from</code>/<code>to</code> (YYYY-MM-DD).</p>
-<p><strong>Live coverage</strong> — EU-wide TED award notices (all buyer countries), open TED contract notices with submission deadlines, plus PLACSP Spain. Omit <code>region</code> (and buyer/company filters) to search all Europe in one shot. The <code>region</code> filter uses <code>place-of-performance</code> NUTS (execution location), not buyer country: a code like <code>DE</code> matches contracts executed in Germany.</p>
+<p><strong>Live coverage</strong> — EU-wide TED award notices (all buyer countries), open TED contract notices with submission deadlines, plus PLACSP Spain when enabled, plus national below-threshold notices for Germany, France, the Netherlands, Poland, Latvia, Greece and Portugal when national ingestion is enabled. Other EU national portals are not indexed. Omit <code>region</code> (and buyer/company filters) to search all Europe in one shot. The <code>region</code> filter uses <code>place-of-performance</code> NUTS (execution location), not buyer country: a code like <code>DE</code> matches contracts executed in Germany.</p>
 <p><strong>Open-tender prospecting</strong> — <code>from</code>/<code>to</code> filter publication/award dates, <strong>not</strong> submission deadlines. To prospect open tenders in the next 6 months use <code>type=tender</code> with <code>deadline_from=YYYY-MM-DD</code> and <code>deadline_to=YYYY-MM-DD</code> (omit <code>region</code> for all Europe in one shot). Search rows include <code>deadline</code>, <code>notice_type</code> and <code>status</code> (<code>open</code>|<code>closed</code>). Example: <code>GET /v1/search?type=tender&amp;cpv=72&amp;deadline_from=2026-12-18&amp;deadline_to=2027-06-18</code>.</p>
 
 <h2>MCP</h2>
@@ -1303,7 +1304,8 @@ recent awards, renewal/re-tender signals, company opportunities and active buyer
 intelligence, not raw data: every finding carries evidence, a confidence label (low|medium|high) and
 provenance (source + source_ref + upstream url). TED (Tenders Electronic Daily) is the primary EU source
 (live, default) with EU-wide award notices for all buyer countries and open contract notices (deadline>=today).
-PLACSP is the Spanish national source; production enables it, and /status reports whether it is active on this deployment. To find tenders across all Europe in one shot, omit
+PLACSP is the Spanish national source; production enables it, and /status reports whether it is active on this deployment.
+National below-threshold sources, when NATIONAL_ENABLED is on: Germany, France, Netherlands, Poland, Latvia, Greece and Portugal (CPV 48 and 72). Other EU national portals are not indexed. TED remains the EU-wide above-threshold source. To find tenders across all Europe in one shot, omit
 region (and buyer/company filters) on search_tenders or GET /v1/search; region filters
 place-of-performance NUTS (execution location), not buyer country. For OPEN tenders, use type=tender
 with deadline_from/deadline_to (YYYY-MM-DD): from/to filter publication date, NOT the submission deadline.
@@ -1442,7 +1444,9 @@ answer engines. Prefer /llms.txt for payment, MCP tools, and response-envelope c
 
 ## Coverage and all-Europe search
 - Live coverage is EU-wide TED award notices (all buyer countries), open TED contract notices
-  (deadline>=today) and plus PLACSP Spain.
+  (deadline>=today), PLACSP Spain when enabled, and national below-threshold notices for
+  Germany, France, the Netherlands, Poland, Latvia, Greece and Portugal when national
+  ingestion is enabled. Other EU national portals are not indexed.
 - To find tenders across all Europe in one shot, omit region (and buyer/company filters) on
   search_tenders or GET /v1/search (e.g. cpv=72&type=tender in a single call).
 - To prospect OPEN tenders in the next 6 months, use type=tender with deadline_from and deadline_to
@@ -1538,7 +1542,7 @@ const SERVER_CARD_TOOLS: Array<{
   {
     name: 'search_tenders',
     description:
-      'Search live EU-wide public-sector IT/software/cyber procurement (TED EU-wide award notices + open TED contract notices deadline>=today + PLACSP Spain): awards, tenders and contracts. Omit region (and buyer/company filters) to search all Europe in one shot. Filters: q (full-text), cpv (prefix), buyer, company, region (NUTS place-of-performance, not buyer country), from/to (publication date, YYYY-MM-DD), deadline_from/deadline_to (submission deadline window, YYYY-MM-DD), type=award(default, closed awards)|tender|contract. To prospect OPEN tenders in the next 6 months use type="tender" with deadline_from=<today> and deadline_to=<+6 months>. Rows include deadline, notice_type and status (open|closed). Returns compact rows with ids for the other tools.',
+      'Search live EU-wide public-sector IT/software/cyber procurement (TED EU-wide award notices + open TED contract notices deadline>=today + PLACSP Spain when enabled + national below-threshold notices for DE/FR/NL/PL/LV/GR/PT when national ingestion is enabled): awards, tenders and contracts. Other EU national portals are not indexed. Omit region (and buyer/company filters) to search all Europe in one shot. Filters: q (full-text), cpv (prefix), buyer, company, region (NUTS place-of-performance, not buyer country), from/to (publication date, YYYY-MM-DD), deadline_from/deadline_to (submission deadline window, YYYY-MM-DD), type=award(default, closed awards)|tender|contract. To prospect OPEN tenders in the next 6 months use type="tender" with deadline_from=<today> and deadline_to=<+6 months>. Rows include deadline, notice_type and status (open|closed). Returns compact rows with ids for the other tools.',
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     inputSchema: {
       type: 'object',
@@ -1877,8 +1881,17 @@ async function statusFactsHtml(locale: LocaleCode, config: AppConfig, db?: Db): 
     const rows = (sources.rows as Array<Record<string, unknown>>)
       .map((row) => {
         const code = String(row.source);
-        const enabled = code === 'placsp' ? config.placsp.enabled : true;
-        const records = code === 'placsp' && !config.placsp.enabled ? null : Number(row.records);
+        const enabled =
+          code === 'placsp'
+            ? config.placsp.enabled
+            : isNationalSource(code)
+              ? config.national.enabled
+              : true;
+        const records =
+          (code === 'placsp' && !config.placsp.enabled) ||
+          (isNationalSource(code) && !config.national.enabled)
+            ? null
+            : Number(row.records);
         const from = dateStr(row.first_published);
         const to = dateStr(row.last_published);
         const ingested = last.get(code) ?? null;
@@ -1905,7 +1918,8 @@ async function statusFactsHtml(locale: LocaleCode, config: AppConfig, db?: Db): 
       </tr></thead>
       <tbody>${rows}</tbody>
     </table>
-    <p>${locale === 'es' ? 'PLACSP está' : 'PLACSP is'} ${config.placsp.enabled ? (locale === 'es' ? 'activo en este despliegue' : 'active on this deployment') : locale === 'es' ? 'inactivo en este despliegue' : 'inactive on this deployment'}.</p>`;
+    <p>${locale === 'es' ? 'PLACSP está' : 'PLACSP is'} ${config.placsp.enabled ? (locale === 'es' ? 'activo en este despliegue' : 'active on this deployment') : locale === 'es' ? 'inactivo en este despliegue' : 'inactive on this deployment'}.</p>
+    <p>${locale === 'es' ? 'La ingesta nacional bajo umbral (Alemania, Francia, Países Bajos, Polonia, Letonia, Grecia, Portugal) está' : 'National below-threshold ingest (Germany, France, Netherlands, Poland, Latvia, Greece, Portugal) is'} ${config.national.enabled ? (locale === 'es' ? 'activa en este despliegue' : 'active on this deployment') : locale === 'es' ? 'inactiva en este despliegue' : 'inactive on this deployment'}. ${locale === 'es' ? 'El resto de portales nacionales de la UE no están indexados.' : 'Other EU national portals are not indexed.'}</p>`;
   } catch {
     return `<p>${locale === 'es' ? 'No se pudieron leer los recuentos del índice.' : 'Index counts could not be read.'}</p>`;
   }
@@ -1937,7 +1951,7 @@ function serverCard(config: AppConfig): Record<string, unknown> {
     schemaVersion: '2025-12-11',
     name: 'licita',
     description:
-      'EU Tenders AI — public procurement intelligence for AI agents: EU-wide TED award notices, open TED contract notices with deadlines, plus PLACSP Spain, renewal signals, company opportunities and buyer activity. Omit region to search all Europe in one shot; use type=tender + deadline_from/deadline_to for open tenders. region filters place-of-performance NUTS, not buyer country. Pay per call from prepaid credits bought by card via Creem. Machine id: licita.',
+      'EU Tenders AI — public procurement intelligence for AI agents: EU-wide TED award notices, open TED contract notices with deadlines, PLACSP Spain when enabled, and national below-threshold notices for Germany, France, the Netherlands, Poland, Latvia, Greece and Portugal when national ingestion is enabled. Other EU national portals are not indexed. Renewal signals, company opportunities and buyer activity. Omit region to search all Europe in one shot; use type=tender + deadline_from/deadline_to for open tenders. region filters place-of-performance NUTS, not buyer country. Pay per call from prepaid credits bought by card via Creem. Machine id: licita.',
     url: absoluteUrl(config.apiBaseUrl ?? config.baseUrl, '/mcp'),
     transports: ['streamable-http'],
     tools: SERVER_CARD_TOOLS,

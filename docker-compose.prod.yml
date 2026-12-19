@@ -116,6 +116,11 @@ services:
       PLACSP_MAX_PAGES: ${PLACSP_MAX_PAGES:-5}
       PLACSP_DELAY_MS: ${PLACSP_DELAY_MS:-1000}
       PLACSP_SCHEDULE: ${PLACSP_SCHEDULE:-true}
+      # National below-threshold sources: on in production, same pattern as PLACSP.
+      NATIONAL_ENABLED: ${NATIONAL_ENABLED:-true}
+      NATIONAL_SCHEDULE: ${NATIONAL_SCHEDULE:-true}
+      NATIONAL_LOOKBACK_DAYS: ${NATIONAL_LOOKBACK_DAYS:-14}
+      NATIONAL_DELAY_MS: ${NATIONAL_DELAY_MS:-500}
       # Lead mail. Empty RESEND_API_KEY disables sending. RESEND_URL is a
       # constant in src/obs/notify.ts, not an environment variable.
       # Defaults match src/config.ts so an unset .env does not change behavior.
