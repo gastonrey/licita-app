@@ -1333,10 +1333,19 @@ POST /v1/research  {"query": "health sector IT services", "limit": 5}
        "detail": "Tender 13001: 72000000; estimated value EUR 180000.", "source": "ted",
        "source_ref": "130001-2026", "timestamp": "2026-06-20",
        "evidence": ["tender: Servicios de ciberseguridad para hospitales públicos"]}],
-     "windows": {"tenders_days": 90, "renewals_days": 365}},
-   "meta": {"request_id": "<uuid>", "price_usd": "${config.researchPriceUsd}", "paid": true,
+     "windows": {"tenders_days": 90, "renewals_days": 365},
+     "interpreted": {"original": "health sector IT services", "region": null,
+       "phrases_tried": ["health sector IT services"], "keywords": ["health","sector","it","services"]}},
+   "meta": {"request_id": "<uuid>", "price_usd": "${config.researchPriceUsd}", "paid": true, "refunded": false,
      "provenance": [{"source": "ted", "source_ref": "130001-2026"}],
      "generated_at": "<iso>", "methodology": "...NOT a probability estimate."}}
+Topic interpretation: country names become a NUTS region filter ("Germany" → region DE), domain words
+expand to cross-language search phrases (AI → artificial intelligence, inteligencia artificial, KI, …),
+and the remaining words match company/buyer names; the literal topic is always tried first and
+data.interpreted reports region, phrases_tried and keywords.
+Empty brief refund: when findings is empty, a reversible (prepaid credit) charge is returned —
+meta.refunded=true, meta.paid=false, meta.refund_reason="no_findings". POST /v1/research is the only
+endpoint that refunds an empty answer.
 Confidence rule: evidence-strength heuristic over distinct finding types with a finding within the
 last 90 days: >=2 types → high, 1 → medium, else low. Deterministic over the licita database (no LLM).
 
@@ -1346,6 +1355,13 @@ ${lines}
 - Common params: q (full-text), cpv (prefix), buyer, company, region (NUTS place-of-performance),
   from/to (publication date, YYYY-MM-DD), deadline_from/deadline_to (submission deadline, YYYY-MM-DD),
   type=award(default)|tender|contract, page, size (<=100)
+- GET /v1/renewals (and MCP get_renewals) accepts region (NUTS code or prefix, e.g. "DE", "ES61"):
+  keeps signals whose contract is performed there or whose buyer is seated in that NUTS area/country;
+  omit for all Europe. Rows carry buyer.country, buyer.nuts, incumbent.country and contract.nuts (nulls
+  when the source did not publish them).
+- Company opportunities (GET /v1/companies/:id/opportunities and MCP get_company_opportunities) are
+  OPEN tenders only: submission deadline in the future. Award notices and expired deadlines are never
+  returned; each row carries status (open|closed) and deadline, ordered by score then soonest deadline.
 - All Europe in one shot: omit region (and buyer/company) on GET /v1/search or search_tenders.
 - Open tenders in the next 6 months, all Europe in one shot: search_tenders
   {"type":"tender","cpv":"72","deadline_from":"<today YYYY-MM-DD>","deadline_to":"<+6 months YYYY-MM-DD>"}
@@ -1361,8 +1377,11 @@ ${lines}
   get_buyer_history, get_renewals, get_pricing, research, billing_get_balance, billing_purchase_credits.
 - Static server card: /.well-known/mcp/server-card.json (identity, streamable-HTTP URL, tool schemas).
 - Paid tools accept client_key: the API key emailed after a Creem credit-pack purchase (same value
-  sent as x-client-key on REST). Unpaid calls return {"payment_required": true, "price_usd": ...,
-  "how_to_pay": {...}} with isError=false — follow how_to_pay to top up by card and retry with client_key.
+  sent as x-client-key on REST) — or send that key once per /mcp request as the x-client-key header
+  (or Authorization: Bearer <key>), which keeps it out of the model context and transcripts. An explicit
+  client_key argument wins if both are present. Unpaid calls return {"payment_required": true,
+  "price_usd": ..., "how_to_pay": {...}} with isError=false — follow how_to_pay to top up by card and
+  retry with client_key.
 - MCP billing tools: billing_purchase_credits (args: email + amount 5|10|25; creates a Creem card
   checkout and returns checkout_url) and billing_get_balance (free; args: client_key).
 
@@ -1409,7 +1428,8 @@ ${lines}
   HEURISTIC over historical awards and contract dates — NOT calibrated probabilities.
   duration_expiry and framework_expiry are contract-end signals. recurrence is a buyer award
   pattern, not a contract expiry. Rows are ordered by signal type, then window closeness.
-  Framework amounts are ceilings; zero or negative amounts are null.
+  region (NUTS prefix) scopes the feed to a market; rows expose buyer country/NUTS, incumbent country
+  and contract place of performance. Framework amounts are ceilings; zero or negative amounts are null.
   meta.methodology states this framing; meta.confidence_scale is only [low, medium, high]; every
   signal exposes its full evidence in basis.
 
@@ -1616,7 +1636,7 @@ const SERVER_CARD_TOOLS: Array<{
   {
     name: 'get_company_opportunities',
     description:
-      "Active/recent tenders matching a company's historical CPV/buyer profile, with a deterministic similarity score (explained in score_explanation).",
+      "OPEN tenders only (submission deadline in the future) matching a company's historical CPV/buyer profile, with a deterministic similarity score (explained in score_explanation). Award notices and expired deadlines are never returned; rows carry status (open|closed) and deadline.",
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     inputSchema: {
       type: 'object',
@@ -1634,13 +1654,18 @@ const SERVER_CARD_TOOLS: Array<{
   {
     name: 'get_renewals',
     description:
-      'Forecast signals for likely re-tenders. duration_expiry and framework_expiry are contract-end signals. recurrence is a buyer award pattern, not a contract expiry. Ordered by signal type, then window closeness. Framework amounts are ceilings; zero or negative amounts are null. Filters: cpv (prefix), buyer, window_months (default 12, max 36), min_confidence=low|medium|high.',
+      'Forecast signals for likely re-tenders. duration_expiry and framework_expiry are contract-end signals. recurrence is a buyer award pattern, not a contract expiry. Ordered by signal type, then window closeness, with buyer country/NUTS, incumbent country and contract place of performance (nuts). Framework amounts are ceilings; zero or negative amounts are null. Filters: cpv (prefix), buyer, region (NUTS code or prefix, e.g. "DE": contract performed there or buyer seated in that country), window_months (default 12, max 36), min_confidence=low|medium|high.',
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     inputSchema: {
       type: 'object',
       properties: {
         cpv: { type: 'string' },
         buyer: { type: 'string', minLength: 2, maxLength: 200 },
+        region: {
+          type: 'string',
+          description:
+            'NUTS code or prefix, e.g. "DE" or "ES61": keeps signals whose contract is performed there or whose buyer is seated in that country. Omit for all Europe.',
+        },
         window_months: { type: 'integer', minimum: 1, maximum: 36 },
         min_confidence: { type: 'string', enum: ['low', 'medium', 'high'] },
         ...PAGE_SHAPE,
@@ -1661,14 +1686,15 @@ const SERVER_CARD_TOOLS: Array<{
   {
     name: 'research',
     description:
-      'High-level EU public procurement intelligence for a topic: recent tenders, relevant renewal signals, company opportunities and active buyers, each with evidence and an evidence-strength confidence label. ' +
-      'Deterministic over the licita database (no LLM). Costs $0.50 per call from prepaid credits. ' +
+      'High-level EU public procurement intelligence for a topic: recent tenders, relevant renewal signals, open company opportunities and active buyers, each with evidence and an evidence-strength confidence label. ' +
+      'The topic is interpreted first: a country name becomes a NUTS region filter, domain words expand to cross-language search phrases, remaining words match names; the literal topic is always tried first. ' +
+      'Deterministic over the licita database (no LLM). Costs $0.50 per call from prepaid credits; a brief with zero findings refunds the charge (meta.refunded=true, paid=false, refund_reason="no_findings"). ' +
       'Use when an agent needs a research brief on a topic rather than raw rows from search_tenders/get_renewals.',
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     inputSchema: {
       type: 'object',
       properties: {
-        query: { type: 'string', description: 'topic to research (matches tender full-text, company/buyer names, renewal signals)' },
+        query: { type: 'string', description: 'topic to research; country names become a region filter, domain words expand to cross-language phrases, remaining words match names' },
         limit: { type: 'integer', description: 'max findings to return' },
         payment_token: PAYMENT_TOKEN_SCHEMA,
         client_key: CLIENT_KEY_SCHEMA,

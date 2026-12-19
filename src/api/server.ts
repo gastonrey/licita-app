@@ -151,7 +151,13 @@ export async function buildServer(config: AppConfig, db: Db): Promise<FastifyIns
     maxKeys,
   });
   const denyIps = new Set(config.rateLimitDenyIps);
-  const ctx: RouteCtx = { config, db, log, metrics };
+  const ctx: RouteCtx = {
+    config,
+    db,
+    log,
+    metrics,
+    refund: (charge) => refundCharge(db, charge),
+  };
 
   const app = Fastify({
     logger: false, // structured JSON logs go through src/obs/log.ts
@@ -262,10 +268,12 @@ export async function buildServer(config: AppConfig, db: Db): Promise<FastifyIns
     // Reversible debit (credit/trial/creem) committed by the payment gate: a 5xx
     // means we took money for a response that never existed — give it back
     // exactly once, then record it. 4xx stays charged (the query was delivered).
+    // A handler may also refund an empty answer itself (zero-result research);
+    // it clears `debit` and sets `refunded`, so we only record it here.
     // x402 settles on-chain and never sets `debit`.
-    let refunded = false;
+    let refunded = req.payment?.refunded === true;
     const debit = req.payment?.debit;
-    if (debit && reply.statusCode >= 500) {
+    if (!refunded && debit && reply.statusCode >= 500) {
       try {
         refunded = await refundCharge(db, debit);
         log.info('payment_refund', {

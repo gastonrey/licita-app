@@ -65,3 +65,48 @@ export const SIGNUP_REGION_OPTIONS: readonly SignupRegionOption[] = [
 export const DEMO_REGION_CODE_SET: ReadonlySet<string> = new Set(
   SIGNUP_REGION_OPTIONS.map((option) => option.code),
 );
+
+/** NUTS 2024 country prefix → ISO 3166-1 alpha-3 (the code buyers.country stores). */
+const NUTS_COUNTRY_ALPHA3: Readonly<Record<string, string>> = {
+  AT: 'AUT',
+  BE: 'BEL',
+  BG: 'BGR',
+  HR: 'HRV',
+  CY: 'CYP',
+  CZ: 'CZE',
+  DK: 'DNK',
+  EE: 'EST',
+  FI: 'FIN',
+  FR: 'FRA',
+  DE: 'DEU',
+  EL: 'GRC',
+  HU: 'HUN',
+  IE: 'IRL',
+  IT: 'ITA',
+  LV: 'LVA',
+  LT: 'LTU',
+  LU: 'LUX',
+  MT: 'MLT',
+  NL: 'NLD',
+  PL: 'POL',
+  PT: 'PRT',
+  RO: 'ROU',
+  SK: 'SVK',
+  SI: 'SVN',
+  ES: 'ESP',
+  SE: 'SWE',
+  UK: 'GBR',
+};
+
+/** Every NUTS country prefix the product knows (EU-27 + the UK). */
+export const NUTS_COUNTRY_PREFIXES: ReadonlySet<string> = new Set(Object.keys(NUTS_COUNTRY_ALPHA3));
+
+/**
+ * ISO alpha-3 country code for a NUTS code or prefix ("DE", "DEA22", "ES61").
+ * Returns null for an unknown prefix rather than guessing a country.
+ */
+export function nutsCountryCode(nuts: string | null | undefined): string | null {
+  if (typeof nuts !== 'string') return null;
+  const prefix = nuts.trim().toUpperCase().slice(0, 2);
+  return NUTS_COUNTRY_ALPHA3[prefix] ?? null;
+}
