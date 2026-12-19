@@ -62,13 +62,32 @@ async function fetchOk(
   return res;
 }
 
+/** BusyBox unzip (Alpine runtime) has no -Z; -l lists members on BusyBox and Info-ZIP. */
+function zipMemberNames(listing: string): string[] {
+  const names: string[] = [];
+  for (const line of listing.split('\n')) {
+    const match = line.match(/^\s*\d+\s+\S+\s+\d{1,2}:\d{2}\s+(.+)$/);
+    if (!match) continue;
+    const name = match[1].trim();
+    if (name) names.push(name);
+  }
+  return names;
+}
+
+async function listZipMembers(zipPath: string): Promise<string[]> {
+  const { stdout } = await execFileAsync('unzip', ['-l', zipPath], {
+    maxBuffer: 10_000_000,
+    encoding: 'utf8',
+  });
+  return zipMemberNames(stdout);
+}
+
 async function unzipCsvTables(buf: Buffer): Promise<Record<string, Array<Record<string, string>>>> {
   const dir = await mkdtemp(join(tmpdir(), 'de-export-'));
   const zipPath = join(dir, 'export.zip');
   try {
     await writeFile(zipPath, buf);
-    const { stdout } = await execFileAsync('unzip', ['-Z1', zipPath], { maxBuffer: 10_000_000 });
-    const names = stdout.split('\n').map((s) => s.trim()).filter((s) => s.endsWith('.csv'));
+    const names = (await listZipMembers(zipPath)).filter((s) => s.endsWith('.csv'));
     const tables: Record<string, Array<Record<string, string>>> = {};
     for (const name of names) {
       const file = await execFileAsync('unzip', ['-p', zipPath, name], {
@@ -383,8 +402,7 @@ async function* harvestPt(opts: NationalHarvestOptions): AsyncGenerator<National
   const zipPath = join(dir, 'contratos.zip');
   try {
     await writeFile(zipPath, Buffer.from(await zipRes.arrayBuffer()));
-    const listed = await execFileAsync('unzip', ['-Z1', zipPath], { encoding: 'utf8' });
-    const jsonName = listed.stdout.split('\n').map((s) => s.trim()).find((s) => s.endsWith('.json'));
+    const jsonName = (await listZipMembers(zipPath)).find((s) => s.endsWith('.json'));
     if (!jsonName) throw new Error('pt base json missing from zip');
     const child = spawn('unzip', ['-p', zipPath, jsonName], { stdio: ['ignore', 'pipe', 'inherit'] });
     if (!child.stdout) throw new Error('pt base unzip produced no stdout');
