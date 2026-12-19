@@ -29,7 +29,7 @@ Independence disclaimer, shown in the footer and on About: “EU Tenders AI is a
 | x402 Bazaar `serviceName` | `Licita` (catalog stability) |
 | TED harvest | EU-wide award notices (all buyer countries) |
 
-TED is the primary EU source in product copy. Live coverage is EU-wide TED award notices (all buyer countries) plus optional PLACSP Spain; coverage counts come from live index metadata. Omitting `region` searches all Europe in one shot, and `region` filters place-of-performance NUTS, not buyer country.
+TED is the primary EU source in product copy. Live coverage is a renewal radar for software/IT (CPV 48 and 72): EU-wide TED notices above threshold, plus below-threshold PLACSP Spain and national sources that currently have live records. Coverage counts come from live index metadata. Omitting `region` searches all Europe in one shot, and `region` filters place-of-performance NUTS, not buyer country.
 
 ## Alternatives considered (not chosen)
 

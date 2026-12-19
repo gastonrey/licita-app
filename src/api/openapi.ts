@@ -575,7 +575,7 @@ function paths(): Record<string, unknown> {
         summary: 'Search awards, tenders and contracts',
         description: desc(
           'GET /v1/search',
-          'Full-text + structured search over the live EU-wide index (TED award notices for all buyer countries, open TED contract notices with deadline>=today, plus PLACSP Spain). Omit region (and buyer/company filters) to search all Europe in one shot. To prospect open tenders in the next 6 months use type=tender with deadline_from/deadline_to; from/to filter publication/award/start date, not submission deadline. Rows include deadline, notice_type and status (open|closed). q uses Postgres FTS (simple + unaccent) over tender title/description. Contract results omit a row already represented by another contract. region filters place-of-performance NUTS (execution location), not buyer country.',
+          'Full-text + structured search over the live index: TED award notices for all buyer countries above threshold, open TED contract notices with deadline>=today, PLACSP Spain when enabled, and national below-threshold notices for enabled sources that currently have records (Germany, France, Netherlands, Poland, Latvia, Greece, Portugal adapters; see GET /v1/demo source_metadata). Other EU national portals are not indexed. Omit region (and buyer/company filters) to search all Europe in one shot. To prospect open tenders in the next 6 months use type=tender with deadline_from/deadline_to; from/to filter publication/award/start date, not submission deadline. Rows include deadline, notice_type and status (open|closed). q uses Postgres FTS (simple + unaccent) over tender title/description. Contract results omit a row already represented by another contract. region filters place-of-performance NUTS (execution location), not buyer country.',
         ),
         parameters: [
           qParam('q', 'Full-text query (plainto_tsquery simple + immutable_unaccent)', { type: 'string', maxLength: 200 }),
@@ -1356,7 +1356,7 @@ export function buildOpenApi(): Record<string, unknown> {
       title: 'EU Tenders AI',
       version: '0.1.0',
       description:
-        'Agent-native procurement intelligence API for European software, IT and cyber SMEs (TED as the primary EU source with EU-wide award notices for all buyer countries and open contract notices; the live index also covers PLACSP Spain; IT/software/cyber CPV vertical). ' +
+        'Agent-native procurement intelligence API for European software, IT and cyber SMEs. Renewal radar for CPV 48 and 72. TED covers the EU above threshold; below-threshold national sources are PLACSP Spain plus enabled national adapters that currently have live records. ' +
         'All data endpoints return the envelope { data, meta: { request_id, price_usd, paid, provenance[] } }. ' +
         'Errors return { error: { code, message, hint } }. Paid endpoints are paid from prepaid API credits: buy a $5/$10/$25 ' +
         'credit pack by card via POST /v1/creem/checkout (Creem Merchant of Record), receive your API key by email, and send ' +

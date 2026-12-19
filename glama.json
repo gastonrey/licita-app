@@ -2,7 +2,7 @@
   "$schema": "https://glama.ai/mcp/schemas/server.json",
   "name": "licita",
   "title": "EU Tenders AI — public procurement intelligence for AI agents",
-  "description": "Public procurement intelligence for AI agents: EU (TED) and Spanish (PLACSP) tenders, renewal signals, company opportunities and buyer activity. Pay per call with USDC via x402, or prepaid credit bundles. Every finding carries evidence, confidence and provenance.",
+  "description": "Public procurement intelligence for AI agents: renewal radar for software/IT (CPV 48 and 72). TED covers the EU above threshold; below-threshold sources are PLACSP Spain plus national adapters with live records. Pay per call from prepaid credits. Every finding carries evidence, confidence and provenance.",
   "version": "0.1.1",
   "categories": ["business", "data", "search", "finance"],
   "tags": ["procurement", "tenders", "eu", "plcsp", "contracts", "ai", "business-intelligence", "eu-tenders"],

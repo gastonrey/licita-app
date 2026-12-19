@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.gastonrey/licita-app",
   "title": "EU Tenders AI",
-  "description": "EU Tenders AI — procurement intelligence for agents; TED as the primary EU source; x402 or prepaid credits.",
+  "description": "EU Tenders AI — procurement intelligence for agents; TED EU-wide above threshold plus PLACSP and enabled national below-threshold sources; prepaid credits.",
   "version": "0.1.1",
   "remotes": [
     {

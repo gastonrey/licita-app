@@ -172,7 +172,7 @@ const TOOLS: Record<string, ToolDef> = {
   search_tenders: {
     endpointKey: 'GET /v1/search',
     description:
-      'Search live EU-wide public-sector IT/software/cyber procurement (TED EU-wide award notices + open TED contract notices deadline>=today + PLACSP Spain when enabled + national below-threshold notices for DE/FR/NL/PL/LV/GR/PT when national ingestion is enabled): awards, tenders and contracts. Other EU national portals are not indexed. Omit region (and buyer/company filters) to search all Europe in one shot. Filters: q (full-text), cpv (prefix), buyer, company, region (NUTS place-of-performance, not buyer country), from/to (publication date, YYYY-MM-DD), deadline_from/deadline_to (submission deadline window, YYYY-MM-DD), type=award(default, closed awards)|tender|contract. To prospect OPEN tenders in the next 6 months use type="tender" with deadline_from=<today> and deadline_to=<+6 months>. Rows include deadline, notice_type and status (open|closed). Returns compact rows with ids for the other tools.',
+      'Search live EU-wide public-sector IT/software/cyber procurement (TED EU-wide award notices above threshold + open TED contract notices deadline>=today + PLACSP Spain when enabled + national below-threshold notices for DE/FR/NL/PL/LV/GR/PT when that ingest is enabled and the source has live records): awards, tenders and contracts. Other EU national portals are not indexed. Omit region (and buyer/company filters) to search all Europe in one shot. Filters: q (full-text), cpv (prefix), buyer, company, region (NUTS place-of-performance, not buyer country), from/to (publication date, YYYY-MM-DD), deadline_from/deadline_to (submission deadline window, YYYY-MM-DD), type=award(default, closed awards)|tender|contract. To prospect OPEN tenders in the next 6 months use type="tender" with deadline_from=<today> and deadline_to=<+6 months>. Rows include deadline, notice_type and status (open|closed). Returns compact rows with ids for the other tools.',
     hints: { readOnly: true, destructive: false, idempotent: true, openWorld: true },
     schema: {
       q: z.string().min(1).max(200).optional(),
@@ -641,7 +641,7 @@ export function buildMcpServer(
     { name: 'licita', version: '0.1.0' },
     {
       instructions:
-        'Live coverage: EU-wide TED award notices (all buyer countries), open TED contract notices (deadline>=today), Spanish PLACSP when enabled, and national below-threshold notices for Germany, France, the Netherlands, Poland, Latvia, Greece and Portugal when national ingestion is enabled. Other EU national portals are not indexed. ' +
+        'Live coverage: renewal radar for software/IT (CPV 48 and 72). TED covers the EU above threshold (award notices for all buyer countries and open contract notices). Below-threshold national sources are PLACSP Spain plus enabled national adapters that currently have live records. Other EU national portals are not indexed. Live counts are on /status and GET /v1/demo source_metadata. ' +
         'To find tenders across all Europe in one shot, call search_tenders without region. ' +
         'To prospect OPEN tenders in the next 6 months use type="tender" with deadline_from=<today YYYY-MM-DD> and deadline_to=<+6 months YYYY-MM-DD>; from/to filter publication date, not the deadline. ' +
         'Rows include deadline, notice_type and status (open|closed). region filters place-of-performance NUTS, not buyer country. ' +

@@ -85,10 +85,10 @@ describe('web.locales — dictionary parity es <-> en', () => {
   });
 
   it('en dict writes unprefixed hrefs for human links and bare hrefs for dev surfaces', () => {
-    expect(t('en', 'home.coverage.body')).toContain('href="/data"');
+    expect(t('en', 'home.coverage.body', { coverage: 'Live coverage.' })).toContain('href="/data"');
     expect(t('en', 'home.coverage.dataLinks')).toContain('href="/data/spain"');
     expect(t('en', 'data.overview.bullets.1')).toContain('href="/data/eu"');
-    expect(t('es', 'home.coverage.body')).toContain('href="/es/data"');
+    expect(t('es', 'home.coverage.body', { coverage: 'Cobertura en vivo.' })).toContain('href="/es/data"');
     expect(t('es', 'data.overview.bullets.1')).toContain('href="/es/data/eu"');
     expect(t('en', 'data.spain.overviewLink')).toBe('data overview');
     // Dev surfaces stay bare even on the en dict.

@@ -32,12 +32,12 @@ export const es: Locale = {
   home: {
     title: 'Contratos públicos de software que se relicitan',
     metaDescription:
-      'Qué contratos públicos de software e IT se relicitan. TED es la fuente europea principal; el índice en vivo cubre toda la UE y España. Empieza gratis.',
+      'Radar de renovaciones de software e IT (CPV 48 y 72). TED cubre la UE por encima del umbral. La cobertura bajo umbral sigue el índice en vivo. Empieza gratis.',
     heroEyebrow: 'Pymes europeas de software, IT y ciberseguridad',
     heroEyebrowTag: 'Evidencia, no una suposición',
     heroTitle: 'Prepara la relicitación antes de que salga el anuncio',
     heroSubtitle:
-      'EU Tenders AI indica a las pymes europeas de software, IT y ciberseguridad qué contratos públicos se van a volver a licitar, quién los tiene hoy y cuándo moverte. TED es la fuente europea principal. El índice en vivo cubre toda la UE (TED) y España (PLACSP) para software e IT (CPV 48 y 72).',
+      'EU Tenders AI indica a las pymes europeas de software, IT y ciberseguridad qué contratos públicos se van a volver a licitar, quién los tiene hoy y cuándo moverte. {coverage}',
     heroCtas: { demo: 'Empieza gratis', sample: 'Ver el radar (muestra)' },
     heroCaption:
       'Radar semanal por email en unos dos minutos. Sin tarjeta. La tabla es una muestra real del índice, no un ejemplo inventado.',
@@ -65,7 +65,7 @@ export const es: Locale = {
       emptyCta: 'Recibe el radar cuando aparezcan señales de tu CPV',
       lastIngestion: 'Última ingesta: {date}',
       lastIngestionUnknown: 'Última ingesta: No consta',
-      coverageLine: 'Cobertura: TED (UE) activo · PLACSP {placsp}',
+      coverageLine: '{coverage}',
       historicalLabel: 'Ejemplo histórico etiquetado (no es una señal en vivo)',
       historicalTitle: 'Programa RETECH de gemelos digitales (CPV 72000000)',
       historicalBuyer: 'Junta de Comunidades de Castilla-La Mancha',
@@ -99,7 +99,7 @@ export const es: Locale = {
     },
     evidencePromise: {
       title: 'Trazabilidad: cada alerta cita su fuente y su cálculo',
-      body: 'Cada fila nombra TED o PLACSP y la regla guardada con la señal (fecha de fin, tope del acuerdo marco o hueco entre adjudicaciones anteriores). No hay texto generado ni una puntuación que no podamos enseñar. Las fechas que no vienen en la fuente quedan en No consta. Si la fuente publica un enlace, puedes abrir el anuncio de origen.',
+      body: 'Cada fila nombra su fuente — TED, PLACSP o un portal nacional bajo umbral — y la regla guardada con la señal (fecha de fin, tope del acuerdo marco o hueco entre adjudicaciones anteriores). No hay texto generado ni una puntuación que no podamos enseñar. Las fechas que no vienen en la fuente quedan en No consta. Si la fuente publica un enlace, puedes abrir el anuncio de origen.',
     },
     plansIntro: {
       title: 'Planes',
@@ -115,7 +115,7 @@ export const es: Locale = {
       regionAny: 'Cualquier región o país de la UE',
       regionGroupSpain: 'España — comunidades',
       regionGroupEu: 'Resto de la UE — países',
-      regionNote: 'La cobertura en vivo incluye toda la UE (TED) y España (PLACSP). Elige una región o país para tu radar.',
+      regionNote: '{coverage} Elige una región o país para tu radar.',
       successOutside: 'Listo. Guardamos {email} para el radar semanal (CPV {cpv}, {region}). Próximo envío previsto: {date}.',
       pending: 'Guardando el email…',
       error: 'Revisa el email e inténtalo de nuevo.',
@@ -211,7 +211,7 @@ export const es: Locale = {
     },
     coverage: {
       title: 'Cobertura y metodología',
-      body: 'TED es la fuente europea principal. La cobertura es más fuerte en las verticales indexadas de IT, software y ciber, y el índice actual cubre compradores TED de toda la UE y España (PLACSP). Consulta <a href="/es/data">el alcance de fuentes y la metodología</a> para ver las fuentes activadas, los rangos de fechas y la última ingesta con éxito. Cada hallazgo lleva una referencia de fuente y un enlace al origen cuando se conoce.',
+      body: '{coverage} Consulta <a href="/es/data">el alcance de fuentes y la metodología</a> para ver las fuentes activadas, los rangos de fechas y la última ingesta con éxito. Cada hallazgo lleva una referencia de fuente y un enlace al origen cuando se conoce.',
       dataLinks:
         '<a href="/es/data/spain">España (PLACSP)</a> · <a href="/es/data/eu">UE (TED)</a> · <a href="/es/data">Resumen de datos</a> · <a href="/es/glossary">Glosario</a> · <a href="/es/guides/prioritize-public-it-renewals">Cómo priorizar renovaciones IT</a>',
     },
@@ -233,9 +233,9 @@ export const es: Locale = {
             'Una heurística determinista sobre adjudicaciones históricas y fechas de contrato (fin de duración, tope de acuerdo marco o cadencia del órgano). Es una ventana respaldada por evidencia para prepararte — no la fecha oficial de publicación de la licitación.',
         },
         tedVsPlacsp: {
-          question: '¿Qué es TED frente a PLACSP?',
+          question: '¿Qué fuentes usa el radar de renovaciones?',
           answer:
-            '<strong>TED</strong> (Tenders Electronic Daily) es la fuente europea principal de anuncios de adjudicación. EU Tenders AI la indexa por defecto con cobertura de toda la UE. <strong>PLACSP</strong> es la fuente nacional española opcional, ingerida cuando esa fuente está activada. Cada fila nombra su fuente y enlaza al origen cuando se conoce la URL del anuncio.',
+            '{coverage} Los recuentos, rangos indexados y la última ingesta están en <a href="/es/status">estado</a>. Cada fila nombra su fuente y enlaza al origen cuando se conoce la URL del anuncio.',
         },
         confidenceHonesty: {
           question: '¿La confianza es una probabilidad?',
@@ -284,7 +284,7 @@ export const es: Locale = {
       kicker: 'Cómo decides dónde enfocar',
       title: 'De señal a oferta en tres pasos',
       intro:
-        'Sin ruido de portales. EU Tenders AI filtra los contratos públicos de software e IT para mostrar qué cuentas conviene preparar hoy. TED es la fuente europea principal; el índice actual cubre compradores TED de toda la UE y España (PLACSP).',
+        'Sin ruido de portales. EU Tenders AI filtra los contratos públicos de software e IT para mostrar qué cuentas conviene preparar hoy. {coverage}',
       steps: [
         {
           num: '01',
@@ -294,7 +294,7 @@ export const es: Locale = {
         {
           num: '02',
           title: 'Verifica adjudicatario, importe y regla',
-          body: 'Comprueba quién tiene el contrato hoy, el importe publicado, la ventana abierta y el anuncio original en TED o PLACSP detrás de cada fila.',
+          body: 'Comprueba quién tiene el contrato hoy, el importe publicado, la ventana abierta y el anuncio de origen detrás de cada fila.',
         },
         {
           num: '03',
@@ -388,12 +388,12 @@ export const es: Locale = {
       metaDescription:
         'Qué indexa EU Tenders AI de TED, PLACSP y portales nacionales seleccionados, cómo validarlo antes de pagar y dónde está la evidencia de cada fila.',
       intro:
-        'TED es la fuente europea principal. Qué indexa ahora EU Tenders AI, de dónde procede y cómo pueden validarlo los agentes antes de pagar. El índice actual cubre compradores TED de toda la UE. España (PLACSP) y las fuentes nacionales bajo umbral seleccionadas son opcionales y solo aparecen cuando esa ingesta está activada. Los recuentos se actualizan en cada ingesta: son hechos operativos, no proyecciones.',
+        '{coverage} Qué indexa ahora EU Tenders AI, de dónde procede y cómo pueden validarlo los agentes antes de pagar. Los recuentos se actualizan en cada ingesta: son hechos operativos, no proyecciones.',
       bullets: [
         '<strong>Registros actuales y rangos indexados</strong> se devuelven desde los metadatos en vivo de la fuente; no se hace ninguna afirmación fija de cobertura.',
         '<strong>TED</strong> (Tenders Electronic Daily) — fuente europea principal de anuncios de adjudicación, en vivo por defecto. La cosecha en vivo cubre compradores TED de toda la UE: <a href="/es/data/eu">página de datos TED</a>.',
         '<strong>PLACSP</strong> — fuente nacional española opcional (refs <code>2026/CONTRAT/…</code>) cuando la ingesta de PLACSP está activada: <a href="/es/data/spain">página de datos de España</a>.',
-        '<strong>Fuentes nacionales bajo umbral</strong> — indexadas solo cuando la ingesta nacional está activada, y solo para CPV 48 y 72: Alemania (oeffentlichevergabe.de), Francia (BOAMP), Países Bajos (TenderNed), Polonia (BZP), Letonia (IUB), Grecia (KHMDHS) y Portugal (BASE). Un anuncio que también aparece en TED se conserva una sola vez. Italia y el resto de portales nacionales de la UE: no indexados.',
+        '<strong>Fuentes nacionales bajo umbral</strong> — solo CPV 48 y 72, y solo cuando la ingesta nacional está activada y el índice en vivo tiene registros. Hay adaptadores para Alemania, Francia, Países Bajos, Polonia, Letonia, Grecia y Portugal. {coverage} Un anuncio que también aparece en TED se conserva una sola vez. Italia y el resto de portales nacionales de la UE: no indexados.',
       ],
       detail: `
 <h2>Contrato de procedencia</h2>
@@ -499,7 +499,7 @@ export const es: Locale = {
       metaTitle: 'Acerca del servicio',
       metaDescription:
         'EU Tenders AI ayuda a pymes europeas de software, IT y ciber a decidir dónde enfocar la contratación pública. Servicio independiente, no una institución de la UE.',
-      body: `<p>EU Tenders AI ayuda a las pymes europeas de software, IT y ciberseguridad a decidir qué contratos públicos preparar antes de que se reliciten. TED es la fuente europea principal. El índice en vivo cubre compradores TED de toda la UE y PLACSP en España. PLACSP es una fuente nacional española opcional cuando esa ingesta está activada.</p>
+      body: `<p>EU Tenders AI ayuda a las pymes europeas de software, IT y ciberseguridad a decidir qué contratos públicos preparar antes de que se reliciten. {coverage}</p>
 <p>EU Tenders AI es un servicio independiente y no está afiliado a la Unión Europea ni a sus instituciones.</p>
 <p>Preguntas: <a href="mailto:{email}">{email}</a>.</p>`,
     },
@@ -518,7 +518,7 @@ export const es: Locale = {
 <h2>Procedencia y «No consta»</h2>
 <p>Los sobres JSON de pago devuelven <code>meta.provenance</code> como <code>{ source, source_ref, url }</code>. Las tablas HTML muestran la misma tríada cuando existe. Cuando un campo faltaba en origen, EU Tenders AI escribe <strong>No consta</strong>: los nulos nunca se inventan como importes, compradores, titulares o fechas. Los patrones de URL de origen son <code>ted.europa.eu/udl?uri=TED:NOTICE:…</code> para TED y referencias PLACSP como <code>2026/CONTRAT/…</code> cuando la ingestión de España está activada. Las filas nacionales conservan la URL de origen almacenada cuando se conoce.</p>
 <h2>Honestidad de cobertura</h2>
-<p>Los recuentos de cobertura, los rangos de fechas indexados y la última ingestión correcta son hechos operativos del índice en vivo. TED cubre los anuncios por encima del umbral en toda la UE. La cobertura nacional bajo umbral se limita a España (PLACSP) y, cuando la ingesta nacional está activada, Alemania, Francia, Países Bajos, Polonia, Letonia, Grecia y Portugal. El resto de portales nacionales no están indexados. Esta página no inventa reivindicaciones de cobertura de todo el portal. Valida una muestra etiquetada con <a href="/v1/demo">GET /v1/demo</a> gratis antes de pagar; ver también <a href="/es/data">fuentes de datos</a> y <a href="/es/status">estado</a>.</p>`,
+<p>Los recuentos de cobertura, los rangos de fechas indexados y la última ingestión correcta son hechos operativos del índice en vivo. {coverage} Esta página no inventa reivindicaciones de cobertura de todo el portal. Valida una muestra etiquetada con <a href="/v1/demo">GET /v1/demo</a> gratis antes de pagar; ver también <a href="/es/data">fuentes de datos</a> y <a href="/es/status">estado</a>.</p>`,
     },
     security: {
       title: 'Seguridad',
@@ -533,7 +533,7 @@ export const es: Locale = {
         'Qué datos personales trata EU Tenders AI, cuánto tiempo se conservan los emails de demo y cómo pedir su supresión.',
       body: `
 <h2>Qué datos conserva EU Tenders AI</h2>
-<p>EU Tenders AI es un servicio de inteligencia de contratación pública nativo de agentes. Indexa datos públicos de TED y PLACSP y los expone vía REST y MCP. Los datos personales que tratamos se limitan a lo necesario para operar el servicio:</p>
+<p>EU Tenders AI es un servicio de inteligencia de contratación pública nativo de agentes. Indexa datos públicos de TED, PLACSP y de las fuentes nacionales bajo umbral activadas que tengan registros en vivo, y los expone vía REST y MCP. Los datos personales que tratamos se limitan a lo necesario para operar el servicio:</p>
 <ul>
   <li><strong>Solicitudes de demo</strong> — cuando solicitas una demo, almacenamos solo el email que nos facilitas, además del canal, la URL de origen y las marcas de tiempo del ciclo de vida.</li>
   <li><strong>Emails de compra o suscripción</strong> — cuando compras un pack de créditos o te suscribes con el checkout de Creem, almacenamos el email del checkout para crear tu clave de API y tu cuenta de facturación.</li>
@@ -553,9 +553,9 @@ export const es: Locale = {
       metaDescription: 'Condiciones de uso del índice de contratación pública, de los precios y de las claves de API.',
       body: `
 <h2>Servicio</h2>
-<p>EU Tenders AI ofrece inteligencia de contratación pública con evidencia: licitaciones de la UE (TED) y de España (PLACSP), compradores, proveedores y señales deterministas de renovación, consultables vía REST y MCP. Todos los valores proceden de fuentes públicas o de heurísticas deterministas sobre ellas; EU Tenders AI nunca inventa datos.</p>
+<p>EU Tenders AI ofrece inteligencia de contratación pública con evidencia: licitaciones TED de toda la UE por encima del umbral, más las fuentes nacionales bajo umbral que el índice en vivo realmente contiene, compradores, proveedores y señales deterministas de renovación, consultables vía REST y MCP. Todos los valores proceden de fuentes públicas o de heurísticas deterministas sobre ellas; EU Tenders AI nunca inventa datos.</p>
 <h2>Uso</h2>
-<p>Puedes usar el servicio para la evaluación profesional de oportunidades de contratación pública y para integrarlo en tus propias herramientas y agentes, con sujeción a estos términos y a los términos aplicables de las fuentes de origen (TED, PLACSP). No debes usar el servicio para infringir la ley, abusar o saturar la API, revender el índice en bruto como producto competidor ni eludir el pago.</p>
+<p>Puedes usar el servicio para la evaluación profesional de oportunidades de contratación pública y para integrarlo en tus propias herramientas y agentes, con sujeción a estos términos y a los términos aplicables de las fuentes de origen (TED, PLACSP y los portales nacionales citados en <a href="/es/data">datos</a>). No debes usar el servicio para infringir la ley, abusar o saturar la API, revender el índice en bruto como producto competidor ni eludir el pago.</p>
 <h2>Precios y pago</h2>
 <p>Los endpoints tienen precio por llamada; los precios completos se publican en <a href="/v1/pricing">/v1/pricing</a>. Pagas con packs de créditos prepagos comprados con tarjeta a través de Creem (<code>POST /v1/creem/checkout</code>) y consumes el saldo enviando <code>x-client-key</code>; las suscripciones también se pagan con Creem. Creem procesa los pagos como Merchant of Record; nunca vemos los datos de la tarjeta.</p>
 <p>Los precios de los planes de pago con tarjeta no incluyen IVA. Creem suma el 21 % en el checkout (39 € + IVA = 47,19 €).</p>
@@ -573,7 +573,7 @@ export const es: Locale = {
       title: 'Estado',
       metaTitle: 'Estado del índice de licitaciones',
       metaDescription:
-        'El estado del servicio y la frescura de TED y PLACSP son valores operativos. Esta página no declara un SLA.',
+        'El estado del servicio y la frescura de TED, PLACSP y las fuentes nacionales activadas son valores operativos. Esta página no declara un SLA.',
       body: '<p>El estado del servicio y la actualización de las fuentes son valores operativos, no garantías. Los recuentos, los rangos indexados y la última ingesta correcta salen del índice. Consulta los metadatos de la respuesta y contacta con nosotros para informar de una incidencia. Aquí no se declara ningún SLA de disponibilidad. Esta página no inventa cobertura.</p>',
     },
   },
@@ -605,7 +605,7 @@ export const es: Locale = {
   },
   jsonLd: {
     description:
-      'EU Tenders AI muestra a pymes europeas de software, IT y ciber qué contratos públicos se relicitan. TED es la fuente europea principal. El índice en vivo cubre compradores TED de toda la UE y España (PLACSP).',
+      'EU Tenders AI muestra a pymes europeas de software, IT y ciber qué contratos públicos se relicitan. Radar de renovaciones de software e IT (CPV 48 y 72). TED cubre la UE por encima del umbral. La cobertura bajo umbral sigue el índice en vivo.',
   },
   plans: {
     vat: 'Precios sin IVA. En el checkout se suma el 21 % (39 € + IVA = 47,19 €).',
@@ -712,7 +712,7 @@ export const es: Locale = {
     metaDescription:
       'Definiciones claras de CPV 48/72, regiones NUTS, acuerdos marco y tipos de señal de renovación de EU Tenders AI — con honestidad, sin inventar cobertura.',
     intro:
-      'Definiciones breves que profesionales y agentes reutilizan al leer filas de EU Tenders AI. Priman los términos de TED y PLACSP cuando difieren; EU Tenders AI nunca inventa valores ausentes.',
+      'Definiciones breves que profesionales y agentes reutilizan al leer filas de EU Tenders AI. Priman los términos de TED, PLACSP y de las fuentes nacionales cuando difieren; EU Tenders AI nunca inventa valores ausentes.',
     body: `
 <h2>CPV 48 — paquetes de software y sistemas de información</h2>
 <p>La división <strong>48</strong> del Vocabulario Común de Contratos Públicos cubre paquetes de software y sistemas de información. El foco pyme IT de EU Tenders AI suele filtrar adjudicaciones y renovaciones con prefijos CPV de esta familia cuando el anuncio de origen los informa. Si el CPV falta en origen, EU Tenders AI lo deja en null / <strong>No consta</strong>.</p>
@@ -742,11 +742,11 @@ export const es: Locale = {
       'Los portales públicos entierran el momento. Esta guía explica cómo EU Tenders AI ayuda a un profesional a decidir dónde enfocar la siguiente actividad de contratación — con señales deterministas de renovación y evidencia de origen.',
     body: `
 <h2>1. Empieza por la decisión, no por cada anuncio</h2>
-<p>El trabajo es elegir qué cuentas de software, IT o ciberseguridad merecen preparación antes de que se publique una nueva licitación. EU Tenders AI indexa anuncios de adjudicación TED por defecto y PLACSP cuando esa fuente está activada. No declara un porcentaje fijo de cobertura nacional ni inventa compradores, importes o fechas ausentes.</p>
+<p>El trabajo es elegir qué cuentas de software, IT o ciberseguridad merecen preparación antes de que se publique una nueva licitación. EU Tenders AI indexa anuncios de adjudicación TED por defecto, PLACSP cuando esa fuente está activada y fuentes nacionales bajo umbral cuando esa ingesta está activada y el índice en vivo tiene registros. No declara un porcentaje fijo de cobertura nacional ni inventa compradores, importes o fechas ausentes.</p>
 <h2>2. Detecta contratos que entran en ventana de renovación</h2>
 <p>Usa el <a href="/es/radar">Radar</a> o <code>GET /v1/renewals</code> para listar señales con ventana abierta. Cada señal lleva un tipo (<code>duration_expiry</code>, <code>framework_expiry</code> o <code>recurrence</code>), una etiqueta de confianza como fuerza de evidencia y un objeto basis. Las definiciones están en el <a href="/es/glossary">glosario</a> y la <a href="/es/methodology">metodología</a>.</p>
 <h2>3. Inspecciona al adjudicatario y el anuncio de origen</h2>
-<p>En cada candidato, lee quién tiene el contrato hoy, el importe publicado, la ventana y <code>meta.provenance</code> (<code>source</code>, <code>source_ref</code>, <code>url</code>). Prefiere citar la URL TED o PLACSP. Si un campo faltaba en origen, mantén <strong>No consta</strong>: no rellenes huecos para un argumentario comercial.</p>
+<p>En cada candidato, lee quién tiene el contrato hoy, el importe publicado, la ventana y <code>meta.provenance</code> (<code>source</code>, <code>source_ref</code>, <code>url</code>). Prefiere citar la URL del anuncio de origen. Si un campo faltaba en origen, mantén <strong>No consta</strong>: no rellenes huecos para un argumentario comercial.</p>
 <h2>4. Ordena el foco del equipo o del agente</h2>
 <p>Prioriza filas con ventana abierta, mayor confianza porque hay más tipos de evidencia, y CPV/zona alineados con tu oferta. Conecta los mismos sobres a agentes vía <a href="/es/use-cases">casos de uso</a> y la superficie de <a href="/es/developers">desarrolladores</a>. Comprobación gratuita de formas: <a href="/v1/demo">GET /v1/demo</a>.</p>
 <h2>5. Lo que esta guía se niega a afirmar</h2>

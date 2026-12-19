@@ -14,17 +14,17 @@ Human procurement and business-development professionals are the end beneficiari
 
 ## Product Purpose
 
-EU Tenders AI (package `licita-agent`, MCP id `licita`) is an agent-native public procurement intelligence product. It indexes TED as its primary EU source and, when enabled, PLACSP for Spain, exposing evidence-backed intelligence about tenders, buyers, suppliers, opportunities, and renewal signals through REST and MCP. Success means agents and integrators can discover, query, and pay for decision-ready procurement intelligence with clear provenance, honest confidence, and no fabricated data.
+EU Tenders AI (package `licita-agent`, MCP id `licita`) is an agent-native public procurement intelligence product. It indexes TED as its primary EU source above threshold and, when enabled, below-threshold national sources: PLACSP for Spain plus Germany, France, the Netherlands, Poland, Latvia, Greece and Portugal when those adapters have live records. Other EU national portals are not indexed. The product exposes evidence-backed intelligence about tenders, buyers, suppliers, opportunities, and renewal signals through REST and MCP. Success means agents and integrators can discover, query, and pay for decision-ready procurement intelligence with clear provenance, honest confidence, and no fabricated data.
 
 ## Positioning
 
-An agent-native, evidence-first layer over public procurement records: it converts notices and awards into decision-oriented intelligence (including deterministic renewal signals and topic research) with provenance (`source`, `source_ref`, upstream URL), explicit nulls, and auditable calculations. Positioned for EU-wide coverage with TED as the primary EU source and PLACSP optional; coverage figures must always reflect the live index rather than aspirational claims.
+An agent-native, evidence-first layer over public procurement records: it converts notices and awards into decision-oriented intelligence (including deterministic renewal signals and topic research) with provenance (`source`, `source_ref`, upstream URL), explicit nulls, and auditable calculations. Positioned as a renewal radar for software/IT (CPV 48 and 72): TED covers the EU above threshold; below-threshold coverage is Spain plus national sources that the live index actually holds. Coverage figures must always reflect the live index rather than aspirational claims.
 
 ## Operating Context
 
 - Agents discover the service through `/llms.txt`, `/openapi.json`, `/v1/pricing`, `/docs`, and the MCP server card, then use the REST API or streamable-HTTP MCP at `/mcp`.
 - Public UI and contracts are bilingual Spanish/English; the public brand is EU Tenders AI.
-- Production is a Node.js, TypeScript, Fastify, and PostgreSQL service deployed on a single VM with scheduled TED/PLACSP ingestion; the operator uses the dashboard and `/v1/stats` to monitor acquisition, usage, revenue, and data quality.
+- Production is a Node.js, TypeScript, Fastify, and PostgreSQL service deployed on a single VM with scheduled TED, PLACSP and enabled national ingestion; the operator uses the dashboard and `/v1/stats` to monitor acquisition, usage, revenue, and data quality.
 - Paid API calls use prepaid API credits bought by card through Creem; monthly plans are separate Creem subscriptions and do not include API credits.
 - Engineering conventions: Node.js 22+, TypeScript, ESM, Fastify, PostgreSQL, raw SQL, and Zod validation; migrations are additive and replay-safe.
 
@@ -33,7 +33,7 @@ An agent-native, evidence-first layer over public procurement records: it conver
 - Core intelligence covers tenders, awards, buyers, suppliers, company opportunities, buyer history, renewal signals, and topic research across REST and MCP.
 - Renewal signals are deterministic heuristics over historical awards and contract dates; confidence is evidence strength (`low` | `medium` | `high`), never a calibrated probability. Research is deterministic with no LLM.
 - Provenance is part of the contract: data rows expose `meta.provenance` with source and source reference (and upstream URL when known). Unknown source values stay `null` / Not reported; framework values are ceiling amounts, not actual spend.
-- TED is the primary source; PLACSP is optional behind configuration. Public discovery surfaces stay stable: `/llms.txt`, `/openapi.json`, `/v1/pricing`, `/docs`, `/mcp`, the MCP server card, use-case/data routes, and `/robots.txt`.
+- TED is the primary source above threshold; PLACSP and national below-threshold adapters are optional behind configuration. Public copy names a below-threshold country only when that ingest is on and the live index has records. Public discovery surfaces stay stable: `/llms.txt`, `/openapi.json`, `/v1/pricing`, `/docs`, `/mcp`, the MCP server card, use-case/data routes, and `/robots.txt`.
 - Demo leads are personal data: collect only what is necessary, validate and rate-limit public capture, keep operator metrics and lead views server-authorized, and keep payment proofs, wallet details, and secrets out of public logs and UI.
 - Production payment flow is credits-only via Creem prepaid packs; legacy x402/USDC and the dev faucet are not public production features.
 - Do not invent coverage, certifications, SLAs, testimonials, benchmarks, or procurement data.
