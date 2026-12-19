@@ -6,7 +6,11 @@ Agent-native procurement intelligence API for European software, IT and
 cybersecurity SMEs (CPV 72*/48*). TED (Tenders Electronic Daily) is the
 primary EU source. The live harvest indexes EU-wide TED award notices (all
 buyer countries) plus open TED contract notices with submission deadlines.
-PLACSP is an optional Spanish national source when enabled.
+Below-threshold national sources are PLACSP for Spain when enabled, plus
+national adapters for Germany, France, the Netherlands, Poland, Latvia,
+Greece and Portugal when national ingestion is enabled and the live index
+has records. Other EU national portals are not indexed. Live counts are on
+`/status` and in `GET /v1/demo` `source_metadata`.
 To search all Europe in one shot, omit `region` on `GET /v1/search` or MCP
 `search_tenders`; `region` filters place-of-performance NUTS, not buyer country.
 To prospect open tenders in the next 6 months, use `type=tender` with
@@ -192,7 +196,7 @@ Either trigger one harvest manually:
 npm run ingest -- --once                 # full window (INGEST_MONTHS), TED only
 npm run ingest -- --once --max-notices 25   # small slice
 npm run ingest -- --once --source placsp --max-notices 25   # PLACSP slice (needs PLACSP_ENABLED=true)
-npm run ingest -- --once --source all                       # TED + PLACSP
+npm run ingest -- --once --source all                       # TED + PLACSP + enabled national
 ```
 
 Or let the app do it: `INGEST_ON_BOOT=true` arms the daily scheduler, which
@@ -200,7 +204,7 @@ fires the first harvest at the next `INGEST_CRON_HOUR` (04:00 UTC by default)
 and re-harvests every 24h. It does **not** ingest at boot — the first harvest
 is a manual `--once` run (see DEPLOYMENT.md). A host `.env` with
 `INGEST_ON_BOOT=false` overrides the production compose default and leaves
-TED and PLACSP frozen. `SCHEDULED_GENERATION_EVENTS` does not start or stop
+TED, PLACSP and national sources frozen. `SCHEDULED_GENERATION_EVENTS` does not start or stop
 that harvest; it only gates the weekly digest. See DEPLOYMENT.md §4.
 
 ### Data sources
@@ -209,10 +213,11 @@ that harvest; it only gates the weekly digest. See DEPLOYMENT.md §4.
 |---|---|---|
 | TED Search API v3 | **live** (default) | EU-wide award notices (all buyer countries) + open `cn-standard` contract notices with deadlines, CPV 72*/48*, `INGEST_MONTHS` window |
 | PLACSP sindicación (CODICE 3.2 over ATOM) | **live behind flag** (`PLACSP_ENABLED=true`) | Licitaciones feed (sindicacion_643) + contratos menores feed (sindicacion_1143), paged via RFC 5005 `rel=next`. Award rows only from TenderResults with awarded/formalized result codes; NIFs only from `schemeName="NIF"` — nothing is fabricated. License: datos abiertos, reuse per [datos.gob.es/avisolegal](https://www.datos.gob.es/avisolegal). |
+| National below-threshold adapters | **live behind flag** (`NATIONAL_ENABLED=true`) | CPV 48 and 72 only, for Germany, France, the Netherlands, Poland, Latvia, Greece and Portugal. A country is named in the public offer only when that ingest is on and the live index has records. Other EU national portals are not indexed. Live counts are on `/status` and in `GET /v1/demo` `source_metadata`. |
 
-A German below-threshold evaluation is recorded in
-[`docs/german-below-threshold-source.md`](docs/german-below-threshold-source.md).
-That source is not indexed.
+See [`docs/eu-below-threshold-coverage.md`](docs/eu-below-threshold-coverage.md)
+for the national adapters and [`docs/german-below-threshold-source.md`](docs/german-below-threshold-source.md)
+for the earlier German evaluation.
 
 Ingestion is idempotent (upserts keyed by `(source_id, source_ref)`) and safe
 to kill/re-run. Verified live run against TED (2026-08-13, CPV 72*/48*, Spain,

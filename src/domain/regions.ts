@@ -1,6 +1,8 @@
-// Public signup geography options. Live coverage is EU-wide TED award notices
-// (all buyer countries) plus Spain (PLACSP); Spanish communities and other EU
-// member-state country codes are all valid radar choices.
+// Public signup geography options. Live coverage is a renewal radar for
+// software/IT (CPV 48 and 72): EU-wide TED notices above threshold, plus
+// below-threshold Spain (PLACSP) and national sources that currently have
+// records. Spanish communities and other EU member-state country codes are
+// all valid radar choices.
 
 export type SignupRegionGroup = 'spain' | 'eu';
 

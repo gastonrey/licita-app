@@ -12,6 +12,7 @@ import { openWindowSql, renewalHorizonIso, SIGNAL_ORDER_SQL, sortRenewalRows } f
 import { z } from 'zod';
 import { notifyLeadAck, notifyNewLead } from '../../obs/notify.js';
 import { DEMO_REGION_CODE_SET } from '../../domain/regions.js';
+import { DEMO_SOURCE_SQL, loadSourceMetadata } from '../../domain/coverage.js';
 
 /** Supported signup radar NUTS codes (Spanish communities + EU countries). */
 const optionalRegion = z.preprocess((value) => {
@@ -205,12 +206,7 @@ LIMIT 20
 
 export const DEMO_RENEWAL_SQL = demoRenewalSql();
 
-export const DEMO_SOURCE_SQL = `
-SELECT s.code AS source, COUNT(t.id)::int AS records,
-       MIN(t.publication_date) AS first_published, MAX(t.publication_date) AS last_published
-FROM sources s LEFT JOIN tenders t ON t.source_id = s.id
-GROUP BY s.code ORDER BY s.code
-`;
+export { DEMO_SOURCE_SQL };
 
 /** The priced (non-free) endpoints, merged with config overrides, sorted. Pure. */
 export function pricedEndpoints(
@@ -229,22 +225,13 @@ export async function demoData(
   db: Db,
   overrides: Record<string, string>,
   placspEnabled = false,
+  nationalEnabled = false,
 ): Promise<Record<string, unknown>> {
-  const [t, r, sources, ingest] = await Promise.all([
+  const [t, r, sourceMetadata] = await Promise.all([
     db.query(DEMO_TENDER_SQL),
     db.query(demoRenewalSql()),
-    db.query(DEMO_SOURCE_SQL),
-    db.query(
-      `SELECT source, MAX(finished_at) AS last_ingestion
-       FROM ingest_runs WHERE ok = true GROUP BY source`,
-    ).catch(() => ({ rows: [] as Array<Record<string, unknown>> })),
+    loadSourceMetadata(db, { placspEnabled, nationalEnabled }).catch(() => []),
   ]);
-  const lastIngest = new Map(
-    (ingest.rows as Array<{ source: string; last_ingestion: unknown }>).map((row) => [
-      String(row.source),
-      row.last_ingestion ? new Date(String(row.last_ingestion)).toISOString() : null,
-    ]),
-  );
   const tender = t.rows[0];
   const renewal = sortRenewalRows(r.rows as Array<Record<string, unknown>>)[0];
   return {
@@ -299,19 +286,18 @@ export async function demoData(
           ),
         }
       : null,
-    source_metadata: sources.rows.map((row) => ({
-      source: String(row.source), enabled: row.source === 'placsp' ? placspEnabled : row.source === 'ted',
-      records: row.source === 'placsp' && !placspEnabled ? null : Number(row.records),
-      indexed_from: row.source === 'placsp' && !placspEnabled ? null : dateStr(row.first_published),
-      indexed_to: row.source === 'placsp' && !placspEnabled ? null : dateStr(row.last_published),
-      last_ingestion: lastIngest.get(String(row.source)) ?? null,
-    })),
+    source_metadata: sourceMetadata,
   };
 }
 
 export function demoHandler(ctx: RouteCtx) {
   return async (req: FastifyRequest, reply: FastifyReply) => {
-    const data = await demoData(ctx.db, priceOverrides(ctx.config), ctx.config.placsp.enabled);
+    const data = await demoData(
+      ctx.db,
+      priceOverrides(ctx.config),
+      ctx.config.placsp.enabled,
+      ctx.config.national.enabled,
+    );
     const provenance: Provenance[] = [];
     const t = data.tender as { source?: string; source_ref?: string | null } | null;
     const r = data.renewal as { source?: string; source_ref?: string | null } | null;

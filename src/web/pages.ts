@@ -17,9 +17,12 @@ import { homeScript, radarScript, signupScript } from './preview-script.js';
 import { OG_PNG } from './og-image.js';
 import type { Db } from '../db/client.js';
 import { radarPreviewData } from '../api/routes/radar.js';
-import { DEMO_SOURCE_SQL } from '../api/routes/demo.js';
-import { isNationalSource } from '../ingest/national/sources.js';
-import { dateStr } from '../api/routes/common.js';
+import {
+  coverageFlags,
+  coverageOfferSentence,
+  loadSourceMetadata,
+  recordsCell,
+} from '../domain/coverage.js';
 import { contractAmount } from '../domain/amounts.js';
 import { LOGO_PNG } from './logo-image.js';
 import {
@@ -364,10 +367,10 @@ const HISTORICAL_TED = {
  * Citation-friendly static empty state for crawlers / noscript. Never paints a
  * fabricated "No consta" data row — that looked like a broken live sample.
  */
-function ssrEvidenceSample(locale: LocaleCode, placspEnabled: boolean): string {
+function ssrEvidenceSample(locale: LocaleCode, coverage: string): string {
   const l = locale;
   return `<div class="ssr-evidence citation-sample empty-state-rich" data-live="empty">
-${renewalEmptyState(l, placspEnabled)}
+${renewalEmptyState(l, coverage)}
 </div>`;
 }
 
@@ -421,25 +424,33 @@ function ssrLiveSample(locale: LocaleCode, rows: Array<Record<string, unknown>>)
 </div>`;
 }
 
-async function homeSampleHtml(locale: LocaleCode, placspEnabled: boolean, db?: Db): Promise<string> {
+async function liveOffer(config: AppConfig, locale: LocaleCode, db?: Db): Promise<string> {
+  if (!db) return coverageOfferSentence(null, locale);
+  try {
+    return coverageOfferSentence(await loadSourceMetadata(db, coverageFlags(config)), locale);
+  } catch {
+    return coverageOfferSentence(null, locale);
+  }
+}
+
+async function homeSampleHtml(locale: LocaleCode, coverage: string, db?: Db): Promise<string> {
   if (!db) return ssrLoadingSample(locale);
   try {
     const data = await radarPreviewData(db, { window_months: 12 });
     const rows = (data.renewals as { rows: Array<Record<string, unknown>> }).rows;
-    if (rows.length === 0) return ssrEvidenceSample(locale, placspEnabled);
+    if (rows.length === 0) return ssrEvidenceSample(locale, coverage);
     return ssrLiveSample(locale, rows);
   } catch {
     return ssrLoadingSample(locale);
   }
 }
 
-function renewalEmptyState(locale: LocaleCode, placspEnabled: boolean): string {
+function renewalEmptyState(locale: LocaleCode, coverage: string): string {
   const l = locale;
-  const placsp = placspEnabled ? t(l, 'home.trustStrip.es.labelActive') : t(l, 'home.trustStrip.es.labelSoon');
   const h = (key: string) => t(l, `home.renewalTable.headers.${key}`);
   return `<p class="empty-note">${t(l, 'home.renewalTable.empty')}</p>
 <p class="ingestion-meta" data-live="empty"><span class="live-dot live-dot--neutral" aria-hidden="true"></span>${t(l, 'home.renewalTable.lastIngestionUnknown')}</p>
-<p class="coverage-line">${t(l, 'home.renewalTable.coverageLine', { placsp })}</p>
+<p class="coverage-line">${t(l, 'home.renewalTable.coverageLine', { coverage })}</p>
 <figure class="historical-example">
   <figcaption>${t(l, 'home.renewalTable.historicalLabel')}</figcaption>
   <table class="data-table stack historical-row">
@@ -467,13 +478,13 @@ function renewalEmptyState(locale: LocaleCode, placspEnabled: boolean): string {
 }
 
 // Homepage sample script is byte-identical on both locales (labels live in data-*).
-function renewalShell(locale: LocaleCode, id: string, placspEnabled: boolean, sampleHtml?: string): string {
+function renewalShell(locale: LocaleCode, id: string, coverage: string, sampleHtml?: string): string {
   const l = locale;
   const d = (key: string) => escapeAttr(t(l, key));
   return `<div id="${id}" class="table-slot" data-state="loading" aria-live="polite" aria-busy="true"
     data-loading="${d('home.renewalTable.loading')}"
     data-empty="${d('home.renewalTable.empty')}"
-    data-empty-html="${escapeAttr(renewalEmptyState(l, placspEnabled))}"
+    data-empty-html="${escapeAttr(renewalEmptyState(l, coverage))}"
     data-error="${d('home.renewalTable.error')}"
     data-retry="${d('home.renewalTable.retry')}"
     data-not-reported="${d('home.renewalTable.notReported')}"
@@ -615,6 +626,7 @@ ${chooser}
 
 function signupForm(
   locale: LocaleCode,
+  coverage: string,
   opts: {
     id: string;
     messageId: string;
@@ -683,7 +695,7 @@ ${regionOptions}
 <p id="${prefix}-region-error" class="field-error" hidden></p>
 </div>
 </div>
-<p class="field-hint">${t(l, 'home.signupExtra.regionNote')}</p>
+<p class="field-hint">${t(l, 'home.signupExtra.regionNote', { coverage })}</p>
 ${opts.plan ? `<input type="hidden" name="plan" value="${escapeAttr(opts.plan)}">` : '<input type="hidden" name="plan" value="">'}
 <input type="hidden" name="locale" value="${l}">
 <input type="hidden" name="interval" value="${opts.interval ?? 'monthly'}">
@@ -786,7 +798,7 @@ function heroHorizonSvg(locale: LocaleCode): string {
 </figure>`;
 }
 
-function homePage(config: AppConfig, locale: LocaleCode, demoStatus = false, sampleHtml?: string): string {
+function homePage(config: AppConfig, locale: LocaleCode, demoStatus = false, sampleHtml?: string, coverage = coverageOfferSentence(null, locale)): string {
   const l = locale;
   const path = href(l, '/');
   const vars = { email: CONTACT_EMAIL, year: String(new Date().getFullYear()) };
@@ -801,7 +813,7 @@ function homePage(config: AppConfig, locale: LocaleCode, demoStatus = false, sam
     },
     {
       question: t(l, 'home.faq.items.tedVsPlacsp.question'),
-      answer: t(l, 'home.faq.items.tedVsPlacsp.answer'),
+      answer: t(l, 'home.faq.items.tedVsPlacsp.answer', { coverage }),
     },
     {
       question: t(l, 'home.faq.items.confidenceHonesty.question'),
@@ -823,7 +835,7 @@ function homePage(config: AppConfig, locale: LocaleCode, demoStatus = false, sam
     .join('\n');
   const howTo = howToLd(
     t(l, 'home.workflow.title'),
-    t(l, 'home.workflow.intro'),
+    t(l, 'home.workflow.intro', { coverage }),
     [0, 1, 2].map((i) => ({
       name: t(l, `home.workflow.steps.${i}.title`),
       text: t(l, `home.workflow.steps.${i}.body`),
@@ -843,7 +855,7 @@ function homePage(config: AppConfig, locale: LocaleCode, demoStatus = false, sam
   <div class="landing-hero-inner">
     <div class="hero-copy">
       <h1 id="hero-heading">${t(l, 'home.heroTitle')}</h1>
-      <p class="hero-subtitle">${t(l, 'home.heroSubtitle')}</p>
+      <p class="hero-subtitle">${t(l, 'home.heroSubtitle', { coverage })}</p>
       <div class="hero-ctas">
         <a class="btn btn-lg btn-primary-arrow" href="${href(l, '/#alta')}"><span>${t(l, 'home.heroCtas.demo')}</span><span class="arrow" aria-hidden="true">→</span></a>
         <a class="btn btn-secondary btn-lg" href="${href(l, '/radar')}">${t(l, 'home.heroCtas.sample')}</a>
@@ -865,7 +877,7 @@ function homePage(config: AppConfig, locale: LocaleCode, demoStatus = false, sam
         <p>${t(l, 'home.renewalTable.methodologyDetails')}</p>
       </details>
     </div>
-    ${renewalShell(l, 'renewal-table', placspEnabled, sampleHtml)}
+    ${renewalShell(l, 'renewal-table', coverage, sampleHtml)}
     <p class="pricing-note">${t(l, 'home.renewalTable.sampleNote')} <a href="${href(l, '/radar')}">${t(l, 'home.renewalTable.openRadar')}</a></p>
   </div>
 </section>
@@ -874,7 +886,7 @@ function homePage(config: AppConfig, locale: LocaleCode, demoStatus = false, sam
   <div class="band-inner">
     <div class="band-head">
       <h2>${t(l, 'home.workflow.title')}</h2>
-      <p class="band-lead">${t(l, 'home.workflow.intro')}</p>
+      <p class="band-lead">${t(l, 'home.workflow.intro', { coverage })}</p>
     </div>
     <ol class="workflow-steps">
 ${workflowSteps}
@@ -918,7 +930,7 @@ ${workflowSteps}
     </div>
     <div class="coverage-inline">
       <h3>${t(l, 'home.coverage.title')}</h3>
-      <p class="muted">${t(l, 'home.coverage.body')}</p>
+      <p class="muted">${t(l, 'home.coverage.body', { coverage })}</p>
       <p class="muted coverage-links">${t(l, 'home.coverage.dataLinks')}</p>
     </div>
   </div>
@@ -946,12 +958,12 @@ ${workflowSteps}
       <noscript><p>${t(l, 'home.ctaDemo.noscript', vars)}</p></noscript>
     </div>
     <div class="cta-form-shell">
-      ${signupForm(l, { id: 'demo-request', messageId: 'demo-message', source: 'homepage' })}
+      ${signupForm(l, coverage, { id: 'demo-request', messageId: 'demo-message', source: 'homepage' })}
     </div>
   </div>
 </section>
 
-<section class="band band-canvas band-faq reveal">
+<section class="band band-canvas band-faq reveal" id="faq">
   <div class="band-inner split-faq">
     <div class="faq-head">
       <h2>${t(l, 'home.faq.title')}</h2>
@@ -999,7 +1011,7 @@ curl -s 'http://localhost:3000/v1/search?q=software&type=award' \\
 # 4. Check your prepaid balance at any time (free)
 curl -s 'http://localhost:3000/v1/billing' -H "x-client-key: lct_<your key>"`;
 
-function docsPage(config: AppConfig): string {
+function docsPage(config: AppConfig, coverage = coverageOfferSentence(null, 'en')): string {
   const radarNet = PUBLIC_PLAN_EUR.radarMonthly;
   const radarGross = (Math.round(radarNet * 121) / 100).toFixed(2);
   return page(
@@ -1099,7 +1111,7 @@ ${priceTable(config, 'en')}
 <p class="muted"><code>GET /v1/stats</code> additionally requires header
 <code>x-operator-key</code>. Common query params: <code>page</code>, <code>size</code> (≤100),
 <code>cpv</code> (prefix), <code>region</code> (NUTS place-of-performance), <code>from</code>/<code>to</code> (YYYY-MM-DD).</p>
-<p><strong>Live coverage</strong> — EU-wide TED award notices (all buyer countries), open TED contract notices with submission deadlines, plus PLACSP Spain when enabled, plus national below-threshold notices for Germany, France, the Netherlands, Poland, Latvia, Greece and Portugal when national ingestion is enabled. Other EU national portals are not indexed. Omit <code>region</code> (and buyer/company filters) to search all Europe in one shot. The <code>region</code> filter uses <code>place-of-performance</code> NUTS (execution location), not buyer country: a code like <code>DE</code> matches contracts executed in Germany.</p>
+<p><strong>Live coverage</strong> — ${coverage} TED award notices cover all buyer countries above threshold, plus open TED contract notices with submission deadlines. Live national counts are on <a href="/status">/status</a> and in <code>GET /v1/demo</code> <code>source_metadata</code>. Omit <code>region</code> (and buyer/company filters) to search all Europe in one shot. The <code>region</code> filter uses <code>place-of-performance</code> NUTS (execution location), not buyer country: a code like <code>DE</code> matches contracts executed in Germany.</p>
 <p><strong>Open-tender prospecting</strong> — <code>from</code>/<code>to</code> filter publication/award dates, <strong>not</strong> submission deadlines. To prospect open tenders in the next 6 months use <code>type=tender</code> with <code>deadline_from=YYYY-MM-DD</code> and <code>deadline_to=YYYY-MM-DD</code> (omit <code>region</code> for all Europe in one shot). Search rows include <code>deadline</code>, <code>notice_type</code> and <code>status</code> (<code>open</code>|<code>closed</code>). Example: <code>GET /v1/search?type=tender&amp;cpv=72&amp;deadline_from=2026-12-18&amp;deadline_to=2027-06-18</code>.</p>
 
 <h2>MCP</h2>
@@ -1207,7 +1219,7 @@ function creditPackCheckoutForm(locale: LocaleCode, config: AppConfig): string {
 </form>`;
 }
 
-function pricingPage(config: AppConfig, locale: LocaleCode, plan: '' | ChosenPlan = '', requestedInterval: CreemInterval = 'monthly'): string {
+function pricingPage(config: AppConfig, locale: LocaleCode, plan: '' | ChosenPlan = '', requestedInterval: CreemInterval = 'monthly', coverage = coverageOfferSentence(null, locale)): string {
   const l = locale;
   const vars = {
     creemPrice: (config.creem.priceCents / 100).toFixed(2),
@@ -1229,6 +1241,7 @@ function pricingPage(config: AppConfig, locale: LocaleCode, plan: '' | ChosenPla
     t(l, 'pricing.metaTitle'),
     `
 <h1>${t(l, 'pricing.title')}</h1>
+<p class="pricing-coverage">${coverage}</p>
 <p>${t(l, 'home.plansIntro.body')}</p>
 <h2 class="visually-hidden">${t(l, 'home.plansIntro.title')}</h2>
 ${planGrid(l, plan ? { plan, interval: billingIntervalFor(plan, requestedInterval) } : null)}
@@ -1246,7 +1259,7 @@ ${planGrid(l, plan ? { plan, interval: billingIntervalFor(plan, requestedInterva
 ${plan && planIsCheckout(config, plan, billingIntervalFor(plan, requestedInterval)) ? `<noscript><p>${t(l, 'plans.checkoutNoscript')}</p></noscript>` : ''}
 </div>
 <div class="cta-form-shell">
-${signupForm(l, {
+${signupForm(l, coverage, {
   id: 'plan-signup',
   messageId: 'plan-message',
   source: 'pricing',
@@ -1292,7 +1305,7 @@ ${signupScript()}`,
   );
 }
 
-function llmsTxt(config: AppConfig): string {
+function llmsTxt(config: AppConfig, coverage = coverageOfferSentence(null, 'en')): string {
   const lines = Object.entries(ENDPOINT_PRICES)
     .map(([endpoint, price]) => `- ${endpoint} — ${price === '0.00' ? 'free' : `$${price}/call`}`)
     .join('\n');
@@ -1302,10 +1315,10 @@ function llmsTxt(config: AppConfig): string {
 EU Tenders AI (machine id: licita) answers the questions an agent needs to act on EU public procurement: open tenders,
 recent awards, renewal/re-tender signals, company opportunities and active buyer activity. It sells decisions and
 intelligence, not raw data: every finding carries evidence, a confidence label (low|medium|high) and
-provenance (source + source_ref + upstream url). TED (Tenders Electronic Daily) is the primary EU source
-(live, default) with EU-wide award notices for all buyer countries and open contract notices (deadline>=today).
-PLACSP is the Spanish national source; production enables it, and /status reports whether it is active on this deployment.
-National below-threshold sources, when NATIONAL_ENABLED is on: Germany, France, Netherlands, Poland, Latvia, Greece and Portugal (CPV 48 and 72). Other EU national portals are not indexed. TED remains the EU-wide above-threshold source. To find tenders across all Europe in one shot, omit
+provenance (source + source_ref + upstream url). ${coverage}
+TED (Tenders Electronic Daily) is the primary EU source (live, default) with EU-wide award notices for all buyer countries and open contract notices (deadline>=today).
+PLACSP is the Spanish national source; /status reports whether it is active on this deployment.
+A below-threshold national country is part of the live offer only when that ingest is on and the source has records. Other EU national portals are not indexed. TED remains the EU-wide above-threshold source. Live counts for each enabled national source are on /status and in GET /v1/demo source_metadata. To find tenders across all Europe in one shot, omit
 region (and buyer/company filters) on search_tenders or GET /v1/search; region filters
 place-of-performance NUTS (execution location), not buyer country. For OPEN tenders, use type=tender
 with deadline_from/deadline_to (YYYY-MM-DD): from/to filter publication date, NOT the submission deadline.
@@ -1402,13 +1415,13 @@ ${lines}
 
 ## Limits
 - Rate limit: 60 requests/min per client; over limit → 429 with retry-after.
-- ToS / attribution: reuse the data per the upstream sources' terms (TED and PLACSP) and attribute
+- ToS / attribution: reuse the data per the upstream sources' terms (TED, PLACSP and enabled national portals) and attribute
   the source when republishing. See /docs.
 `;
 }
 
 /** Expanded citation/discovery index. Additive to /llms.txt — does not replace it. */
-function llmsFullTxt(config: AppConfig): string {
+function llmsFullTxt(config: AppConfig, coverage = coverageOfferSentence(null, 'en')): string {
   const base = absoluteUrl(config.baseUrl, '/');
   return `# EU Tenders AI — expanded discovery index (llms-full.txt)
 
@@ -1443,10 +1456,9 @@ answer engines. Prefer /llms.txt for payment, MCP tools, and response-envelope c
 - ${absoluteUrl(config.baseUrl, '/data/spain')} — PLACSP when enabled
 
 ## Coverage and all-Europe search
-- Live coverage is EU-wide TED award notices (all buyer countries), open TED contract notices
-  (deadline>=today), PLACSP Spain when enabled, and national below-threshold notices for
-  Germany, France, the Netherlands, Poland, Latvia, Greece and Portugal when national
-  ingestion is enabled. Other EU national portals are not indexed.
+- ${coverage}
+- Live counts, indexed ranges and last ingestion for TED, PLACSP and each enabled national
+  source are on /status and in GET /v1/demo source_metadata.
 - To find tenders across all Europe in one shot, omit region (and buyer/company filters) on
   search_tenders or GET /v1/search (e.g. cpv=72&type=tender in a single call).
 - To prospect OPEN tenders in the next 6 months, use type=tender with deadline_from and deadline_to
@@ -1464,7 +1476,7 @@ answer engines. Prefer /llms.txt for payment, MCP tools, and response-envelope c
 
 ## Honesty
 Nulls are never fabricated. Renewal confidence is evidence strength (low|medium|high), not a
-probability. Cite upstream TED/PLACSP URLs from meta.provenance when republishing.
+probability. Cite upstream TED, PLACSP or national URLs from meta.provenance when republishing.
 
 Site root: ${base}
 `;
@@ -1542,7 +1554,7 @@ const SERVER_CARD_TOOLS: Array<{
   {
     name: 'search_tenders',
     description:
-      'Search live EU-wide public-sector IT/software/cyber procurement (TED EU-wide award notices + open TED contract notices deadline>=today + PLACSP Spain when enabled + national below-threshold notices for DE/FR/NL/PL/LV/GR/PT when national ingestion is enabled): awards, tenders and contracts. Other EU national portals are not indexed. Omit region (and buyer/company filters) to search all Europe in one shot. Filters: q (full-text), cpv (prefix), buyer, company, region (NUTS place-of-performance, not buyer country), from/to (publication date, YYYY-MM-DD), deadline_from/deadline_to (submission deadline window, YYYY-MM-DD), type=award(default, closed awards)|tender|contract. To prospect OPEN tenders in the next 6 months use type="tender" with deadline_from=<today> and deadline_to=<+6 months>. Rows include deadline, notice_type and status (open|closed). Returns compact rows with ids for the other tools.',
+      'Search live EU-wide public-sector IT/software/cyber procurement (TED EU-wide award notices above threshold + open TED contract notices deadline>=today + PLACSP Spain when enabled + national below-threshold notices for DE/FR/NL/PL/LV/GR/PT when that ingest is enabled and the source has live records): awards, tenders and contracts. Other EU national portals are not indexed. Omit region (and buyer/company filters) to search all Europe in one shot. Filters: q (full-text), cpv (prefix), buyer, company, region (NUTS place-of-performance, not buyer country), from/to (publication date, YYYY-MM-DD), deadline_from/deadline_to (submission deadline window, YYYY-MM-DD), type=award(default, closed awards)|tender|contract. To prospect OPEN tenders in the next 6 months use type="tender" with deadline_from=<today> and deadline_to=<+6 months>. Rows include deadline, notice_type and status (open|closed). Returns compact rows with ids for the other tools.',
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     inputSchema: {
       type: 'object',
@@ -1817,13 +1829,17 @@ function useCasePage(config: AppConfig, locale: LocaleCode, slug: string): strin
   );
 }
 
-function dataPage(config: AppConfig, locale: LocaleCode, kind: 'overview' | 'spain' | 'eu'): string {
+function dataPage(config: AppConfig, locale: LocaleCode, kind: 'overview' | 'spain' | 'eu', coverage = coverageOfferSentence(null, locale)): string {
   const l = locale;
   const base = kind === 'overview' ? 'data.overview' : kind === 'spain' ? 'data.spain' : 'data.eu';
   const path = kind === 'overview' ? '/data' : kind === 'spain' ? '/data/spain' : '/data/eu';
   const localizedPath = href(l, path);
   const bulletCount = kind === 'overview' ? 4 : 3;
-  const bullets = Array.from({ length: bulletCount }, (_, i) => `<li>${t(l, `${base}.bullets.${i}`)}</li>`).join('\n');
+  const bullets = Array.from({ length: bulletCount }, (_, i) => {
+    const key = `${base}.bullets.${i}`;
+    const needsCoverage = kind === 'overview' && i === 3;
+    return `<li>${needsCoverage ? t(l, key, { coverage }) : t(l, key)}</li>`;
+  }).join('\n');
   const detail = t(l, `${base}.detail`);
   const crumbs =
     kind === 'overview'
@@ -1846,7 +1862,7 @@ function dataPage(config: AppConfig, locale: LocaleCode, kind: 'overview' | 'spa
     t(l, `${base}.metaTitle`),
     `
 <h1>${t(l, `${base}.h1`)}</h1>
-<p class="muted">${t(l, `${base}.intro`)}</p>
+<p class="muted">${kind === 'overview' ? t(l, `${base}.intro`, { coverage }) : t(l, `${base}.intro`)}</p>
 <ul>
 ${bullets}
 </ul>
@@ -1868,44 +1884,29 @@ async function statusFactsHtml(locale: LocaleCode, config: AppConfig, db?: Db): 
     return `<p>${locale === 'es' ? 'Los recuentos en vivo no están disponibles en este proceso porque no hay base de datos conectada.' : 'Live counts are not available in this process because no database is wired.'}</p>`;
   }
   try {
-    const sources = await db.query(DEMO_SOURCE_SQL);
-    const ingest = await db
-      .query(`SELECT source, MAX(finished_at) AS last_ingestion FROM ingest_runs WHERE ok = true GROUP BY source`)
-      .catch(() => ({ rows: [] as Array<Record<string, unknown>> }));
-    const last = new Map(
-      (ingest.rows as Array<{ source: string; last_ingestion: unknown }>).map((row) => [
-        String(row.source),
-        row.last_ingestion ? new Date(String(row.last_ingestion)).toISOString() : null,
-      ]),
-    );
-    const rows = (sources.rows as Array<Record<string, unknown>>)
+    const meta = await loadSourceMetadata(db, coverageFlags(config));
+    const nr = locale === 'es' ? 'No consta' : 'Not reported';
+    const labels =
+      locale === 'es'
+        ? { source: 'Fuente', state: 'Estado', records: 'Registros', from: 'Desde', to: 'Hasta', ingested: 'Última ingesta' }
+        : { source: 'Source', state: 'State', records: 'Records', from: 'From', to: 'To', ingested: 'Last ingestion' };
+    const rows = meta
       .map((row) => {
-        const code = String(row.source);
-        const enabled =
-          code === 'placsp'
-            ? config.placsp.enabled
-            : isNationalSource(code)
-              ? config.national.enabled
-              : true;
-        const records =
-          (code === 'placsp' && !config.placsp.enabled) ||
-          (isNationalSource(code) && !config.national.enabled)
-            ? null
-            : Number(row.records);
-        const from = dateStr(row.first_published);
-        const to = dateStr(row.last_published);
-        const ingested = last.get(code) ?? null;
-        const nr = locale === 'es' ? 'No consta' : 'Not reported';
         return `<tr>
-          <td>${escapeAttr(code.toUpperCase())}</td>
-          <td>${enabled ? (locale === 'es' ? 'activo' : 'active') : locale === 'es' ? 'inactivo' : 'inactive'}</td>
-          <td>${records === null ? nr : String(records)}</td>
-          <td>${escapeAttr(from ?? nr)}</td>
-          <td>${escapeAttr(to ?? nr)}</td>
-          <td>${escapeAttr(ingested ?? nr)}</td>
+          <td data-label="${escapeAttr(labels.source)}">${escapeAttr(row.source.toUpperCase())}</td>
+          <td data-label="${escapeAttr(labels.state)}">${row.enabled ? (locale === 'es' ? 'activo' : 'active') : locale === 'es' ? 'inactivo' : 'inactive'}</td>
+          <td data-label="${escapeAttr(labels.records)}">${escapeAttr(recordsCell(row.records, locale))}</td>
+          <td data-label="${escapeAttr(labels.from)}">${escapeAttr(row.indexed_from ?? nr)}</td>
+          <td data-label="${escapeAttr(labels.to)}">${escapeAttr(row.indexed_to ?? nr)}</td>
+          <td data-label="${escapeAttr(labels.ingested)}">${escapeAttr(row.last_ingestion ?? nr)}</td>
         </tr>`;
       })
       .join('');
+    const emptyNamed = meta.filter((row) => row.enabled && row.records === 0).map((row) => row.source.toUpperCase());
+    const emptyNote =
+      emptyNamed.length === 0
+        ? ''
+        : `<p>${locale === 'es' ? 'Sin registros en el índice en vivo' : 'No records in the live index'}: ${emptyNamed.join(', ')}.</p>`;
     return `<table class="data-table stack">
       <caption>${locale === 'es' ? 'Índice vivo' : 'Live index'}</caption>
       <thead><tr>
@@ -1918,20 +1919,25 @@ async function statusFactsHtml(locale: LocaleCode, config: AppConfig, db?: Db): 
       </tr></thead>
       <tbody>${rows}</tbody>
     </table>
+    ${emptyNote}
     <p>${locale === 'es' ? 'PLACSP está' : 'PLACSP is'} ${config.placsp.enabled ? (locale === 'es' ? 'activo en este despliegue' : 'active on this deployment') : locale === 'es' ? 'inactivo en este despliegue' : 'inactive on this deployment'}.</p>
-    <p>${locale === 'es' ? 'La ingesta nacional bajo umbral (Alemania, Francia, Países Bajos, Polonia, Letonia, Grecia, Portugal) está' : 'National below-threshold ingest (Germany, France, Netherlands, Poland, Latvia, Greece, Portugal) is'} ${config.national.enabled ? (locale === 'es' ? 'activa en este despliegue' : 'active on this deployment') : locale === 'es' ? 'inactiva en este despliegue' : 'inactive on this deployment'}. ${locale === 'es' ? 'El resto de portales nacionales de la UE no están indexados.' : 'Other EU national portals are not indexed.'}</p>`;
+    <p>${locale === 'es' ? 'La ingesta nacional bajo umbral está' : 'National below-threshold ingest is'} ${config.national.enabled ? (locale === 'es' ? 'activa en este despliegue' : 'active on this deployment') : locale === 'es' ? 'inactiva en este despliegue' : 'inactive on this deployment'}. ${locale === 'es' ? 'Cada fuente nacional activada aparece en la tabla con su recuento en vivo. El resto de portales nacionales de la UE no están indexados.' : 'Each enabled national source is listed in the table with its live count. Other EU national portals are not indexed.'}</p>`;
   } catch {
     return `<p>${locale === 'es' ? 'No se pudieron leer los recuentos del índice.' : 'Index counts could not be read.'}</p>`;
   }
 }
 
-function trustPage(config: AppConfig, locale: LocaleCode, slug: TrustPageSlug, extraHtml = ''): string {
+function trustPage(config: AppConfig, locale: LocaleCode, slug: TrustPageSlug, extraHtml = '', coverage = coverageOfferSentence(null, locale)): string {
   const l = locale;
   const path = href(l, `/${slug}`);
+  const needsCoverage = slug === 'about' || slug === 'methodology';
+  const body = needsCoverage
+    ? t(l, `trust.${slug}.body`, { email: CONTACT_EMAIL, coverage })
+    : t(l, `trust.${slug}.body`, { email: CONTACT_EMAIL });
   return page(
     l,
     t(l, `trust.${slug}.metaTitle`),
-    `\n<h1>${t(l, `trust.${slug}.title`)}</h1>${t(l, `trust.${slug}.body`, { email: CONTACT_EMAIL })}${extraHtml}<p><a href="${href(l, '/')}">${t(l, 'footer.backToLicita')}</a></p>`,
+    `\n<h1>${t(l, `trust.${slug}.title`)}</h1>${body}${extraHtml}<p><a href="${href(l, '/')}">${t(l, 'footer.backToLicita')}</a></p>`,
     {
       config,
       path,
@@ -1951,7 +1957,7 @@ function serverCard(config: AppConfig): Record<string, unknown> {
     schemaVersion: '2025-12-11',
     name: 'licita',
     description:
-      'EU Tenders AI — public procurement intelligence for AI agents: EU-wide TED award notices, open TED contract notices with deadlines, PLACSP Spain when enabled, and national below-threshold notices for Germany, France, the Netherlands, Poland, Latvia, Greece and Portugal when national ingestion is enabled. Other EU national portals are not indexed. Renewal signals, company opportunities and buyer activity. Omit region to search all Europe in one shot; use type=tender + deadline_from/deadline_to for open tenders. region filters place-of-performance NUTS, not buyer country. Pay per call from prepaid credits bought by card via Creem. Machine id: licita.',
+      'EU Tenders AI — public procurement intelligence for AI agents. Renewal radar for software/IT (CPV 48 and 72). TED covers the EU above threshold. Below-threshold national sources are PLACSP Spain plus enabled national adapters that currently have live records. Other EU national portals are not indexed. Renewal signals, company opportunities and buyer activity. Omit region to search all Europe in one shot; use type=tender + deadline_from/deadline_to for open tenders. region filters place-of-performance NUTS, not buyer country. Pay per call from prepaid credits bought by card via Creem. Machine id: licita.',
     url: absoluteUrl(config.apiBaseUrl ?? config.baseUrl, '/mcp'),
     transports: ['streamable-http'],
     tools: SERVER_CARD_TOOLS,
@@ -2125,7 +2131,7 @@ ${faqItems
   );
 }
 
-function radarPage(config: AppConfig, locale: LocaleCode): string {
+function radarPage(config: AppConfig, locale: LocaleCode, coverage = coverageOfferSentence(null, locale)): string {
   const l = locale;
   const d = (key: string) => escapeAttr(t(l, key));
   return page(
@@ -2205,7 +2211,7 @@ function radarPage(config: AppConfig, locale: LocaleCode): string {
 <p>${t(l, 'home.ctaDemo.body')}</p>
 </div>
 <div class="cta-form-shell">
-${signupForm(l, { id: 'radar-signup', messageId: 'radar-message', source: 'radar' })}
+${signupForm(l, coverage, { id: 'radar-signup', messageId: 'radar-message', source: 'radar' })}
 </div>
 </div>
 </section>
@@ -2232,12 +2238,14 @@ export function registerWeb(app: FastifyInstance, config: AppConfig, db?: Db): v
     return reply.redirect(`${target}${query}`, 301);
   };
 
-  app.get('/', async (req, reply) =>
-    reply.type('text/html; charset=utf-8').send(homePage(config, 'en', demoStatus(req), await homeSampleHtml('en', config.placsp.enabled, db))),
-  );
-  app.get('/es', async (req, reply) =>
-    reply.type('text/html; charset=utf-8').send(homePage(config, 'es', demoStatus(req), await homeSampleHtml('es', config.placsp.enabled, db))),
-  );
+  app.get('/', async (req, reply) => {
+    const coverage = await liveOffer(config, 'en', db);
+    return reply.type('text/html; charset=utf-8').send(homePage(config, 'en', demoStatus(req), await homeSampleHtml('en', coverage, db), coverage));
+  });
+  app.get('/es', async (req, reply) => {
+    const coverage = await liveOffer(config, 'es', db);
+    return reply.type('text/html; charset=utf-8').send(homePage(config, 'es', demoStatus(req), await homeSampleHtml('es', coverage, db), coverage));
+  });
   app.get('/es/', async (req, reply) => {
     const qIndex = (req.url ?? '').indexOf('?');
     const query = qIndex === -1 ? '' : (req.url ?? '').slice(qIndex);
@@ -2247,7 +2255,9 @@ export function registerWeb(app: FastifyInstance, config: AppConfig, db?: Db): v
     reply.header('Cache-Control', STATIC_ASSET_CACHE).type('text/css; charset=utf-8').send(HUMAN_CSS),
   );
   app.get('/favicon.ico', async (_req, reply) => reply.code(204).send());
-  app.get('/docs', async (_req, reply) => reply.type('text/html; charset=utf-8').send(docsPage(config)));
+  app.get('/docs', async (_req, reply) =>
+    reply.type('text/html; charset=utf-8').send(docsPage(config, await liveOffer(config, 'en', db))),
+  );
   app.get('/use-cases', async (_req, reply) =>
     reply.type('text/html; charset=utf-8').send(useCasesIndex(config, 'en')),
   );
@@ -2267,10 +2277,10 @@ export function registerWeb(app: FastifyInstance, config: AppConfig, db?: Db): v
     return reply.type('text/html; charset=utf-8').send(html);
   });
   app.get('/data', async (_req, reply) =>
-    reply.type('text/html; charset=utf-8').send(dataPage(config, 'en', 'overview')),
+    reply.type('text/html; charset=utf-8').send(dataPage(config, 'en', 'overview', await liveOffer(config, 'en', db))),
   );
   app.get('/es/data', async (_req, reply) =>
-    reply.type('text/html; charset=utf-8').send(dataPage(config, 'es', 'overview')),
+    reply.type('text/html; charset=utf-8').send(dataPage(config, 'es', 'overview', await liveOffer(config, 'es', db))),
   );
   app.get('/data/spain', async (_req, reply) => reply.type('text/html; charset=utf-8').send(dataPage(config, 'en', 'spain')));
   app.get('/es/data/spain', async (_req, reply) => reply.type('text/html; charset=utf-8').send(dataPage(config, 'es', 'spain')));
@@ -2279,17 +2289,19 @@ export function registerWeb(app: FastifyInstance, config: AppConfig, db?: Db): v
   for (const slug of TRUST_SLUGS) {
     app.get(`/${slug}`, async (_req, reply) => {
       const extra = slug === 'status' ? await statusFactsHtml('en', config, db) : '';
-      return reply.type('text/html; charset=utf-8').send(trustPage(config, 'en', slug, extra));
+      const coverage = await liveOffer(config, 'en', db);
+      return reply.type('text/html; charset=utf-8').send(trustPage(config, 'en', slug, extra, coverage));
     });
     app.get(`/es/${slug}`, async (_req, reply) => {
       const extra = slug === 'status' ? await statusFactsHtml('es', config, db) : '';
-      return reply.type('text/html; charset=utf-8').send(trustPage(config, 'es', slug, extra));
+      const coverage = await liveOffer(config, 'es', db);
+      return reply.type('text/html; charset=utf-8').send(trustPage(config, 'es', slug, extra, coverage));
     });
   }
-  app.get('/pricing', async (req, reply) => reply.type('text/html; charset=utf-8').send(pricingPage(config, 'en', chosenPlan(req), chosenInterval(req))));
-  app.get('/es/pricing', async (req, reply) => reply.type('text/html; charset=utf-8').send(pricingPage(config, 'es', chosenPlan(req), chosenInterval(req))));
-  app.get('/radar', async (_req, reply) => reply.type('text/html; charset=utf-8').send(radarPage(config, 'en')));
-  app.get('/es/radar', async (_req, reply) => reply.type('text/html; charset=utf-8').send(radarPage(config, 'es')));
+  app.get('/pricing', async (req, reply) => reply.type('text/html; charset=utf-8').send(pricingPage(config, 'en', chosenPlan(req), chosenInterval(req), await liveOffer(config, 'en', db))));
+  app.get('/es/pricing', async (req, reply) => reply.type('text/html; charset=utf-8').send(pricingPage(config, 'es', chosenPlan(req), chosenInterval(req), await liveOffer(config, 'es', db))));
+  app.get('/radar', async (_req, reply) => reply.type('text/html; charset=utf-8').send(radarPage(config, 'en', await liveOffer(config, 'en', db))));
+  app.get('/es/radar', async (_req, reply) => reply.type('text/html; charset=utf-8').send(radarPage(config, 'es', await liveOffer(config, 'es', db))));
   app.get('/developers', async (_req, reply) => reply.type('text/html; charset=utf-8').send(developersPage(config, 'en')));
   app.get('/es/developers', async (_req, reply) => reply.type('text/html; charset=utf-8').send(developersPage(config, 'es')));
   app.get('/en', redirectLegacyEn);
@@ -2307,9 +2319,9 @@ export function registerWeb(app: FastifyInstance, config: AppConfig, db?: Db): v
   app.get('/es/guides/prioritize-public-it-renewals', async (_req, reply) =>
     reply.type('text/html; charset=utf-8').send(guidePrioritizePage(config, 'es')),
   );
-  app.get('/llms.txt', async (_req, reply) => reply.type('text/plain; charset=utf-8').send(llmsTxt(config)));
+  app.get('/llms.txt', async (_req, reply) => reply.type('text/plain; charset=utf-8').send(llmsTxt(config, await liveOffer(config, 'en', db))));
   app.get('/llms-full.txt', async (_req, reply) =>
-    reply.type('text/plain; charset=utf-8').send(llmsFullTxt(config)),
+    reply.type('text/plain; charset=utf-8').send(llmsFullTxt(config, await liveOffer(config, 'en', db))),
   );
   app.get('/robots.txt', async (_req, reply) =>
     reply.type('text/plain; charset=utf-8').send(robotsTxt(config)),

@@ -29,12 +29,12 @@ export const en: Locale = {
   home: {
     title: 'Public software contracts before re-tender',
     metaDescription:
-      'Which public software, IT and cyber contracts will be re-tendered. TED is the primary EU source; the live index covers the whole EU plus Spain. Start free.',
+      'Renewal radar for software and IT (CPV 48 and 72). TED covers the EU above threshold. Below-threshold national coverage follows the live index. Start free.',
     heroEyebrow: 'European software, IT and cyber SMEs',
     heroEyebrowTag: 'Evidence, not a guess',
     heroTitle: 'Prepare for re\u2011tender before the notice is published',
     heroSubtitle:
-      'EU Tenders AI tells European software, IT and cyber SMEs which public contracts will be re-tendered, who holds them today and when to move. TED is the primary EU source. The live index covers the whole EU (TED) and Spain (PLACSP) for software and IT (CPV 48 and 72).',
+      'EU Tenders AI tells European software, IT and cyber SMEs which public contracts will be re-tendered, who holds them today and when to move. {coverage}',
     heroCtas: { demo: 'Start free', sample: 'See the radar (sample)' },
     heroCaption:
       'Weekly email radar in about two minutes. No card. The table is a real sample of the index, not an illustration.',
@@ -62,7 +62,7 @@ export const en: Locale = {
       emptyCta: 'Get the radar when signals appear for your CPV',
       lastIngestion: 'Last ingestion: {date}',
       lastIngestionUnknown: 'Last ingestion: Not reported',
-      coverageLine: 'Coverage: TED (EU) active · PLACSP {placsp}',
+      coverageLine: '{coverage}',
       historicalLabel: 'Labeled historical example (not a live signal)',
       historicalTitle: 'RETECH digital-twin acceleration programme (CPV 72000000)',
       historicalBuyer: 'Junta de Comunidades de Castilla-La Mancha',
@@ -96,7 +96,7 @@ export const en: Locale = {
     },
     evidencePromise: {
       title: 'Provenance: every alert cites its source and its calculation',
-      body: 'Each row names TED or PLACSP and the rule stored with the signal (end date, framework cap, or the gap between past awards). There is no generated text and no score we cannot show. Unknown dates stay Not reported. Where the source publishes a link, you can open the upstream notice.',
+      body: 'Each row names its source — TED, PLACSP or a national below-threshold portal — and the rule stored with the signal (end date, framework cap, or the gap between past awards). There is no generated text and no score we cannot show. Unknown dates stay Not reported. Where the source publishes a link, you can open the upstream notice.',
     },
     plansIntro: {
       title: 'Plans',
@@ -112,7 +112,7 @@ export const en: Locale = {
       regionAny: 'Any region or country in the EU',
       regionGroupSpain: 'Spain — regions',
       regionGroupEu: 'Rest of the EU — countries',
-      regionNote: 'The live index covers the whole EU (TED) and Spain (PLACSP). Choose a region or country for your radar.',
+      regionNote: '{coverage} Choose a region or country for your radar.',
       successOutside: 'Done. We saved {email} for the weekly radar (CPV {cpv}, {region}). Next expected send: {date}.',
       pending: 'Saving your email…',
       error: 'Check the email and try again.',
@@ -208,7 +208,7 @@ export const en: Locale = {
     },
     coverage: {
       title: 'Coverage & methodology',
-      body: 'TED is the primary EU source. Coverage is strongest in the indexed IT, software and cyber vertical, and the live index covers EU-wide TED buyers plus Spain (PLACSP). See <a href="/data">source scope and methodology</a> for enabled sources, date ranges and last successful ingestion. Every finding carries a source reference and upstream link where known.',
+      body: '{coverage} See <a href="/data">source scope and methodology</a> for enabled sources, date ranges and last successful ingestion. Every finding carries a source reference and upstream link where known.',
       dataLinks:
         '<a href="/data/spain">Spain (PLACSP)</a> · <a href="/data/eu">EU (TED)</a> · <a href="/data">Data overview</a> · <a href="/glossary">Glossary</a> · <a href="/guides/prioritize-public-it-renewals">How to prioritize IT renewals</a>',
     },
@@ -230,9 +230,9 @@ export const en: Locale = {
             'A deterministic heuristic over historical awards and contract dates (duration end, framework ceiling, or buyer award cadence). It is an evidence-backed window to prepare — not an official tender publication date.',
         },
         tedVsPlacsp: {
-          question: 'What is TED vs PLACSP?',
+          question: 'What sources does the renewal radar use?',
           answer:
-            '<strong>TED</strong> (Tenders Electronic Daily) is the primary EU award-notice source. EU Tenders AI indexes it by default with EU-wide coverage. <strong>PLACSP</strong> is the Spanish national source. Production enables PLACSP ingest; the code default remains off until that flag is set. Live counts and whether PLACSP is active on this deployment are on <a href="/status">status</a>. Each row names its source and links upstream when the notice URL is known.',
+            '{coverage} Live counts, indexed ranges and last ingestion are on <a href="/status">status</a>. Each row names its source and links upstream when the notice URL is known.',
         },
         confidenceHonesty: {
           question: 'Is confidence a probability?',
@@ -281,7 +281,7 @@ export const en: Locale = {
       kicker: 'Decision workflow',
       title: 'From signal to bid in three steps',
       intro:
-        'Skip raw portal noise. EU Tenders AI narrows public IT contracts down to the accounts worth preparing today. TED is the primary EU source; the live index covers EU-wide TED buyers plus Spain (PLACSP).',
+        'Skip raw portal noise. EU Tenders AI narrows public IT contracts down to the accounts worth preparing today. {coverage}',
       steps: [
         {
           num: '01',
@@ -291,7 +291,7 @@ export const en: Locale = {
         {
           num: '02',
           title: 'Inspect incumbent, value, and exact rule',
-          body: 'Review who holds the contract today, the reported amount, the open window, and the upstream TED or PLACSP notice behind every row.',
+          body: 'Review who holds the contract today, the reported amount, the open window, and the upstream notice behind every row.',
         },
         {
           num: '03',
@@ -385,12 +385,12 @@ export const en: Locale = {
       metaDescription:
         "What EU Tenders AI indexes from TED, PLACSP and selected national portals, how to validate it before paying, and where each row's provenance sits.",
       intro:
-        'TED is the primary EU source. What EU Tenders AI currently indexes, where it comes from, and how agents can validate it before paying. The live index covers EU-wide TED buyers. Spain (PLACSP) and selected national below-threshold sources are optional and appear only when that ingest is enabled. Counts are updated on ingestion — they are operational facts, not projections.',
+        '{coverage} What EU Tenders AI currently indexes, where it comes from, and how agents can validate it before paying. Counts are updated on ingestion — they are operational facts, not projections.',
       bullets: [
         '<strong>Current records and indexed ranges</strong> are returned from live source metadata; no fixed coverage claim is made.',
         '<strong>TED</strong> (Tenders Electronic Daily) — the primary EU award-notice source, live by default. The live harvest covers TED buyers EU-wide: <a href="/data/eu">TED data page</a>.',
         '<strong>PLACSP</strong> — optional Spanish national source (<code>2026/CONTRAT/…</code> refs) when PLACSP ingestion is enabled: <a href="/data/spain">Spain data page</a>.',
-        '<strong>National below-threshold sources</strong> — indexed only when national ingestion is enabled, and only for CPV 48 and 72: Germany (oeffentlichevergabe.de), France (BOAMP), Netherlands (TenderNed), Poland (BZP), Latvia (IUB), Greece (KHMDHS) and Portugal (BASE). A notice that also appears on TED is kept once. Italy and the other EU national portals are not indexed.',
+        '<strong>National below-threshold sources</strong> — CPV 48 and 72 only, and only when national ingestion is enabled and the live index has records. Adapters exist for Germany, France, the Netherlands, Poland, Latvia, Greece and Portugal. {coverage} A notice that also appears on TED is kept once. Italy and the other EU national portals are not indexed.',
       ],
       detail: `
 <h2>Provenance contract</h2>
@@ -495,7 +495,7 @@ export const en: Locale = {
       metaTitle: 'About this service',
       metaDescription:
         'EU Tenders AI helps European software, IT and cyber SMEs decide where to focus public procurement. Independent service, not an EU institution.',
-      body: `<p>EU Tenders AI helps European software, IT and cybersecurity SMEs decide which public contracts to prepare for before they are re-tendered. TED is the primary EU source. The live index covers TED buyers EU-wide and PLACSP in Spain. PLACSP is an optional Spanish national source when that ingest is enabled.</p>
+      body: `<p>EU Tenders AI helps European software, IT and cybersecurity SMEs decide which public contracts to prepare for before they are re-tendered. {coverage}</p>
 <p>EU Tenders AI is an independent service and is not affiliated with the European Union or its institutions.</p>
 <p>Questions: <a href="mailto:{email}">{email}</a>.</p>`,
     },
@@ -514,7 +514,7 @@ export const en: Locale = {
 <h2>Provenance and “Not reported”</h2>
 <p>Paid JSON envelopes return <code>meta.provenance</code> as <code>{ source, source_ref, url }</code>. HTML tables show the same triad when present. When a field was absent upstream, EU Tenders AI writes <strong>Not reported</strong> — nulls are never fabricated into amounts, buyers, holders, or dates. Upstream URL patterns look like <code>ted.europa.eu/udl?uri=TED:NOTICE:…</code> for TED and PLACSP publication refs such as <code>2026/CONTRAT/…</code> when Spain ingestion is enabled. National rows keep the stored upstream URL when known.</p>
 <h2>Coverage honesty</h2>
-<p>Coverage counts, indexed date ranges, and last successful ingestion are operational facts from the live index. TED covers EU-wide above-threshold notices. Below-threshold national coverage is limited to Spain (PLACSP) and, when national ingestion is enabled, Germany, France, the Netherlands, Poland, Latvia, Greece and Portugal. Other member-state national portals are not indexed. This page does not invent portal-wide coverage claims. Validate a labeled sample with free <a href="/v1/demo">GET /v1/demo</a> before paying; see also <a href="/data">data sources</a> and <a href="/status">status</a>.</p>`,
+<p>Coverage counts, indexed date ranges, and last successful ingestion are operational facts from the live index. {coverage} This page does not invent portal-wide coverage claims. Validate a labeled sample with free <a href="/v1/demo">GET /v1/demo</a> before paying; see also <a href="/data">data sources</a> and <a href="/status">status</a>.</p>`,
     },
     security: {
       title: 'Security',
@@ -528,7 +528,7 @@ export const en: Locale = {
       metaDescription: 'What personal data EU Tenders AI processes, how long demo emails are kept, and how to ask for deletion.',
       body: `
 <h2>What data EU Tenders AI holds</h2>
-<p>EU Tenders AI is an agent-native public procurement intelligence service. It indexes public data from TED and PLACSP and exposes it through REST and MCP. The personal data we process is limited to what is needed to operate the service:</p>
+<p>EU Tenders AI is an agent-native public procurement intelligence service. It indexes public data from TED, PLACSP and enabled national below-threshold sources that have live records, and exposes it through REST and MCP. The personal data we process is limited to what is needed to operate the service:</p>
 <ul>
   <li><strong>Demo requests</strong> — when you request a demo, we store only the email address you provide, plus the channel, the source URL and lifecycle timestamps.</li>
   <li><strong>Purchase or subscription emails</strong> — when you buy a credit pack or subscribe via Creem checkout, we store the checkout email to set up your API key and billing account.</li>
@@ -548,9 +548,9 @@ export const en: Locale = {
       metaDescription: 'Terms for using the public procurement index, the prices and the API keys.',
       body: `
 <h2>Service</h2>
-<p>EU Tenders AI provides evidence-backed public procurement intelligence: EU (TED) and Spain (PLACSP) tenders, buyers, suppliers and deterministic renewal signals, queryable over REST and MCP. All values come from public sources or deterministic heuristics over them; EU Tenders AI never fabricates data.</p>
+<p>EU Tenders AI provides evidence-backed public procurement intelligence: TED tenders across the EU above threshold, plus below-threshold national sources that the live index actually holds, buyers, suppliers and deterministic renewal signals, queryable over REST and MCP. All values come from public sources or deterministic heuristics over them; EU Tenders AI never fabricates data.</p>
 <h2>Use</h2>
-<p>You may use the service for professional evaluation of public procurement opportunities and for integration into your own tools and agents, subject to these terms and to the applicable terms of the upstream sources (TED, PLACSP). You must not use the service to violate law, to abuse or overload the API, to resell the raw index as a competing product, or to circumvent payment.</p>
+<p>You may use the service for professional evaluation of public procurement opportunities and for integration into your own tools and agents, subject to these terms and to the applicable terms of the upstream sources (TED, PLACSP and the national portals named on <a href="/data">data</a>). You must not use the service to violate law, to abuse or overload the API, to resell the raw index as a competing product, or to circumvent payment.</p>
 <h2>Pricing and payment</h2>
 <p>Endpoints are priced per call; full prices are published at <a href="/v1/pricing">/v1/pricing</a>. You buy prepaid credit packs by card through Creem (<code>POST /v1/creem/checkout</code>) and consume the balance by sending <code>x-client-key</code>; subscriptions are also paid through Creem. Creem processes payments as Merchant of Record; we never see card details.</p>
 <p>Paid plan prices charged by card exclude VAT. Creem adds 21% at checkout (€39 + VAT = €47.19).</p>
@@ -567,7 +567,7 @@ export const en: Locale = {
     status: {
       title: 'Status',
       metaTitle: 'Procurement index status',
-      metaDescription: 'Service status and source freshness are operational values. This page claims no uptime SLA.',
+      metaDescription: 'Service status and source freshness are operational values. Live counts cover TED, PLACSP and enabled national sources. This page claims no uptime SLA.',
       body: '<p>Service status and source freshness are operational values, not guarantees. Live record counts, indexed date ranges and last successful ingestion come from the index. Check the response metadata and contact us to report an issue. No uptime SLA is claimed here. This page does not invent coverage.</p>',
     },
   },
@@ -599,7 +599,7 @@ export const en: Locale = {
   },
   jsonLd: {
     description:
-      'EU Tenders AI shows European software, IT and cyber SMEs which public contracts will be re-tendered. TED is the primary EU source. The live index covers TED buyers EU-wide and Spain (PLACSP).',
+      'EU Tenders AI shows European software, IT and cyber SMEs which public contracts will be re-tendered. Renewal radar for software and IT (CPV 48 and 72). TED covers the EU above threshold. Below-threshold coverage follows the live index.',
   },
   plans: {
     vat: 'Prices exclude VAT. Checkout adds 21% (€39 + VAT = €47.19).',
@@ -706,7 +706,7 @@ export const en: Locale = {
     metaDescription:
       'Plain definitions of CPV 48/72, NUTS regions, framework agreements, and EU Tenders AI renewal signal types — with honesty notes, not coverage claims.',
     intro:
-      'Short definitions professionals and agents reuse when reading EU Tenders AI rows. Upstream TED and PLACSP terms win when they differ; EU Tenders AI never invents missing values.',
+      'Short definitions professionals and agents reuse when reading EU Tenders AI rows. Upstream TED, PLACSP and national-source terms win when they differ; EU Tenders AI never invents missing values.',
     body: `
 <h2>CPV 48 — software package and information systems</h2>
 <p>Common Procurement Vocabulary division <strong>48</strong> covers software packages and information systems. EU Tenders AI’s IT SME focus often filters award and renewal views with CPV prefixes in this family when the source notice reports them. If CPV is absent upstream, EU Tenders AI keeps it null / <strong>Not reported</strong>.</p>
@@ -736,11 +736,11 @@ export const en: Locale = {
       'Public portals bury timing. This guide explains how EU Tenders AI helps a professional decide where to focus procurement activity next — using deterministic renewal signals and upstream evidence.',
     body: `
 <h2>1. Start from the decision, not from every notice</h2>
-<p>The job is to choose which software, IT, or cybersecurity accounts deserve preparation before a re-tender is published. EU Tenders AI indexes TED award notices by default and PLACSP when that source is enabled. It does not claim a fixed national coverage percentage or invent missing buyers, amounts, or dates.</p>
+<p>The job is to choose which software, IT, or cybersecurity accounts deserve preparation before a re-tender is published. EU Tenders AI indexes TED award notices by default, PLACSP when that source is enabled, and national below-threshold sources when that ingest is enabled and the live index has records. It does not claim a fixed national coverage percentage or invent missing buyers, amounts, or dates.</p>
 <h2>2. Spot contracts entering a renewal window</h2>
 <p>Use <a href="/radar">Radar</a> or <code>GET /v1/renewals</code> to list signals with an open window. Each signal carries a type (<code>duration_expiry</code>, <code>framework_expiry</code>, or <code>recurrence</code>), a confidence label as evidence strength, and a basis object. Definitions live in the <a href="/glossary">glossary</a> and <a href="/methodology">methodology</a>.</p>
 <h2>3. Inspect the incumbent and the upstream notice</h2>
-<p>For each candidate, read who holds the contract today, the reported value, the window, and <code>meta.provenance</code> (<code>source</code>, <code>source_ref</code>, <code>url</code>). Prefer quoting the TED or PLACSP URL. When a field was absent upstream, keep <strong>Not reported</strong> — do not fill gaps for a pitch deck.</p>
+<p>For each candidate, read who holds the contract today, the reported value, the window, and <code>meta.provenance</code> (<code>source</code>, <code>source_ref</code>, <code>url</code>). Prefer quoting the upstream notice URL. When a field was absent upstream, keep <strong>Not reported</strong> — do not fill gaps for a pitch deck.</p>
 <h2>4. Rank focus for the team or the agent</h2>
 <p>Prioritize rows where the window is open, confidence is higher because more evidence types support the signal, and the CPV/region match your offer. Wire the same envelopes into agents via <a href="/use-cases">use cases</a> and the <a href="/developers">developers</a> surface. Free shape checks: <a href="/v1/demo">GET /v1/demo</a>.</p>
 <h2>5. What this guide refuses to claim</h2>

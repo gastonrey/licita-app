@@ -206,7 +206,8 @@ describe('human homepage (English at /, Spanish at /es)', () => {
     expect(teamOff.body).toContain('Rest of the EU — countries');
     expect(teamOff.body).toContain('value="DE"');
     expect(teamOff.body).toContain('Germany');
-    expect(teamOff.body).toContain('The live index covers the whole EU (TED) and Spain (PLACSP)');
+    expect(teamOff.body).toContain('Renewal radar for software and IT (CPV 48 and 72)');
+    expect(teamOff.body).toContain('TED covers EU-wide notices above threshold');
 
     const creemOff = await page('/es/pricing?plan=pro&interval=monthly', {
       creem: { enabled: false, apiKey: '', webhookSecret: '', productId: '', priceCents: 2900, plans },

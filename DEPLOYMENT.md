@@ -190,7 +190,7 @@ npm run backfill-identity
 ```
 
 After 4a/4b the data is live and the scheduler handles everything from the
-next 04:00 UTC onward (TED + PLACSP, idempotent upserts) **only if the app
+next 04:00 UTC onward (TED + PLACSP + enabled national sources, idempotent upserts) **only if the app
 process has `INGEST_ON_BOOT=true`**. `docker-compose.prod.yml` defaults that
 to `true`, plus `PLACSP_ENABLED=true`, `PLACSP_SCHEDULE=true`,
 `NATIONAL_ENABLED=true` and `NATIONAL_SCHEDULE=true`, but a host
@@ -275,7 +275,7 @@ Operational rules:
 
 ## 6. Daily operations
 
-1. **Nothing to do** — the scheduler ingests TED + PLACSP daily at
+1. **Nothing to do** — the scheduler ingests TED + PLACSP + enabled national sources daily at
    `INGEST_CRON_HOUR` (04:00 UTC) and recomputes forecast signals.
 2. **Health.** `curl https://api.yourdomain.com/health` →
    `{"status":"ok","db":"up"}`. A `503`/`degraded` means the app cannot reach
