@@ -208,11 +208,53 @@ describe('ROI, use cases, consent, pixels and calendar CTA', () => {
     const off = await web('/radar');
     expect(off.body).not.toContain('15-minute');
     expect(off.body).not.toContain('data-calendar-url');
-    const on = await web('/radar', {
-      config: makeTestConfig({ calendarBookingUrl: 'https://cal.example/eu-tenders' }),
+    const offHome = await web('/');
+    expect(offHome.body).not.toContain('15-minute');
+    expect(offHome.body).not.toContain('data-calendar-url');
+    const config = makeTestConfig({ calendarBookingUrl: 'https://cal.example/eu-tenders' });
+    for (const url of ['/radar', '/', '/pricing']) {
+      const on = await web(url, { config });
+      expect(on.body, url).toContain('data-calendar-url="https://cal.example/eu-tenders"');
+      expect(on.body, url).toMatch(/15-minute|15 minutos/);
+    }
+  });
+
+  it('rejects a non-https CALENDAR_BOOKING_URL instead of rendering it', async () => {
+    const res = await web('/', {
+      config: makeTestConfig({ calendarBookingUrl: 'javascript:alert(1)' }),
     });
-    expect(on.body).toContain('data-calendar-url="https://cal.example/eu-tenders"');
-    expect(on.body).toMatch(/15-minute|15 minutos/);
+    expect(res.body).not.toContain('data-calendar-url');
+    expect(res.body).not.toContain('javascript:alert(1)');
+  });
+
+  it('exposes a cookie-settings control that reopens the consent banner (EN/ES)', async () => {
+    for (const [url, label] of [['/', 'Cookie settings'], ['/es', 'Configurar cookies']] as const) {
+      const res = await web(url);
+      expect(res.body, url).toContain('data-consent-open');
+      expect(res.body, url).toContain(label);
+    }
+    const html = (await web('/')).body;
+    const dom = new JSDOM(html, {
+      url: 'https://eutendersai.com/',
+      runScripts: 'dangerously',
+      pretendToBeVisual: true,
+      beforeParse(window) {
+        (window as unknown as { fetch: unknown }).fetch = async () => ({
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { renewals: { rows: [], shown: 0, total: 0 }, opportunities: { rows: [], shown: 0, total: 0 } } }),
+        });
+      },
+    });
+    const doc = dom.window.document;
+    const banner = doc.getElementById('consent-banner') as HTMLElement;
+    expect(banner.hidden).toBe(false);
+    (doc.querySelector('[data-consent="reject"]') as HTMLButtonElement).click();
+    expect(banner.hidden).toBe(true);
+    expect(dom.window.localStorage.getItem('euTendersMarketingConsent')).toBe('rejected');
+    (doc.querySelector('[data-consent-open]') as HTMLButtonElement).click();
+    expect(banner.hidden).toBe(false);
+    dom.window.close();
   });
 });
 
@@ -249,6 +291,28 @@ describe('UTM capture and demo request persistence', () => {
     expect(row.utm_term).toBe('cpv72');
     expect(row.referrer).toBe('https://facebook.com/');
     expect(String(row.landing_path)).toContain('/radar?cpv=72');
+    await app.close();
+    await db.end();
+  });
+
+  it('stores a direct visit referrer as null instead of the page URL from the Referer header', async () => {
+    const db = await demoDb();
+    const app = await buildServer(makeTestConfig({ operatorKey: 'utm' }), db);
+    const res = await app.inject({
+      method: 'POST',
+      url: '/v1/demo/request?source=radar',
+      headers: { referer: 'https://eutendersai.com/radar?utm_source=meta' },
+      payload: {
+        email: 'direct@example.com',
+        landing_path: '/radar',
+        event_id: 'evt-direct-1',
+        marketing_consent: false,
+      },
+    });
+    expect(res.statusCode).toBe(201);
+    const row = (await db.query('SELECT referrer, landing_path FROM demo_requests WHERE email = $1', ['direct@example.com'])).rows[0] as Record<string, unknown>;
+    expect(row.referrer).toBeNull();
+    expect(row.landing_path).toBe('/radar');
     await app.close();
     await db.end();
   });
@@ -328,6 +392,54 @@ describe('client identifiers and landing UTM persistence', () => {
     expect(home.body).not.toContain('relicitaEsc');
     expect(home.body).not.toContain('relicitaLoad');
     expect(home.body).not.toContain('relicitaRenewalTable');
+  });
+
+  it('keeps the first-touch referrer (including an empty direct referrer) across pages', async () => {
+    const html = (await web('/')).body;
+    const stored = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => stored.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        stored.set(k, v);
+      },
+      removeItem: (k: string) => stored.delete(k),
+    };
+    const parse = (url: string, referrer?: string) => {
+      const dom = new JSDOM(html, {
+        url,
+        ...(referrer ? { referrer } : {}),
+        runScripts: 'dangerously',
+        pretendToBeVisual: true,
+        beforeParse(window) {
+          (window as unknown as { fetch: unknown }).fetch = async () => ({
+            ok: true,
+            status: 200,
+            json: async () => ({ data: { renewals: { rows: [], shown: 0, total: 0 }, opportunities: { rows: [], shown: 0, total: 0 } } }),
+          });
+          Object.defineProperty(window, 'sessionStorage', { value: storage });
+        },
+      });
+      return dom;
+    };
+    const first = parse('https://eutendersai.com/?utm_source=meta&utm_campaign=first');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const afterFirst = JSON.parse(stored.get('euTendersAttribution') || '{}') as Record<string, string>;
+    expect(afterFirst.utm_source).toBe('meta');
+    expect(afterFirst.utm_campaign).toBe('first');
+    expect(afterFirst.referrer).toBe('');
+    first.window.close();
+
+    const second = parse(
+      'https://eutendersai.com/radar?utm_source=x&utm_campaign=second',
+      'https://eutendersai.com/',
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const afterSecond = JSON.parse(stored.get('euTendersAttribution') || '{}') as Record<string, string>;
+    expect(afterSecond.utm_source).toBe('meta');
+    expect(afterSecond.utm_campaign).toBe('first');
+    expect(afterSecond.referrer).toBe('');
+    expect(afterSecond.landing_path).toContain('utm_source=meta');
+    second.window.close();
   });
 
   it('keeps the paid landing query selectable and stores UTMs in sessionStorage on page load', async () => {

@@ -662,6 +662,7 @@ export const en: Locale = {
     body: 'We use optional marketing cookies for Meta and X ads measurement. They stay off unless you accept. Necessary cookies for the site still work if you reject.',
     accept: 'Accept',
     reject: 'Reject',
+    settings: 'Cookie settings',
   },
   roi: {
     title: 'One live CPV 72 renewal beside the Radar price',

@@ -356,6 +356,7 @@ export interface Locale {
     body: string;
     accept: string;
     reject: string;
+    settings: string;
   };
   roi: {
     title: string;

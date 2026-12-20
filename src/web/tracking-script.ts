@@ -4,10 +4,6 @@
 import type { AppConfig } from '../config.js';
 import { t, type LocaleCode } from './i18n.js';
 
-function escapeAttr(s: string): string {
-  return s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] ?? c));
-}
-
 export function consentBanner(locale: LocaleCode): string {
   return `<aside id="consent-banner" class="consent-banner" hidden role="dialog" aria-labelledby="consent-title" aria-describedby="consent-body">
   <div class="consent-banner-inner">
@@ -43,14 +39,19 @@ export function trackingBoot(config: AppConfig | undefined): string {
   function captureAttribution(){
     var existing = readAttr() || {};
     var params = new URLSearchParams(location.search);
+    // First touch wins for every field, including an empty referrer: a direct
+    // visit keeps referrer '' instead of picking up an internal referrer later.
+    function pick(key, incoming){
+      return Object.prototype.hasOwnProperty.call(existing, key) ? existing[key] : incoming;
+    }
     var next = {
-      utm_source: existing.utm_source || params.get('utm_source') || '',
-      utm_medium: existing.utm_medium || params.get('utm_medium') || '',
-      utm_campaign: existing.utm_campaign || params.get('utm_campaign') || '',
-      utm_content: existing.utm_content || params.get('utm_content') || '',
-      utm_term: existing.utm_term || params.get('utm_term') || '',
-      referrer: existing.referrer || document.referrer || '',
-      landing_path: existing.landing_path || (location.pathname + location.search)
+      utm_source: pick('utm_source', params.get('utm_source') || ''),
+      utm_medium: pick('utm_medium', params.get('utm_medium') || ''),
+      utm_campaign: pick('utm_campaign', params.get('utm_campaign') || ''),
+      utm_content: pick('utm_content', params.get('utm_content') || ''),
+      utm_term: pick('utm_term', params.get('utm_term') || ''),
+      referrer: pick('referrer', document.referrer || ''),
+      landing_path: pick('landing_path', location.pathname + location.search)
     };
     writeAttr(next);
     return next;
@@ -121,20 +122,24 @@ export function trackingBoot(config: AppConfig | undefined): string {
     banner.addEventListener('click', function(e){
       var btn = e.target && e.target.closest && e.target.closest('[data-consent]');
       if (!btn) return;
+      var previous = consentState();
       var choice = btn.getAttribute('data-consent') === 'accept' ? 'accepted' : 'rejected';
       setConsent(choice);
       banner.hidden = true;
       if (choice === 'accepted') bootPixels();
+      // Withdrawing consent must stop pixels already loaded on this page.
+      if (previous === 'accepted' && choice === 'rejected') location.reload();
+    });
+  }
+  var settingsBtn = document.querySelector('[data-consent-open]');
+  if (settingsBtn && banner) {
+    settingsBtn.addEventListener('click', function(){
+      banner.hidden = false;
+      var first = banner.querySelector('[data-consent]');
+      if (first && first.focus) first.focus();
     });
   }
   bootPixels();
 })();
 </script>`;
-}
-
-export function pixelConfigJson(config: AppConfig | undefined): string {
-  return escapeAttr(JSON.stringify({
-    metaPixelId: config?.metaPixelId ?? '',
-    xPixelId: config?.xPixelId ?? '',
-  }));
 }

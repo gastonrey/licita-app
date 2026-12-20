@@ -367,6 +367,11 @@ function euTendersFormatMessage(template, f, email){
     .split('{date}').join(euTendersNextMondayLabel())
     .split('{region}').join(region);
 }
+function euTendersCalendarHtml(f){
+  var url = f && f.dataset ? f.dataset.calendarUrl : '';
+  if (!url || !/^https:\\/\\//i.test(url)) return '';
+  return '<p class="calendar-offer">' + euTendersEsc(f.dataset.calendarOffer || '') + ' <a href="' + euTendersEsc(url) + '" target="_blank" rel="noopener">' + euTendersEsc(f.dataset.calendarCta || '') + '</a></p>';
+}
 function bindExtraSignups(){
   document.querySelectorAll('form[data-signup-source]').forEach(function(f){
     f.addEventListener('submit', function(e){
@@ -407,9 +412,10 @@ function bindExtraSignups(){
               }
               m.dataset.tone = 'ok';
               m.textContent = euTendersFormatMessage(success, f, email);
-              if (f.dataset.calendarUrl) {
-                m.insertAdjacentHTML('afterend', '<p class="calendar-offer">' + euTendersEsc(f.dataset.calendarOffer || '') + ' <a href="' + euTendersEsc(f.dataset.calendarUrl) + '">' + euTendersEsc(f.dataset.calendarCta || '') + '</a></p>');
-              }
+              var oldOffer = f.querySelectorAll('.calendar-offer');
+              for (var i = 0; i < oldOffer.length; i += 1) oldOffer[i].remove();
+              var offer = euTendersCalendarHtml(f);
+              if (offer) m.insertAdjacentHTML('afterend', offer);
             }
             f.reset();
             euTendersApplyPlan();
@@ -603,7 +609,7 @@ if(sample&&!sample.hidden)bootDemoSample(sample);
       if(form.dataset.successOutside && form.region && form.region.value && String(form.region.value).toUpperCase().indexOf('ES')!==0) successTemplate=form.dataset.successOutside;
       var detail=euTendersFormatMessage(successTemplate, form, email);
       if(shell){
-        shell.innerHTML='<div class="signup-success" role="status"><p class="cta-message" data-tone="ok">'+euTendersEsc(detail)+'</p></div>';
+        shell.innerHTML='<div class="signup-success" role="status"><p class="cta-message" data-tone="ok">'+euTendersEsc(detail)+'</p>'+euTendersCalendarHtml(form)+'</div>';
       } else if(msg){
         msg.dataset.tone='ok';
         msg.textContent=detail;

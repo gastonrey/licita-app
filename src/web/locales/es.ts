@@ -668,6 +668,7 @@ export const es: Locale = {
     body: 'Usamos cookies de marketing opcionales para medir anuncios de Meta y X. Permanecen desactivadas salvo que aceptes. Si rechazas, las cookies necesarias del sitio siguen funcionando.',
     accept: 'Aceptar',
     reject: 'Rechazar',
+    settings: 'Configurar cookies',
   },
   roi: {
     title: 'Una renovación CPV 72 real junto al precio de Radar',

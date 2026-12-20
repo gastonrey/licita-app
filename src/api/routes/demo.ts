@@ -106,6 +106,18 @@ export function demoRequestHandler(ctx: RouteCtx) {
     const query = (req.query ?? {}) as Record<string, unknown>;
     const referer = typeof req.headers.referer === 'string' ? req.headers.referer : undefined;
     const sourceUrl = req.url.includes('?') ? req.url : referer ?? null;
+    // A browser signup sends the stored first-touch attribution (landing_path
+    // is always present). When it does, an absent referrer means the visit was
+    // direct — do not fall back to the HTTP Referer header, which for a
+    // same-origin fetch is the page itself. Non-JS form posts keep the header.
+    const hasClientAttribution =
+      body.landing_path !== undefined ||
+      body.referrer !== undefined ||
+      body.utm_source !== undefined ||
+      body.utm_medium !== undefined ||
+      body.utm_campaign !== undefined ||
+      body.utm_content !== undefined ||
+      body.utm_term !== undefined;
     const locale =
       body.locale ??
       (typeof referer === 'string' && /\/es(\/|$|\?)/.test(referer) ? 'es' : 'en');
@@ -145,7 +157,7 @@ export function demoRequestHandler(ctx: RouteCtx) {
           body.utm_campaign ?? null,
           body.utm_content ?? null,
           body.utm_term ?? null,
-          body.referrer ?? referer ?? null,
+          hasClientAttribution ? (body.referrer ?? null) : (referer ?? null),
           body.landing_path ?? null,
         ],
       );

@@ -1924,6 +1924,16 @@ td.num, th.num { font-variant-numeric: tabular-nums; text-align: right; font-fam
   padding: 0.75rem 1rem;
 }
 .consent-banner[hidden] { display: none; }
+.footer-link-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.footer-link-btn:focus-visible { outline: 2px solid var(--accent-cobalt); outline-offset: 2px; }
 .consent-banner-inner {
   display: flex;
   flex-wrap: wrap;

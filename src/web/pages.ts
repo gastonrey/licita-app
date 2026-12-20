@@ -306,6 +306,11 @@ const MCP_TOOLS = [
 // Demand-capture CTA: role inbox on the public host (eutendersai.com).
 const CONTACT_EMAIL = 'hola@eutendersai.com';
 
+/** Optional booking URL, accepted only when it is an absolute https link. */
+function safeCalendarUrl(config: AppConfig): string {
+  return /^https:\/\//i.test(config.calendarBookingUrl) ? config.calendarBookingUrl : '';
+}
+
 /** Footer Alfa (paper) — shared across every public page. */
 function footer(locale: LocaleCode): string {
   const l = locale;
@@ -340,6 +345,7 @@ function footer(locale: LocaleCode): string {
       <li><a href="${href(l, '/privacy')}">${t(l, 'footer.privacy')}</a></li>
       <li><a href="${href(l, '/terms')}">${t(l, 'footer.terms')}</a></li>
       <li><a href="${href(l, '/status')}">${t(l, 'footer.status')}</a></li>
+      <li><button type="button" class="footer-link-btn" data-consent-open>${t(l, 'consent.settings')}</button></li>
     </ul>
   </div>
   <div class="footer-col">
@@ -1041,7 +1047,7 @@ ${workflowSteps}
       <noscript><p>${t(l, 'home.ctaDemo.noscript', vars)}</p></noscript>
     </div>
     <div class="cta-form-shell">
-      ${signupForm(l, coverage, { id: 'demo-request', messageId: 'demo-message', source: 'homepage' })}
+      ${signupForm(l, coverage, { id: 'demo-request', messageId: 'demo-message', source: 'homepage', calendarUrl: safeCalendarUrl(config) })}
     </div>
   </div>
 </section>
@@ -1348,6 +1354,7 @@ ${signupForm(l, coverage, {
   plan: plan || undefined,
   interval: plan ? billingIntervalFor(plan, requestedInterval) : 'monthly',
   checkout: plan ? planIsCheckout(config, plan, billingIntervalFor(plan, requestedInterval)) : false,
+  calendarUrl: safeCalendarUrl(config),
 })}
 </div>
 </div>
@@ -2242,7 +2249,7 @@ ${faqItems
 function radarPage(config: AppConfig, locale: LocaleCode, coverage = coverageOfferSentence(null, locale), roiHtml = roiSection(locale, null)): string {
   const l = locale;
   const d = (key: string) => escapeAttr(t(l, key));
-  const calendarUrl = /^https:\/\//i.test(config.calendarBookingUrl) ? config.calendarBookingUrl : '';
+  const calendarUrl = safeCalendarUrl(config);
   return page(
     l,
     t(l, 'radarPage.title'),
