@@ -40,6 +40,9 @@ export interface NotifyConfig {
   /** Deployment origin (env BASE_URL) for links inside emails. Empty when
    *  unset — links fall back to root-relative form, never a hardcoded host. */
   baseUrl?: string;
+  /** Optional booking URL. Rendered in the lead ack only when set. */
+  calendarBookingUrl?: string;
+  locale?: 'en' | 'es';
 }
 
 interface ResendPayload {
@@ -162,7 +165,17 @@ export function notifyNewLead(_db: Db, log: NotifyLogger, lead: NotifyLead, cfg:
   });
 }
 
-function buildAckHtml(email: string, baseUrl: string): string {
+function calendarBookingParagraph(url: string | undefined, locale: 'en' | 'es' | undefined): string {
+  const href = (url ?? '').trim();
+  if (!/^https:\/\//i.test(href)) return '';
+  const safe = escapeHtml(href);
+  if (locale === 'es') {
+    return `<p>Si quieres, puedes reservar una llamada opcional de 15 minutos para ajustar los filtros de CPV y país: <a href="${safe}">${safe}</a>.</p>`;
+  }
+  return `<p>If you want, you can book an optional 15-minute call to tailor CPV and country filters: <a href="${safe}">${safe}</a>.</p>`;
+}
+
+function buildAckHtml(email: string, baseUrl: string, calendarBookingUrl?: string, locale?: 'en' | 'es'): string {
   const safeEmail = escapeHtml(email);
   const radarUrl = absoluteUrl(baseUrl, '/radar');
   return `<!doctype html>
@@ -172,6 +185,7 @@ function buildAckHtml(email: string, baseUrl: string): string {
 <p>Thank you for requesting the free weekly radar. No card was charged and no meeting was booked.</p>
 <p>Each week we will send up to 5 real software and IT public-contract renewals (CPV 48 and 72), with the buyer, amount, source (TED or PLACSP) and estimated date. If you chose a CPV and a region at signup, the email uses that filter.</p>
 <p>The public sample is at <a href="${escapeHtml(radarUrl)}">${escapeHtml(radarUrl)}</a>.</p>
+${calendarBookingParagraph(calendarBookingUrl, locale)}
 <p style="font-size: 13px; color: #666;">The EU Tenders AI team</p>
 <p style="font-size: 12px; color: #666;">EU Tenders AI is an independent service and is not affiliated with the European Union or its institutions.</p>
 </body></html>`;
@@ -196,7 +210,7 @@ export function notifyLeadAck(log: NotifyLogger, lead: NotifyLead, cfg: NotifyCo
     from: cfg.resendFrom,
     to: [lead.email],
     subject: 'EU Tenders AI signup received',
-    html: buildAckHtml(lead.email, cfg.baseUrl ?? ''),
+    html: buildAckHtml(lead.email, cfg.baseUrl ?? '', cfg.calendarBookingUrl, cfg.locale),
     reply_to: cfg.notifyEmail,
   });
 }

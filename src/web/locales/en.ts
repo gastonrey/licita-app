@@ -530,7 +530,8 @@ export const en: Locale = {
 <h2>What data EU Tenders AI holds</h2>
 <p>EU Tenders AI is an agent-native public procurement intelligence service. It indexes public data from TED, PLACSP and enabled national below-threshold sources that have live records, and exposes it through REST and MCP. The personal data we process is limited to what is needed to operate the service:</p>
 <ul>
-  <li><strong>Demo requests</strong> — when you request a demo, we store only the email address you provide, plus the channel, the source URL and lifecycle timestamps.</li>
+  <li><strong>Demo requests</strong> — when you request a demo, we store the email address you provide, plus the channel, the source URL, lifecycle timestamps, and first-touch campaign fields (UTM parameters, initial referrer and landing path) when present.</li>
+  <li><strong>Marketing cookies</strong> — Meta and X pixels load only after you accept marketing cookies. You can reject them; the site still works.</li>
   <li><strong>Purchase or subscription emails</strong> — when you buy a credit pack or subscribe via Creem checkout, we store the checkout email to set up your API key and billing account.</li>
   <li><strong>API keys</strong> — we generate your client key at checkout and send it to you by email. Only a cryptographic hash of the key is stored server-side; the raw key is never persisted after delivery.</li>
   <li><strong>Payment records</strong> — credit purchases and balance-paid API calls are recorded as rows with amount, endpoint, provider and status. Card payments are handled end-to-end by Creem (Merchant of Record); we never see or store card numbers.</li>
@@ -553,13 +554,13 @@ export const en: Locale = {
 <p>You may use the service for professional evaluation of public procurement opportunities and for integration into your own tools and agents, subject to these terms and to the applicable terms of the upstream sources (TED, PLACSP and the national portals named on <a href="/data">data</a>). You must not use the service to violate law, to abuse or overload the API, to resell the raw index as a competing product, or to circumvent payment.</p>
 <h2>Pricing and payment</h2>
 <p>Endpoints are priced per call; full prices are published at <a href="/v1/pricing">/v1/pricing</a>. You buy prepaid credit packs by card through Creem (<code>POST /v1/creem/checkout</code>) and consume the balance by sending <code>x-client-key</code>; subscriptions are also paid through Creem. Creem processes payments as Merchant of Record; we never see card details.</p>
-<p>Paid plan prices charged by card exclude VAT. Creem adds 21% at checkout (€39 + VAT = €47.19).</p>
+<p>Paid plan prices charged by card exclude VAT. Applicable VAT, or EU B2B reverse charge with a valid VAT ID, is handled at Creem checkout.</p>
 <h2>API keys and credits</h2>
 <p>Your API key is issued once and sent to you by email after checkout; only a hash is stored server-side. Keep the key safe — it is the only identifier of your credit balance, and a lost balance cannot currently be recovered. Prepaid credits never expire.</p>
 <h2>Data quality</h2>
 <p>Indexed values come from public sources with provenance. Renewal and opportunity signals are deterministic heuristics; confidence reflects evidence strength, not a probability. EU Tenders AI does not claim a certification, an uptime SLA, or fitness for a particular decision. Verify before relying on the data for a material decision.</p>
 <h2>Intellectual property</h2>
-<p>The EU Tenders AI application is open source under the MIT license (<a href="https://github.com/gastonrey/licita-app">github.com/gastonrey/licita-app</a>). The indexed data remains subject to the terms of its upstream sources.</p>
+<p>The EU Tenders AI application is available under the MIT license. The indexed data remains subject to the terms of its upstream sources.</p>
 <h2>Changes and contact</h2>
 <p>We may update these terms; continued use after a change is posted constitutes acceptance. Questions? Email <a href="mailto:{email}">{email}</a>.</p>
 <p><em>Last updated: September 2026.</em></p>`,
@@ -602,7 +603,7 @@ export const en: Locale = {
       'EU Tenders AI shows European software, IT and cyber SMEs which public contracts will be re-tendered. Renewal radar for software and IT (CPV 48 and 72). TED covers the EU above threshold. Below-threshold coverage follows the live index.',
   },
   plans: {
-    vat: 'Prices exclude VAT. Checkout adds 21% (€39 + VAT = €47.19).',
+    vat: 'Prices exclude VAT. Applicable VAT, or EU B2B reverse charge with a valid VAT ID, is handled at Creem checkout.',
     vatLanding: 'Prices exclude VAT.',
     vatSuffix: '+ VAT',
     billingMonthly: 'Monthly',
@@ -656,6 +657,35 @@ export const en: Locale = {
     payTeamMonthly: 'You chose Team, €199 + VAT a month. Payment continues on Creem. We never see the card details.',
     checkoutNoscript: 'Without JavaScript we save the email as interest and do not open payment.',
   },
+  consent: {
+    title: 'Marketing cookies',
+    body: 'We use optional marketing cookies for Meta and X ads measurement. They stay off unless you accept. Necessary cookies for the site still work if you reject.',
+    accept: 'Accept',
+    reject: 'Reject',
+  },
+  roi: {
+    title: 'One live CPV 72 renewal beside the Radar price',
+    lead: 'A real upcoming IT-services renewal from the public sample, next to Radar at €39/month excluding VAT. Figures come from the index; missing values stay unreported.',
+    empty: 'No upcoming CPV 72 renewal with a reported contract value is available in the current sample.',
+    value: 'Contract value',
+    country: 'Country',
+    window: 'Estimated renewal window',
+    price: 'Radar price',
+    priceValue: '€39/month',
+  },
+  acquisition: {
+    title: 'Where procurement teams use the radar',
+    expireTitle: 'Spot expiring IT and security contracts',
+    expireBody: 'Spot public-sector clients whose IT/security contracts expire in 6-12 months, while the preparation window is still open.',
+    competitorsTitle: 'Watch competitor contracts before republication',
+    competitorsBody: 'Track competitors’ expiring contracts before republication, so you can prepare before the next notice appears.',
+    bidsTitle: 'Prepare bids months ahead',
+    bidsBody: 'Use the estimated renewal window to prepare bids months ahead of publication.',
+  },
+  calendar: {
+    offer: 'Optional: book a 15-minute call to tailor CPV and country filters.',
+    cta: 'Book a 15-minute call',
+  },
   radarPage: {
     title: 'Public software contracts coming due',
     metaDescription:
@@ -695,7 +725,7 @@ export const en: Locale = {
       'REST calls and MCP tools for the EU Tenders AI index, paid from your prepaid credit balance bought by card through Creem. Plans for people are on the pricing page.',
     h1: 'API and MCP for integrations',
     intro:
-      'Teams that want a person to read the radar should start on the pricing page. Paid plans there exclude VAT (+ VAT); Creem adds 21% at checkout (€39 + VAT = €47.19). This page is the machine interface: priced REST calls and MCP tools. Nothing here is required to receive the weekly email.',
+      'Teams that want a person to read the radar should start on the pricing page. Paid plans there exclude VAT. Applicable VAT, or EU B2B reverse charge with a valid VAT ID, is handled at Creem checkout. This page is the machine interface: priced REST calls and MCP tools. Nothing here is required to receive the weekly email.',
     docsCta: 'Read the docs',
     mcpCta: 'MCP server',
     ladderTitle: 'Pay per call',

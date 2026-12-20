@@ -65,6 +65,8 @@ import {
 } from './routes/demo.js';
 import { pricingHandler } from './routes/pricing.js';
 import { healthFeatures, readinessHandler } from './routes/readiness.js';
+import { pingDatabase } from './health.js';
+import { createDb } from '../db/client.js';
 import { billingGetHandler, creemCheckoutHandler, creemCheckoutValidation, creemWebhookHandler } from './routes/billing.js';
 import { defaultStatsRange, demoStatsHandler, paymentsStatsHandler, recentStatsHandler, statsAuth, statsHandler, statsQueryValidation } from './routes/stats.js';
 import { renderWeb404 } from '../web/pages.js';
@@ -467,23 +469,29 @@ export async function buildServer(config: AppConfig, db: Db): Promise<FastifyIns
   );
   app.get('/openapi.json', async (_req, reply) => reply.send(buildOpenApi()));
 
-  // Liveness/readiness: 200 when `SELECT 1` succeeds within a short timeout,
-  // 503 otherwise. Free, no payment hook (used by Docker HEALTHCHECK).
+  // Dedicated health pool so SELECT 1 is not queued behind radar preview
+  // queries on the shared request pool. Tests pass a fake db and stay on it.
+  const hasDbTarget = Boolean(config.databaseUrl || config.appDatabaseUrl || config.pg.host);
+  const healthDb = config.nodeEnv !== 'test' && hasDbTarget ? createDb(config, { max: 1 }) : db;
+  if (healthDb !== db) {
+    app.addHook('onClose', async () => {
+      await healthDb.end();
+    });
+  }
+
+  // Liveness/readiness: 200 when `SELECT 1` succeeds, 503 otherwise.
+  // Free, no payment hook (used by Docker HEALTHCHECK).
   app.get('/health', async (_req, reply) => {
-    let timer: NodeJS.Timeout | undefined;
     try {
-      await Promise.race([
-        db.query('SELECT 1'),
-        new Promise((_, reject) => {
-          timer = setTimeout(() => reject(new Error('db health check timed out')), 1000);
-          timer.unref();
-        }),
-      ]);
+      await pingDatabase(healthDb);
       return reply.send({ status: 'ok', db: 'up', features: healthFeatures(config) });
     } catch {
-      return reply.code(503).send({ status: 'degraded', db: 'down', features: healthFeatures(config) });
-    } finally {
-      if (timer) clearTimeout(timer);
+      try {
+        await pingDatabase(healthDb);
+        return reply.send({ status: 'ok', db: 'up', features: healthFeatures(config) });
+      } catch {
+        return reply.code(503).send({ status: 'degraded', db: 'down', features: healthFeatures(config) });
+      }
     }
   });
 

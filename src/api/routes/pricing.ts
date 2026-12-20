@@ -11,9 +11,9 @@ export interface PricingEntry {
   free: boolean;
 }
 
-/** Net subscription prices. Creem adds 21% VAT at checkout. */
+/** Net subscription prices. Creem, as merchant of record, applies VAT or EU B2B reverse charge. */
 const SUBSCRIPTION_VAT_NOTE =
-  'Subscription prices exclude VAT (+ VAT). Creem adds 21% VAT at checkout.';
+  'Subscription prices exclude VAT. Applicable VAT, or EU B2B reverse charge with a valid VAT ID, is handled at Creem checkout.';
 
 /** Pure builder (unit-tested). @param creem creem deploy state (B2.6):
  *  pricing is honest — the subscription arm reflects the actual deployment:

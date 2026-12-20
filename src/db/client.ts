@@ -12,6 +12,8 @@ export interface CreateDbOptions {
    * the low-privilege licita_app role has no DDL rights.
    */
   admin?: boolean;
+  /** Pool size. Health checks use a dedicated one-connection pool. */
+  max?: number;
 }
 
 /**
@@ -22,7 +24,8 @@ export function createDb(config: AppConfig, opts: CreateDbOptions = {}): Db {
   const connectionString = opts.admin
     ? config.databaseUrl
     : (config.appDatabaseUrl ?? config.databaseUrl);
-  const pool = new Pool(connectionString ? { connectionString, max: 10 } : { ...config.pg, max: 10 });
+  const max = opts.max ?? 10;
+  const pool = new Pool(connectionString ? { connectionString, max } : { ...config.pg, max });
   pool.on('error', (err) => {
     console.error(JSON.stringify({ level: 'error', msg: 'pg pool error', error: String(err) }));
   });

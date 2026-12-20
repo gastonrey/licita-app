@@ -33,6 +33,11 @@ creem: { enabled: false, apiKey: '', webhookSecret: '', productId: '', priceCent
     digestFromEmail: '',
     digestBcc: '',
     trialEnabled: false,
+    metaPixelId: '',
+    metaCapiAccessToken: '',
+    xPixelId: '',
+    xConversionEventId: '',
+    calendarBookingUrl: '',
     ...overrides,
   };
 }

@@ -190,7 +190,7 @@ describe('forms, inputs, selects, buttons, and radar control row — UX/UI contr
     expect(css).toMatch(/td\.num,\s*th\.num\s*\{[^}]*white-space:\s*nowrap;/s);
 
     const radar = await get('/radar');
-    expect(radar.body).toContain("relicitaCell(heads.value, amount, 'num')");
+    expect(radar.body).toContain("euTendersCell(heads.value, amount, 'num')");
   });
 
   it('includes choreographed stagger entrances, blur-to-crisp motion, autofill protection, fading hairlines, and scroll-elevated header', async () => {

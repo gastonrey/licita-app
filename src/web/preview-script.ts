@@ -3,12 +3,12 @@
 // on every page. Every dynamic value is escaped before it touches innerHTML.
 
 const PREVIEW_JS = `
-function relicitaEsc(v){
+function euTendersEsc(v){
   return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){
     return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
   });
 }
-function relicitaUrl(u){
+function euTendersUrl(u){
   if (typeof u !== 'string') return '';
   var s = u.trim();
   if (!s || s === 'null' || s === 'undefined') return '';
@@ -23,25 +23,25 @@ function relicitaUrl(u){
   } catch (e) {}
   return '';
 }
-function relicitaMoney(value, currency, notReported){
-  if (value == null || value === '') return relicitaEsc(notReported);
+function euTendersMoney(value, currency, notReported){
+  if (value == null || value === '') return euTendersEsc(notReported);
   var n = Number(value);
-  if (!isFinite(n) || n <= 0) return relicitaEsc(notReported);
+  if (!isFinite(n) || n <= 0) return euTendersEsc(notReported);
   var formatted = new Intl.NumberFormat(document.documentElement.lang || 'en', { maximumFractionDigits: 0 }).format(n);
-  if (!currency) return relicitaEsc(formatted) + ' · ' + relicitaEsc(notReported);
+  if (!currency) return euTendersEsc(formatted) + ' · ' + euTendersEsc(notReported);
   try {
-    return relicitaEsc(new Intl.NumberFormat(document.documentElement.lang || 'en', { style: 'currency', currency: currency, maximumFractionDigits: 0 }).format(n));
+    return euTendersEsc(new Intl.NumberFormat(document.documentElement.lang || 'en', { style: 'currency', currency: currency, maximumFractionDigits: 0 }).format(n));
   } catch (e) {
-    return relicitaEsc(formatted + ' ' + currency);
+    return euTendersEsc(formatted + ' ' + currency);
   }
 }
-function relicitaDay(iso, notReported){
-  if (!iso) return relicitaEsc(notReported);
+function euTendersDay(iso, notReported){
+  if (!iso) return euTendersEsc(notReported);
   var d = new Date(String(iso).slice(0, 10) + 'T00:00:00');
-  if (isNaN(d.getTime())) return relicitaEsc(iso);
-  return relicitaEsc(new Intl.DateTimeFormat(document.documentElement.lang || 'en', { dateStyle: 'medium' }).format(d));
+  if (isNaN(d.getTime())) return euTendersEsc(iso);
+  return euTendersEsc(new Intl.DateTimeFormat(document.documentElement.lang || 'en', { dateStyle: 'medium' }).format(d));
 }
-function relicitaLabels(el){
+function euTendersLabels(el){
   var d = el.dataset;
   return {
     notReported: d.notReported || 'Not reported',
@@ -53,84 +53,84 @@ function relicitaLabels(el){
     conf: { low: d.confLow || 'low', medium: d.confMedium || 'medium', high: d.confHigh || 'high' }
   };
 }
-function relicitaSignal(type, labels){
+function euTendersSignal(type, labels){
   return labels.sig[type] || type || labels.notReported;
 }
-function relicitaConf(value, labels){
+function euTendersConf(value, labels){
   return (value && labels.conf[value]) || value || labels.notReported;
 }
-function relicitaCount(shown, total, labels){
-  return relicitaEsc(shown) + ' ' + relicitaEsc(labels.countMid) + ' ' + relicitaEsc(total);
+function euTendersCount(shown, total, labels){
+  return euTendersEsc(shown) + ' ' + euTendersEsc(labels.countMid) + ' ' + euTendersEsc(total);
 }
-function relicitaCell(label, html, cls){
-  return '<td' + (cls ? ' class="' + cls + '"' : '') + ' data-label="' + relicitaEsc(label) + '">' + html + '</td>';
+function euTendersCell(label, html, cls){
+  return '<td' + (cls ? ' class="' + cls + '"' : '') + ' data-label="' + euTendersEsc(label) + '">' + html + '</td>';
 }
-function relicitaSource(row){
+function euTendersSource(row){
   var name = row.source ? String(row.source).toUpperCase() : '';
-  var href = relicitaUrl(row.url) || relicitaUrl(row.source_ref);
-  var ref = row.source_ref ? relicitaEsc(row.source_ref) : '';
-  var badge = name ? '<span class="source-badge">' + relicitaEsc(name) + '</span>' : '';
-  var link = href && ref ? ' <a href="' + relicitaEsc(href) + '" rel="noreferrer">' + ref + '</a>' : (ref ? ' ' + ref : '');
+  var href = euTendersUrl(row.url) || euTendersUrl(row.source_ref);
+  var ref = row.source_ref ? euTendersEsc(row.source_ref) : '';
+  var badge = name ? '<span class="source-badge">' + euTendersEsc(name) + '</span>' : '';
+  var link = href && ref ? ' <a href="' + euTendersEsc(href) + '" rel="noreferrer">' + ref + '</a>' : (ref ? ' ' + ref : '');
   return badge + link;
 }
-function relicitaRenewalTable(rows, labels, heads){
-  var head = '<table class="data-table stack"><caption class="visually-hidden">' + relicitaEsc(heads.caption || '') + '</caption><thead><tr>'
+function euTendersRenewalTable(rows, labels, heads){
+  var head = '<table class="data-table stack"><caption class="visually-hidden">' + euTendersEsc(heads.caption || '') + '</caption><thead><tr>'
     + ['contract','buyer','holder','value','window','confidence','source','calculation'].map(function(key){
-      return '<th scope="col"' + (key === 'value' ? ' class="num"' : '') + '>' + relicitaEsc(heads[key] || key) + '</th>';
+      return '<th scope="col"' + (key === 'value' ? ' class="num"' : '') + '>' + euTendersEsc(heads[key] || key) + '</th>';
     }).join('') + '</tr></thead><tbody>';
   var body = rows.map(function(row){
-    var contract = (row.contract && row.contract.title) || relicitaSignal(row.signal_type, labels);
+    var contract = (row.contract && row.contract.title) || euTendersSignal(row.signal_type, labels);
     var buyer = row.buyer && row.buyer.name;
     var holder = row.incumbent && row.incumbent.name;
-    var amount = row.contract ? relicitaMoney(row.contract.value, row.contract.currency, labels.notReported) : relicitaEsc(labels.notReported);
+    var amount = row.contract ? euTendersMoney(row.contract.value, row.contract.currency, labels.notReported) : euTendersEsc(labels.notReported);
     if (row.contract && row.contract.value_kind === 'ceiling' && row.contract.value != null) amount += ' · ceiling';
-    var windowText = relicitaDay(row.window_start, labels.notReported) + ' – ' + relicitaDay(row.window_end, labels.notReported);
+    var windowText = euTendersDay(row.window_start, labels.notReported) + ' – ' + euTendersDay(row.window_end, labels.notReported);
     return '<tr>'
-      + relicitaCell(heads.contract, '<span class="row-title">' + relicitaEsc(contract || labels.notReported) + '</span>' + (row.cpv ? '<span class="row-meta">CPV ' + relicitaEsc(row.cpv) + '</span>' : ''))
-      + relicitaCell(heads.buyer, relicitaEsc(buyer || labels.notReported))
-      + relicitaCell(heads.holder, relicitaEsc(holder || labels.notReported))
-      + relicitaCell(heads.value, amount, 'num')
-      + relicitaCell(heads.window, windowText)
-      + relicitaCell(heads.confidence, relicitaEsc(relicitaConf(row.confidence, labels)))
-      + relicitaCell(heads.source, relicitaSource(row) || relicitaEsc(labels.notReported))
-      + relicitaCell(heads.calculation, relicitaEsc(row.calculation || labels.notReported))
+      + euTendersCell(heads.contract, '<span class="row-title">' + euTendersEsc(contract || labels.notReported) + '</span>' + (row.cpv ? '<span class="row-meta">CPV ' + euTendersEsc(row.cpv) + '</span>' : ''))
+      + euTendersCell(heads.buyer, euTendersEsc(buyer || labels.notReported))
+      + euTendersCell(heads.holder, euTendersEsc(holder || labels.notReported))
+      + euTendersCell(heads.value, amount, 'num')
+      + euTendersCell(heads.window, windowText)
+      + euTendersCell(heads.confidence, euTendersEsc(euTendersConf(row.confidence, labels)))
+      + euTendersCell(heads.source, euTendersSource(row) || euTendersEsc(labels.notReported))
+      + euTendersCell(heads.calculation, euTendersEsc(row.calculation || labels.notReported))
       + '</tr>';
   }).join('');
   return head + body + '</tbody></table>';
 }
-function relicitaOpportunityTable(rows, labels, heads){
+function euTendersOpportunityTable(rows, labels, heads){
   var cols = ['title','buyer','cpv','value','published','deadline','region','source'];
   var head = '<table class="data-table stack"><thead><tr>' + cols.map(function(key){
-    return '<th scope="col"' + (key === 'value' ? ' class="num"' : '') + '>' + relicitaEsc(heads[key] || key) + '</th>';
+    return '<th scope="col"' + (key === 'value' ? ' class="num"' : '') + '>' + euTendersEsc(heads[key] || key) + '</th>';
   }).join('') + '</tr></thead><tbody>';
   var body = rows.map(function(row){
     return '<tr>'
-      + relicitaCell(heads.title, relicitaEsc(row.title || labels.notReported))
-      + relicitaCell(heads.buyer, relicitaEsc((row.buyer && row.buyer.name) || labels.notReported))
-      + relicitaCell(heads.cpv, relicitaEsc(row.cpv || labels.notReported))
-      + relicitaCell(heads.value, relicitaMoney(row.estimated_value, row.currency, labels.notReported), 'num')
-      + relicitaCell(heads.published, relicitaDay(row.published_at, labels.notReported))
-      + relicitaCell(heads.deadline, row.deadline ? relicitaEsc(new Intl.DateTimeFormat(document.documentElement.lang || 'en', { dateStyle: 'medium' }).format(new Date(row.deadline))) : relicitaEsc(labels.notReported))
-      + relicitaCell(heads.region, relicitaEsc(row.region || labels.notReported))
-      + relicitaCell(heads.source, relicitaSource(row) || relicitaEsc(labels.notReported))
+      + euTendersCell(heads.title, euTendersEsc(row.title || labels.notReported))
+      + euTendersCell(heads.buyer, euTendersEsc((row.buyer && row.buyer.name) || labels.notReported))
+      + euTendersCell(heads.cpv, euTendersEsc(row.cpv || labels.notReported))
+      + euTendersCell(heads.value, euTendersMoney(row.estimated_value, row.currency, labels.notReported), 'num')
+      + euTendersCell(heads.published, euTendersDay(row.published_at, labels.notReported))
+      + euTendersCell(heads.deadline, row.deadline ? euTendersEsc(new Intl.DateTimeFormat(document.documentElement.lang || 'en', { dateStyle: 'medium' }).format(new Date(row.deadline))) : euTendersEsc(labels.notReported))
+      + euTendersCell(heads.region, euTendersEsc(row.region || labels.notReported))
+      + euTendersCell(heads.source, euTendersSource(row) || euTendersEsc(labels.notReported))
       + '</tr>';
   }).join('');
   return head + body + '</tbody></table>';
 }
-function relicitaEmpty(message){
-  return '<p class="empty-note">' + relicitaEsc(message) + '</p>';
+function euTendersEmpty(message){
+  return '<p class="empty-note">' + euTendersEsc(message) + '</p>';
 }
-function relicitaFail(labels){
-  return '<p class="empty-note">' + relicitaEsc(labels.error) + ' <button type="button" class="btn btn-secondary btn-sm" data-retry="1">' + relicitaEsc(labels.retry) + '</button></p>';
+function euTendersFail(labels){
+  return '<p class="empty-note">' + euTendersEsc(labels.error) + ' <button type="button" class="btn btn-secondary btn-sm" data-retry="1">' + euTendersEsc(labels.retry) + '</button></p>';
 }
-function relicitaFill(target, html, state){
+function euTendersFill(target, html, state){
   target.dataset.state = state;
   target.setAttribute('aria-busy', state === 'loading' ? 'true' : 'false');
   target.innerHTML = html;
 }
 function bootDemoSample(sample){
   if (!sample) return;
-  if (sample._relicitaLoad) { sample._relicitaLoad(); return; }
+  if (sample._euTendersLoad) { sample._euTendersLoad(); return; }
   var lab = function(key, fb){ return (sample.dataset && sample.dataset[key]) || fb || ''; };
   function paint(state, html){
     sample.dataset.state = state;
@@ -140,44 +140,44 @@ function bootDemoSample(sample){
   function lines(xs){
     var list = Array.isArray(xs) ? xs.filter(function(x){ return typeof x === 'string' && x; }) : [];
     if (!list.length) return '';
-    return '<ul class="evidence-lines">' + list.map(function(x){ return '<li>' + relicitaEsc(x) + '</li>'; }).join('') + '</ul>';
+    return '<ul class="evidence-lines">' + list.map(function(x){ return '<li>' + euTendersEsc(x) + '</li>'; }).join('') + '</ul>';
   }
   function field(value){
-    return value == null || value === '' ? relicitaEsc(lab('notReported', 'Not reported')) : relicitaEsc(value);
+    return value == null || value === '' ? euTendersEsc(lab('notReported', 'Not reported')) : euTendersEsc(value);
   }
   function render(data, meta){
     var t = data.tender && typeof data.tender === 'object' ? data.tender : null;
     var r = data.renewal && typeof data.renewal === 'object' ? data.renewal : null;
     if (!t && !r) {
-      paint('empty', '<p class="empty-note">' + relicitaEsc(lab('empty', 'No sample row.')) + '</p><p class="source-stamp">' + relicitaEsc(lab('sourceStamp', 'GET /v1/demo')) + '</p>');
+      paint('empty', '<p class="empty-note">' + euTendersEsc(lab('empty', 'No sample row.')) + '</p><p class="source-stamp">' + euTendersEsc(lab('sourceStamp', 'GET /v1/demo')) + '</p>');
       return;
     }
     var html = '';
     if (t) {
-      html += '<h3>' + field(t.title) + '</h3><p class="finding-meta"><strong>' + relicitaEsc(lab('buyer', 'Buyer')) + ':</strong> ' + field(t.buyer && t.buyer.name) + ' · <strong>' + relicitaEsc(lab('value', 'Value')) + ':</strong> ' + relicitaMoney(t.estimated_value, t.currency, lab('notReported', 'Not reported')) + ' · <strong>' + relicitaEsc(lab('published', 'Published')) + ':</strong> ' + relicitaDay(t.published_at, lab('notReported', 'Not reported')) + '</p>' + lines(t.evidence);
+      html += '<h3>' + field(t.title) + '</h3><p class="finding-meta"><strong>' + euTendersEsc(lab('buyer', 'Buyer')) + ':</strong> ' + field(t.buyer && t.buyer.name) + ' · <strong>' + euTendersEsc(lab('value', 'Value')) + ':</strong> ' + euTendersMoney(t.estimated_value, t.currency, lab('notReported', 'Not reported')) + ' · <strong>' + euTendersEsc(lab('published', 'Published')) + ':</strong> ' + euTendersDay(t.published_at, lab('notReported', 'Not reported')) + '</p>' + lines(t.evidence);
     }
     if (r) {
-      html += '<p class="finding-meta"><strong>' + relicitaEsc(lab('renewal', 'Renewal')) + ':</strong> ' + field(r.signal_type) + ' · ' + field(r.confidence) + ' · ' + relicitaDay(r.contract && r.contract.end_date, lab('notReported', 'Not reported')) + '</p>' + lines(r.evidence);
+      html += '<p class="finding-meta"><strong>' + euTendersEsc(lab('renewal', 'Renewal')) + ':</strong> ' + field(r.signal_type) + ' · ' + field(r.confidence) + ' · ' + euTendersDay(r.contract && r.contract.end_date, lab('notReported', 'Not reported')) + '</p>' + lines(r.evidence);
     }
     var source = (t && t.source) || (r && r.source) || '';
     var ref = (t && t.source_ref) || (r && r.source_ref) || '';
-    var when = meta && meta.generated_at ? ' · ' + relicitaEsc(meta.generated_at) : '';
+    var when = meta && meta.generated_at ? ' · ' + euTendersEsc(meta.generated_at) : '';
     html += '<p class="source-stamp">' + field(source) + ' · ' + field(ref) + when + '</p>';
-    var href = relicitaUrl(t && t.url) || relicitaUrl(r && r.url);
+    var href = euTendersUrl(t && t.url) || euTendersUrl(r && r.url);
     if (href) {
-      html += '<p><a class="upstream" href="' + relicitaEsc(href) + '" target="_blank" rel="noreferrer">' + relicitaEsc(lab('upstream', 'Open upstream source')) + '</a></p>';
+      html += '<p><a class="upstream" href="' + euTendersEsc(href) + '" target="_blank" rel="noreferrer">' + euTendersEsc(lab('upstream', 'Open upstream source')) + '</a></p>';
     }
     var metaRows = Array.isArray(data.source_metadata) ? data.source_metadata : [];
-    html += '<p class="source-stamp">source_metadata: ' + relicitaEsc(JSON.stringify(metaRows)) + '</p>';
+    html += '<p class="source-stamp">source_metadata: ' + euTendersEsc(JSON.stringify(metaRows)) + '</p>';
     paint('ready', html);
   }
   function fail(){
-    paint('error', '<p class="empty-note">' + relicitaEsc(lab('error', 'Sample unavailable.')) + ' <button type="button" class="btn btn-secondary btn-sm" data-retry="1">' + relicitaEsc(lab('retry', 'Retry')) + '</button></p>');
+    paint('error', '<p class="empty-note">' + euTendersEsc(lab('error', 'Sample unavailable.')) + ' <button type="button" class="btn btn-secondary btn-sm" data-retry="1">' + euTendersEsc(lab('retry', 'Retry')) + '</button></p>');
   }
   function load(){
     sample.dataset.state = 'loading';
     sample.setAttribute('aria-busy', 'true');
-    sample.innerHTML = '<p>' + relicitaEsc(lab('loading', 'Loading…')) + '</p>';
+    sample.innerHTML = '<p>' + euTendersEsc(lab('loading', 'Loading…')) + '</p>';
     var opts = {};
     if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') opts.signal = AbortSignal.timeout(8000);
     fetch('/v1/demo', opts).then(function(res){
@@ -189,7 +189,7 @@ function bootDemoSample(sample){
       render(data, (body && body.meta) || {});
     }).catch(fail);
   }
-  sample._relicitaLoad = load;
+  sample._euTendersLoad = load;
   sample.addEventListener('click', function(e){
     var b = e.target && e.target.closest && e.target.closest('[data-retry]');
     if (b) load();
@@ -197,7 +197,7 @@ function bootDemoSample(sample){
   load();
 }
 function bootRenewalTable(root){
-  var labels = relicitaLabels(root);
+  var labels = euTendersLabels(root);
   var heads = {
     caption: root.dataset.caption || '',
     contract: root.dataset.hContract, buyer: root.dataset.hBuyer, holder: root.dataset.hHolder,
@@ -205,8 +205,8 @@ function bootRenewalTable(root){
     source: root.dataset.hSource, calculation: root.dataset.hCalculation
   };
   function load(){
-    relicitaFill(root, '<p class="empty-note">' + relicitaEsc(root.dataset.loading || '') + '</p>', 'loading');
-    fetch('/v1/radar/preview?window_months=12').then(function(r){
+    euTendersFill(root, '<p class="empty-note">' + euTendersEsc(root.dataset.loading || '') + '</p>', 'loading');
+    fetch('/v1/radar/preview?cpv=72&window_months=12').then(function(r){
       if (!r.ok) throw new Error('preview ' + r.status);
       return r.json();
     }).then(function(body){
@@ -214,15 +214,15 @@ function bootRenewalTable(root){
       var rows = (block && block.rows) || [];
       if (!rows.length) {
         var emptyHtml = root.dataset.emptyHtml;
-        relicitaFill(root, emptyHtml || relicitaEmpty(labels.empty), 'empty');
+        euTendersFill(root, emptyHtml || euTendersEmpty(labels.empty), 'empty');
         root.setAttribute('data-live', 'empty');
         return;
       }
       root.setAttribute('data-live', 'ready');
-      var count = '<p class="table-count">' + relicitaCount(block.shown, block.total, labels) + '</p>';
-      relicitaFill(root, count + relicitaRenewalTable(rows, labels, heads), 'ready');
+      var count = '<p class="table-count">' + euTendersCount(block.shown, block.total, labels) + '</p>';
+      euTendersFill(root, count + euTendersRenewalTable(rows, labels, heads), 'ready');
     }).catch(function(){
-      relicitaFill(root, relicitaFail(labels), 'error');
+      euTendersFill(root, euTendersFail(labels), 'error');
     });
   }
   root.addEventListener('click', function(e){
@@ -232,7 +232,7 @@ function bootRenewalTable(root){
   load();
 }
 function bootRadar(root){
-  var labels = relicitaLabels(root);
+  var labels = euTendersLabels(root);
   var renewalsEl = document.getElementById('radar-renewals');
   var oppsEl = document.getElementById('radar-opportunities');
   var statusEl = document.getElementById('radar-status');
@@ -262,6 +262,14 @@ function bootRadar(root){
     if (!params.get('window_months')) params.set('window_months', '12');
     return params;
   }
+  function withAttributionParams(params){
+    var current = new URLSearchParams(location.search);
+    ['utm_source','utm_medium','utm_campaign','utm_content','utm_term'].forEach(function(key){
+      var value = current.get(key);
+      if (value && !params.get(key)) params.set(key, value);
+    });
+    return params;
+  }
   function applyParams(params){
     if (!form) return;
     ['cpv','buyer','region','window_months'].forEach(function(key){
@@ -270,11 +278,17 @@ function bootRadar(root){
     });
   }
   function load(params, push){
+    params = withAttributionParams(params);
     if (push) history.pushState({}, '', location.pathname + (params.toString() ? '?' + params.toString() : ''));
     if (statusEl) statusEl.textContent = root.dataset.loading || '';
-    if (renewalsEl) relicitaFill(renewalsEl, '', 'loading');
-    if (oppsEl) relicitaFill(oppsEl, '', 'loading');
-    fetch('/v1/radar/preview?' + params.toString()).then(function(r){
+    if (renewalsEl) euTendersFill(renewalsEl, '', 'loading');
+    if (oppsEl) euTendersFill(oppsEl, '', 'loading');
+    var preview = new URLSearchParams();
+    ['cpv','buyer','region','window_months'].forEach(function(key){
+      var value = params.get(key);
+      if (value) preview.set(key, value);
+    });
+    fetch('/v1/radar/preview?' + preview.toString()).then(function(r){
       if (!r.ok) return r.json().catch(function(){ return {}; }).then(function(body){ throw new Error((body.error && body.error.message) || ('preview ' + r.status)); });
       return r.json();
     }).then(function(body){
@@ -283,19 +297,19 @@ function bootRadar(root){
       var opps = data.opportunities || { rows: [], shown: 0, total: 0 };
       if (statusEl) statusEl.textContent = '';
       if (renewalsEl) {
-        relicitaFill(renewalsEl, renewals.rows.length
-          ? '<p class="table-count">' + relicitaCount(renewals.shown, renewals.total, labels) + '</p>' + relicitaRenewalTable(renewals.rows, labels, heads)
-          : relicitaEmpty(labels.empty), renewals.rows.length ? 'ready' : 'empty');
+        euTendersFill(renewalsEl, renewals.rows.length
+          ? '<p class="table-count">' + euTendersCount(renewals.shown, renewals.total, labels) + '</p>' + euTendersRenewalTable(renewals.rows, labels, heads)
+          : euTendersEmpty(labels.empty), renewals.rows.length ? 'ready' : 'empty');
       }
       if (oppsEl) {
-        relicitaFill(oppsEl, opps.rows.length
-          ? '<p class="table-count">' + relicitaCount(opps.shown, opps.total, labels) + '</p>' + relicitaOpportunityTable(opps.rows, labels, oppHeads)
-          : relicitaEmpty(root.dataset.emptyOpps || labels.empty), opps.rows.length ? 'ready' : 'empty');
+        euTendersFill(oppsEl, opps.rows.length
+          ? '<p class="table-count">' + euTendersCount(opps.shown, opps.total, labels) + '</p>' + euTendersOpportunityTable(opps.rows, labels, oppHeads)
+          : euTendersEmpty(root.dataset.emptyOpps || labels.empty), opps.rows.length ? 'ready' : 'empty');
       }
     }).catch(function(err){
       if (statusEl) statusEl.textContent = err.message || labels.error;
-      if (renewalsEl) relicitaFill(renewalsEl, relicitaFail(labels), 'error');
-      if (oppsEl) relicitaFill(oppsEl, '', 'error');
+      if (renewalsEl) euTendersFill(renewalsEl, euTendersFail(labels), 'error');
+      if (oppsEl) euTendersFill(oppsEl, '', 'error');
     });
   }
   if (form) {
@@ -316,7 +330,7 @@ function bootRadar(root){
   applyParams(initial);
   load(initial, false);
 }
-function relicitaApplyPlan(){
+function euTendersApplyPlan(){
   var params = new URLSearchParams(location.search);
   var plan = params.get('plan') || '';
   if (plan !== 'free' && plan !== 'radar' && plan !== 'pro' && plan !== 'team') plan = '';
@@ -332,25 +346,25 @@ function relicitaApplyPlan(){
   note.hidden = !text;
   note.textContent = text;
 }
-function relicitaNextMondayLabel(){
+function euTendersNextMondayLabel(){
   var d=new Date();
   var day=d.getDay();
   var add=day===1?7:(8-day)%7||7;
   d.setDate(d.getDate()+add);
   try{return new Intl.DateTimeFormat(document.documentElement.lang||'es',{dateStyle:'medium'}).format(d);}catch(e){return d.toISOString().slice(0,10);}
 }
-function relicitaCpvText(value){
+function euTendersCpvText(value){
   return value==='72'||value==='48'?value:'48/72';
 }
-function relicitaFormatMessage(template, f, email){
+function euTendersFormatMessage(template, f, email){
   var region='';
   if(f.region && f.region.value && f.region.selectedIndex>=0){
     region=String(f.region.options[f.region.selectedIndex].textContent||'').trim();
   }
   return String(template||'')
     .split('{email}').join(email||'')
-    .split('{cpv}').join(relicitaCpvText(f.cpv?f.cpv.value:''))
-    .split('{date}').join(relicitaNextMondayLabel())
+    .split('{cpv}').join(euTendersCpvText(f.cpv?f.cpv.value:''))
+    .split('{date}').join(euTendersNextMondayLabel())
     .split('{region}').join(region);
 }
 function bindExtraSignups(){
@@ -376,19 +390,29 @@ function bindExtraSignups(){
           + '&region=' + encodeURIComponent(f.region ? f.region.value : '')
           + '&plan=' + encodeURIComponent(f.plan ? f.plan.value : '');
         if (f.interval && f.interval.value) url += '&interval=' + encodeURIComponent(f.interval.value);
-        return fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: email }) })
+        var payload = Object.assign({
+          email: email,
+          cpv: f.cpv ? f.cpv.value : '',
+          region: f.region ? f.region.value : '',
+          locale: document.documentElement.lang === 'es' ? 'es' : 'en'
+        }, typeof euTendersAttributionPayload === 'function' ? euTendersAttributionPayload() : {});
+        return fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) })
           .then(function(r){ if (!r.ok) return r.json().catch(function(){ return {}; }).then(function(body){ var msg = r.status === 400 ? (f.dataset.error || 'Error') : ((body.error && (body.error.hint || body.error.message)) || f.dataset.error || 'Error'); throw new Error(msg); }); return r.json(); })
           .then(function(){
+            if (typeof euTendersTrackSignup === 'function') euTendersTrackSignup(payload.event_id);
             if (m) {
               var success = f.dataset.success || '';
               if (f.dataset.successOutside && f.region && f.region.value && String(f.region.value).toUpperCase().indexOf('ES') !== 0) {
                 success = f.dataset.successOutside;
               }
               m.dataset.tone = 'ok';
-              m.textContent = relicitaFormatMessage(success, f, email);
+              m.textContent = euTendersFormatMessage(success, f, email);
+              if (f.dataset.calendarUrl) {
+                m.insertAdjacentHTML('afterend', '<p class="calendar-offer">' + euTendersEsc(f.dataset.calendarOffer || '') + ' <a href="' + euTendersEsc(f.dataset.calendarUrl) + '">' + euTendersEsc(f.dataset.calendarCta || '') + '</a></p>');
+              }
             }
             f.reset();
-            relicitaApplyPlan();
+            euTendersApplyPlan();
             done();
           })
           .catch(fail);
@@ -513,7 +537,7 @@ function bootSmoothFaq(){
     });
   });
 }
-relicitaApplyPlan();
+euTendersApplyPlan();
 bindExtraSignups();
 bootScrollReveal();
 bootScrollDepth();
@@ -561,7 +585,7 @@ if(sample&&!sample.hidden)bootDemoSample(sample);
       return;
     }
     try{
-      var payload={email:email,region:form.region?form.region.value:'',cpv:form.cpv?form.cpv.value:''};
+      var payload=Object.assign({email:email,region:form.region?form.region.value:'',cpv:form.cpv?form.cpv.value:'',locale:document.documentElement.lang==='es'?'es':'en'}, typeof euTendersAttributionPayload==='function'?euTendersAttributionPayload():{});
       var r=await fetch('/v1/demo/request?source=homepage&plan='+encodeURIComponent(form.plan?form.plan.value:'')+'&cpv='+encodeURIComponent(form.cpv?form.cpv.value:'')+'&region='+encodeURIComponent(form.region?form.region.value:''),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});
       if(!r.ok){
         var body=await r.json().catch(function(){return {};});
@@ -574,11 +598,12 @@ if(sample&&!sample.hidden)bootDemoSample(sample);
         } else fieldMsg=(body.error&&(body.error.hint||body.error.message))||form.dataset.error||'Error';
         throw new Error(fieldMsg);
       }
+      if(typeof euTendersTrackSignup==='function') euTendersTrackSignup(payload.event_id);
       var successTemplate=form.dataset.success||'';
       if(form.dataset.successOutside && form.region && form.region.value && String(form.region.value).toUpperCase().indexOf('ES')!==0) successTemplate=form.dataset.successOutside;
-      var detail=relicitaFormatMessage(successTemplate, form, email);
+      var detail=euTendersFormatMessage(successTemplate, form, email);
       if(shell){
-        shell.innerHTML='<div class="signup-success" role="status"><p class="cta-message" data-tone="ok">'+relicitaEsc(detail)+'</p></div>';
+        shell.innerHTML='<div class="signup-success" role="status"><p class="cta-message" data-tone="ok">'+euTendersEsc(detail)+'</p></div>';
       } else if(msg){
         msg.dataset.tone='ok';
         msg.textContent=detail;

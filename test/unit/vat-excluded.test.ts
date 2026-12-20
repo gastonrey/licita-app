@@ -1,6 +1,5 @@
-// Paid plan prices are net of VAT. Creem adds 21% at checkout
-// (39 € + IVA = 47,19 €). The suffix sits next to those prices in both
-// locales. price_monthly_cents stays the net amount.
+// Paid plan prices are net of VAT. Creem, as merchant of record, applies the
+// buyer's VAT rate or EU B2B reverse charge with a valid VAT ID.
 
 import { describe, expect, it } from 'vitest';
 import Fastify from 'fastify';
@@ -8,7 +7,8 @@ import { buildPricing } from '../../src/api/routes/pricing.js';
 import { registerWeb } from '../../src/web/pages.js';
 import { makeTestConfig } from './testconfig.js';
 
-const VAT_NOTE = 'Subscription prices exclude VAT (+ VAT). Creem adds 21% VAT at checkout.';
+const VAT_NOTE =
+  'Subscription prices exclude VAT. Applicable VAT, or EU B2B reverse charge with a valid VAT ID, is handled at Creem checkout.';
 
 async function html(url: string) {
   const app = Fastify({ logger: false });
@@ -34,15 +34,20 @@ describe('VAT is excluded from paid plan prices', () => {
     const home = await html('/es');
     expect(home.statusCode).toBe(200);
     expect(home.body).toContain('Precios sin IVA');
-    // Landing keeps a single VAT note — no per-card + IVA and no checkout math.
     expect(home.body).not.toContain('<span class="u">+ IVA</span>');
 
-    for (const url of ['/es/pricing', '/es/terms', '/es/developers']) {
-      const res = await html(url);
-      expect(res.statusCode, url).toBe(200);
-      expect(res.body, url).toContain('+ IVA');
-      expect(res.body, url).toContain('47,19');
-    }
+    const pricingEs = await html('/es/pricing');
+    expect(pricingEs.statusCode).toBe(200);
+    expect(pricingEs.body).toContain('+ IVA');
+    expect(pricingEs.body).toMatch(/inversión del sujeto pasivo/i);
+    expect(pricingEs.body).not.toMatch(/47,19|21 %/);
+    const developersEs = await html('/es/developers');
+    expect(developersEs.statusCode).toBe(200);
+    expect(developersEs.body).toMatch(/inversión del sujeto pasivo/i);
+    expect(developersEs.body).not.toMatch(/47,19|21 %/);
+    const termsEs = await html('/es/terms');
+    expect(termsEs.body).toMatch(/inversión del sujeto pasivo/i);
+    expect(termsEs.body).not.toMatch(/47,19|21 %/);
     const pricing = await html('/es/pricing');
     expect(pricing.body).toContain('<span class="n">39 €</span><span class="u">+ IVA</span>');
     expect(pricing.body).toContain('<span class="n">99 €</span><span class="u">+ IVA</span>');
@@ -60,12 +65,20 @@ describe('VAT is excluded from paid plan prices', () => {
     expect(home.body).toContain('Prices exclude VAT');
     expect(home.body).not.toContain('<span class="u">+ VAT</span>');
 
-    for (const url of ['/pricing', '/terms', '/developers', '/docs']) {
+    const pricingEn = await html('/pricing');
+    expect(pricingEn.statusCode).toBe(200);
+    expect(pricingEn.body).toContain('+ VAT');
+    expect(pricingEn.body).toMatch(/reverse charge/i);
+    expect(pricingEn.body).not.toMatch(/47\.19|21%/);
+    for (const url of ['/developers', '/docs']) {
       const res = await html(url);
       expect(res.statusCode, url).toBe(200);
-      expect(res.body, url).toContain('+ VAT');
-      expect(res.body, url).toContain('47.19');
+      expect(res.body, url).toMatch(/reverse charge/i);
+      expect(res.body, url).not.toMatch(/47\.19|21%/);
     }
+    const terms = await html('/terms');
+    expect(terms.body).toMatch(/reverse charge/i);
+    expect(terms.body).not.toMatch(/47\.19|21%/);
     const pricing = await html('/pricing');
     expect(pricing.body).toContain('<span class="n">€39</span><span class="u">+ VAT</span>');
     expect(pricing.body).toContain('<span class="n">€99</span><span class="u">+ VAT</span>');

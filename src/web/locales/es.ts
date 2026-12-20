@@ -535,7 +535,8 @@ export const es: Locale = {
 <h2>Qué datos conserva EU Tenders AI</h2>
 <p>EU Tenders AI es un servicio de inteligencia de contratación pública nativo de agentes. Indexa datos públicos de TED, PLACSP y de las fuentes nacionales bajo umbral activadas que tengan registros en vivo, y los expone vía REST y MCP. Los datos personales que tratamos se limitan a lo necesario para operar el servicio:</p>
 <ul>
-  <li><strong>Solicitudes de demo</strong> — cuando solicitas una demo, almacenamos solo el email que nos facilitas, además del canal, la URL de origen y las marcas de tiempo del ciclo de vida.</li>
+  <li><strong>Solicitudes de demo</strong> — cuando solicitas una demo, almacenamos el email que nos facilitas, además del canal, la URL de origen, las marcas de tiempo del ciclo de vida y, si existen, los campos de campaña de primer contacto (parámetros UTM, referrer inicial y ruta de aterrizaje).</li>
+  <li><strong>Cookies de marketing</strong> — los píxeles de Meta y X solo se cargan si aceptas las cookies de marketing. Puedes rechazarlas; el sitio sigue funcionando.</li>
   <li><strong>Emails de compra o suscripción</strong> — cuando compras un pack de créditos o te suscribes con el checkout de Creem, almacenamos el email del checkout para crear tu clave de API y tu cuenta de facturación.</li>
   <li><strong>Claves de API</strong> — generamos tu clave de cliente en el checkout y te la enviamos por email. Solo se almacena un hash criptográfico de la clave en el servidor; la clave en claro nunca se persiste tras su entrega.</li>
   <li><strong>Comprobantes de pago</strong> — las compras de créditos y los pagos por llamada con saldo se registran como filas de comprobante con importe, endpoint, proveedor y estado. Los pagos con tarjeta los gestiona Creem de principio a fin (Merchant of Record); nunca vemos ni almacenamos números de tarjeta.</li>
@@ -558,13 +559,13 @@ export const es: Locale = {
 <p>Puedes usar el servicio para la evaluación profesional de oportunidades de contratación pública y para integrarlo en tus propias herramientas y agentes, con sujeción a estos términos y a los términos aplicables de las fuentes de origen (TED, PLACSP y los portales nacionales citados en <a href="/es/data">datos</a>). No debes usar el servicio para infringir la ley, abusar o saturar la API, revender el índice en bruto como producto competidor ni eludir el pago.</p>
 <h2>Precios y pago</h2>
 <p>Los endpoints tienen precio por llamada; los precios completos se publican en <a href="/v1/pricing">/v1/pricing</a>. Pagas con packs de créditos prepagos comprados con tarjeta a través de Creem (<code>POST /v1/creem/checkout</code>) y consumes el saldo enviando <code>x-client-key</code>; las suscripciones también se pagan con Creem. Creem procesa los pagos como Merchant of Record; nunca vemos los datos de la tarjeta.</p>
-<p>Los precios de los planes de pago con tarjeta no incluyen IVA. Creem suma el 21 % en el checkout (39 € + IVA = 47,19 €).</p>
+<p>Los precios de los planes de pago con tarjeta no incluyen IVA. El IVA aplicable, o la inversión del sujeto pasivo B2B de la UE con un NIF-IVA válido, se gestiona en el checkout de Creem.</p>
 <h2>Claves de API y créditos</h2>
 <p>Tu clave de API se emite una sola vez y se te envía por email tras el checkout; solo se almacena un hash. Guárdala bien: es el único identificador de tu saldo de créditos, y un saldo perdido no se puede recuperar actualmente. Los créditos prepagados no caducan nunca.</p>
 <h2>Calidad de los datos</h2>
 <p>Los valores indexados proceden de fuentes públicas con evidencia. Las señales de renovación y de oportunidad son heurísticas deterministas; la confianza refleja la fuerza de la evidencia, no una probabilidad. EU Tenders AI no declara una certificación, un SLA de disponibilidad ni idoneidad para una decisión concreta. Verifica antes de basar una decisión material en los datos.</p>
 <h2>Propiedad intelectual</h2>
-<p>La aplicación EU Tenders AI es de código abierto bajo licencia MIT (<a href="https://github.com/gastonrey/licita-app">github.com/gastonrey/licita-app</a>). Los datos indexados siguen sujetos a los términos de sus fuentes de origen.</p>
+<p>La aplicación EU Tenders AI está disponible bajo licencia MIT. Los datos indexados siguen sujetos a los términos de sus fuentes de origen.</p>
 <h2>Cambios y contacto</h2>
 <p>Podemos actualizar estos términos; el uso continuado tras publicar un cambio constituye aceptación. ¿Preguntas? Email a <a href="mailto:{email}">{email}</a>.</p>
 <p><em>Última actualización: septiembre de 2026.</em></p>`,
@@ -608,7 +609,7 @@ export const es: Locale = {
       'EU Tenders AI muestra a pymes europeas de software, IT y ciber qué contratos públicos se relicitan. Radar de renovaciones de software e IT (CPV 48 y 72). TED cubre la UE por encima del umbral. La cobertura bajo umbral sigue el índice en vivo.',
   },
   plans: {
-    vat: 'Precios sin IVA. En el checkout se suma el 21 % (39 € + IVA = 47,19 €).',
+    vat: 'Precios sin IVA. El IVA aplicable, o la inversión del sujeto pasivo B2B de la UE con un NIF-IVA válido, se gestiona en el checkout de Creem.',
     vatLanding: 'Precios sin IVA.',
     vatSuffix: '+ IVA',
     billingMonthly: 'Mensual',
@@ -662,6 +663,35 @@ export const es: Locale = {
     payTeamMonthly: 'Has elegido Team, 199 € + IVA al mes. El pago continúa en Creem. No vemos los datos de la tarjeta.',
     checkoutNoscript: 'Sin JavaScript guardamos el email como interés y no se abre el pago.',
   },
+  consent: {
+    title: 'Cookies de marketing',
+    body: 'Usamos cookies de marketing opcionales para medir anuncios de Meta y X. Permanecen desactivadas salvo que aceptes. Si rechazas, las cookies necesarias del sitio siguen funcionando.',
+    accept: 'Aceptar',
+    reject: 'Rechazar',
+  },
+  roi: {
+    title: 'Una renovación CPV 72 real junto al precio de Radar',
+    lead: 'Una renovación real de servicios IT de la muestra pública, junto a Radar a 39 €/mes sin IVA. Las cifras salen del índice; si falta un valor, se indica que no consta.',
+    empty: 'No hay una renovación CPV 72 próxima con importe de contrato publicado en la muestra actual.',
+    value: 'Importe del contrato',
+    country: 'País',
+    window: 'Ventana estimada de renovación',
+    price: 'Precio Radar',
+    priceValue: '39 €/mes',
+  },
+  acquisition: {
+    title: 'Cómo usan el radar los equipos de contratación',
+    expireTitle: 'Detectar contratos IT y de seguridad que vencen',
+    expireBody: 'Detecta clientes del sector público cuyos contratos de IT o seguridad vencen en 6-12 meses, mientras la ventana de preparación sigue abierta.',
+    competitorsTitle: 'Seguir contratos de competidores antes de la republicación',
+    competitorsBody: 'Sigue los contratos que vencen de tus competidores antes de que se vuelvan a publicar, para preparar la siguiente convocatoria.',
+    bidsTitle: 'Preparar ofertas con meses de antelación',
+    bidsBody: 'Usa la ventana estimada de renovación para preparar ofertas con meses de antelación a la publicación.',
+  },
+  calendar: {
+    offer: 'Opcional: reserva una llamada de 15 minutos para ajustar los filtros de CPV y país.',
+    cta: 'Reservar una llamada de 15 minutos',
+  },
   radarPage: {
     title: 'Contratos públicos de software que vencen',
     metaDescription:
@@ -701,7 +731,7 @@ export const es: Locale = {
       'Llamadas REST y herramientas MCP al índice de EU Tenders AI, pagadas desde tu saldo de créditos prepagos comprado con tarjeta en Creem. Los planes para personas están en la página de precios.',
     h1: 'API y MCP para integraciones',
     intro:
-      'Si quieres que una persona lea el radar, empieza en Precios. Los planes de pago de esa página no incluyen IVA (+ IVA); Creem suma el 21 % en el checkout (39 € + IVA = 47,19 €). Esta página es la interfaz para máquinas: llamadas REST de pago y herramientas MCP. No hace falta nada de aquí para recibir el email semanal.',
+      'Si quieres que una persona lea el radar, empieza en Precios. Los planes de pago de esa página no incluyen IVA. El IVA aplicable, o la inversión del sujeto pasivo B2B de la UE con un NIF-IVA válido, se gestiona en el checkout de Creem. Esta página es la interfaz para máquinas: llamadas REST de pago y herramientas MCP. No hace falta nada de aquí para recibir el email semanal.',
     docsCta: 'Leer la documentación',
     mcpCta: 'Servidor MCP',
     ladderTitle: 'Pago por llamada',

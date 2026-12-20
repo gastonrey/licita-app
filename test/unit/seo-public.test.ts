@@ -401,7 +401,7 @@ describe('P1 Organization logo + sameAs', () => {
     expect(org?.logo).not.toBe(`${BASE}/og.png`);
     const sameAs = org?.sameAs as string[];
     expect(Array.isArray(sameAs)).toBe(true);
-    expect(sameAs).toContain('https://github.com/gastonrey/licita-app');
+    expect(sameAs).not.toContain('https://github.com/gastonrey/licita-app');
     expect(sameAs).toContain('https://glama.ai/mcp/servers/gastonrey/licita-app');
     expect(JSON.stringify(org)).not.toMatch(/"email"|"founder"|"telephone"|"@type":\s*"Person"|gmail\.com/i);
     await app.close();

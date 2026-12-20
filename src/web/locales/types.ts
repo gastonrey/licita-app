@@ -351,6 +351,35 @@ export interface Locale {
     payTeamMonthly: string;
     checkoutNoscript: string;
   };
+  consent: {
+    title: string;
+    body: string;
+    accept: string;
+    reject: string;
+  };
+  roi: {
+    title: string;
+    lead: string;
+    empty: string;
+    value: string;
+    country: string;
+    window: string;
+    price: string;
+    priceValue: string;
+  };
+  acquisition: {
+    title: string;
+    expireTitle: string;
+    expireBody: string;
+    competitorsTitle: string;
+    competitorsBody: string;
+    bidsTitle: string;
+    bidsBody: string;
+  };
+  calendar: {
+    offer: string;
+    cta: string;
+  };
   radarPage: {
     title: string;
     metaDescription: string;
