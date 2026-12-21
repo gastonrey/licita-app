@@ -40,6 +40,9 @@ export interface NotifyConfig {
   /** Deployment origin (env BASE_URL) for links inside emails. Empty when
    *  unset — links fall back to root-relative form, never a hardcoded host. */
   baseUrl?: string;
+  /** Optional booking URL. Rendered in the lead ack only when set. */
+  calendarBookingUrl?: string;
+  locale?: 'en' | 'es';
 }
 
 interface ResendPayload {
@@ -162,7 +165,17 @@ export function notifyNewLead(_db: Db, log: NotifyLogger, lead: NotifyLead, cfg:
   });
 }
 
-function buildAckHtml(email: string, baseUrl: string): string {
+function calendarBookingParagraph(url: string | undefined, locale: 'en' | 'es' | undefined): string {
+  const href = (url ?? '').trim();
+  if (!/^https:\/\//i.test(href)) return '';
+  const safe = escapeHtml(href);
+  if (locale === 'es') {
+    return `<p>Si quieres, puedes reservar una llamada opcional de 15 minutos para ajustar los filtros de CPV y país: <a href="${safe}">${safe}</a>.</p>`;
+  }
+  return `<p>If you want, you can book an optional 15-minute call to tailor CPV and country filters: <a href="${safe}">${safe}</a>.</p>`;
+}
+
+function buildAckHtml(email: string, baseUrl: string, calendarBookingUrl?: string, locale?: 'en' | 'es'): string {
   const safeEmail = escapeHtml(email);
   const radarUrl = absoluteUrl(baseUrl, '/radar');
   return `<!doctype html>
@@ -172,6 +185,7 @@ function buildAckHtml(email: string, baseUrl: string): string {
 <p>Thank you for requesting the free weekly radar. No card was charged and no meeting was booked.</p>
 <p>Each week we will send up to 5 real software and IT public-contract renewals (CPV 48 and 72), with the buyer, amount, source (TED or PLACSP) and estimated date. If you chose a CPV and a region at signup, the email uses that filter.</p>
 <p>The public sample is at <a href="${escapeHtml(radarUrl)}">${escapeHtml(radarUrl)}</a>.</p>
+${calendarBookingParagraph(calendarBookingUrl, locale)}
 <p style="font-size: 13px; color: #666;">The EU Tenders AI team</p>
 <p style="font-size: 12px; color: #666;">EU Tenders AI is an independent service and is not affiliated with the European Union or its institutions.</p>
 </body></html>`;
@@ -196,7 +210,7 @@ export function notifyLeadAck(log: NotifyLogger, lead: NotifyLead, cfg: NotifyCo
     from: cfg.resendFrom,
     to: [lead.email],
     subject: 'EU Tenders AI signup received',
-    html: buildAckHtml(lead.email, cfg.baseUrl ?? ''),
+    html: buildAckHtml(lead.email, cfg.baseUrl ?? '', cfg.calendarBookingUrl, cfg.locale),
     reply_to: cfg.notifyEmail,
   });
 }
@@ -299,7 +313,7 @@ function buildCreditPackKeyHtml(clientKey: string, pack: string, balanceUsd: str
   const pricingUrl = absoluteUrl(baseUrl, '/pricing');
   return `<!doctype html>
 <html lang="es"><body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #1a1a1a;">
-<h1 style="font-size: 18px; margin: 0 0 16px;">Tus créditos de Relicita están listos</h1>
+<h1 style="font-size: 18px; margin: 0 0 16px;">Tus créditos de EU Tenders AI están listos</h1>
 <p>Gracias por tu compra de créditos (pack $${escapeHtml(pack)}). Tu saldo disponible es <strong>$${escapeHtml(balanceUsd)}</strong>.</p>
 <p>Esta es tu clave de API. <strong>Es la única vez que la verás</strong>; guárdala:</p>
 <div style="background: #f5f5f5; border: 1px solid #ddd; border-radius: 6px; padding: 16px; margin: 16px 0;">
@@ -309,7 +323,7 @@ function buildCreditPackKeyHtml(clientKey: string, pack: string, balanceUsd: str
 <pre style="background: #f5f5f5; border-radius: 4px; padding: 12px; font-size: 13px; overflow-x: auto;"><code>curl -H "x-client-key: ${safeKey}" \\
   "${absoluteUrl(baseUrl, '/v1/search?q=software')}"</code></pre>
 <p>Consulta tu saldo en <code>GET /v1/billing</code> con esa misma cabecera. Documentación: <a href="${escapeHtml(docsUrl)}">${escapeHtml(docsUrl)}</a>. Más créditos: <a href="${escapeHtml(pricingUrl)}">${escapeHtml(pricingUrl)}</a>.</p>
-<p style="font-size: 13px; color: #666;">El equipo de Relicita</p>
+<p style="font-size: 13px; color: #666;">El equipo de EU Tenders AI</p>
 </body></html>`;
 }
 
@@ -325,7 +339,7 @@ export function notifyCreditPackKey(
   sendEmail(log, cfg.resendApiKey, {
     from: cfg.resendFrom,
     to: [email],
-    subject: `Tus créditos de Relicita están listos (pack $${pack})`,
+    subject: `Tus créditos de EU Tenders AI están listos (pack $${pack})`,
     html: buildCreditPackKeyHtml(clientKey, pack, cfg.balanceUsd ?? pack, cfg.baseUrl ?? ''),
     reply_to: cfg.notifyEmail,
   }, 'credit pack key');

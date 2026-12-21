@@ -99,7 +99,7 @@ export function buildRenewalPreviewQuery(q: RadarPreviewQuery, limit = RADAR_PRE
   const text = `
 SELECT
   fs.id, fs.signal_type, fs.cpv, fs.window_start, fs.window_end, fs.confidence, fs.basis,
-  b.id AS buyer_id, b.name AS buyer_name,
+  b.id AS buyer_id, b.name AS buyer_name, b.country AS buyer_country,
   c.id AS incumbent_id, c.name AS incumbent_name,
   ct.title AS contract_title, ct.value AS contract_value, ct.currency AS contract_currency,
   ct.end_date AS contract_end, ct.framework AS contract_framework,
@@ -200,7 +200,11 @@ function mapRenewal(row: Record<string, unknown>): Record<string, unknown> {
     confidence: (row.confidence as string) ?? null,
     buyer:
       row.buyer_name != null
-        ? { id: row.buyer_id != null ? Number(row.buyer_id) : null, name: String(row.buyer_name) }
+        ? {
+            id: row.buyer_id != null ? Number(row.buyer_id) : null,
+            name: String(row.buyer_name),
+            country: (row.buyer_country as string) ?? null,
+          }
         : null,
     incumbent:
       row.incumbent_name != null

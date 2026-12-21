@@ -118,6 +118,16 @@ export interface AppConfig {
    *  The only addresses a digest ever sends to — the rate-guard that makes
    *  test/dev digest runs incapable of emailing strangers. */
   digestBcc: string;
+  /** Meta Pixel id (env META_PIXEL_ID). Empty disables the browser pixel. */
+  metaPixelId: string;
+  /** Meta Conversions API token (env META_CAPI_ACCESS_TOKEN). Empty skips CAPI. */
+  metaCapiAccessToken: string;
+  /** X Pixel id (env X_PIXEL_ID). Empty disables the browser pixel. */
+  xPixelId: string;
+  /** X signup conversion event id (env X_CONVERSION_EVENT_ID). */
+  xConversionEventId: string;
+  /** Optional 15-minute booking URL (env CALENDAR_BOOKING_URL). Empty hides the CTA. */
+  calendarBookingUrl: string;
 }
 
 /** Creem product ids for the public Radar / Pro / Team prices. */
@@ -290,5 +300,10 @@ export function loadConfig(): AppConfig {
     digestFromEmail: env('DIGEST_FROM_EMAIL'),
     digestBcc: env('DIGEST_BCC'),
     trialEnabled: env('TRIAL_ENABLED', 'false') === 'true',
+    metaPixelId: env('META_PIXEL_ID'),
+    metaCapiAccessToken: env('META_CAPI_ACCESS_TOKEN'),
+    xPixelId: env('X_PIXEL_ID'),
+    xConversionEventId: env('X_CONVERSION_EVENT_ID'),
+    calendarBookingUrl: env('CALENDAR_BOOKING_URL'),
   };
 }

@@ -45,7 +45,7 @@ const CONTRACT_NEEDLES = [
   'PLACSP',
   'id="renewal-table"',
   'id="alta"',
-  '/v1/radar/preview?window_months=12',
+  '/v1/radar/preview?cpv=72&window_months=12',
 ];
 
 describe('human homepage (English at /, Spanish at /es)', () => {

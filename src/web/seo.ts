@@ -20,7 +20,6 @@ export const LOGO_IMAGE_HEIGHT = 512;
 
 /** Public profiles only — never personal socials of the operator. */
 export const ORGANIZATION_SAME_AS = [
-  'https://github.com/gastonrey/licita-app',
   'https://glama.ai/mcp/servers/gastonrey/licita-app',
 ] as const;
 

@@ -11,6 +11,7 @@ import { dateStr, envelope, notFound, num, publicNoticeUrl, type RouteCtx, HttpE
 import { openWindowSql, renewalHorizonIso, SIGNAL_ORDER_SQL, sortRenewalRows } from './renewals.js';
 import { z } from 'zod';
 import { notifyLeadAck, notifyNewLead } from '../../obs/notify.js';
+import { sendMetaCompleteRegistration } from '../../obs/meta-capi.js';
 import { DEMO_REGION_CODE_SET } from '../../domain/regions.js';
 import { DEMO_SOURCE_SQL, loadSourceMetadata } from '../../domain/coverage.js';
 
@@ -34,8 +35,32 @@ export const demoRequestSchema = z.object({
     (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
     z.enum(['en', 'es']).optional(),
   ),
+  utm_source: optionalAttr(200),
+  utm_medium: optionalAttr(200),
+  utm_campaign: optionalAttr(200),
+  utm_content: optionalAttr(200),
+  utm_term: optionalAttr(200),
+  referrer: optionalAttr(500),
+  landing_path: optionalAttr(500),
+  event_id: optionalAttr(80),
+  marketing_consent: z.boolean().optional(),
 });
+
+function optionalAttr(max: number) {
+  return z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.string().trim().max(max).optional(),
+  );
+}
 export const demoRequestValidation = validate(demoRequestSchema, 'body');
+
+function absoluteEventUrl(baseUrl: string, landingPath: string | undefined): string | undefined {
+  if (!landingPath) return undefined;
+  if (/^https?:\/\//i.test(landingPath)) return landingPath;
+  const origin = baseUrl.replace(/\/$/, '');
+  if (!origin) return landingPath;
+  return `${origin}${landingPath.startsWith('/') ? landingPath : `/${landingPath}`}`;
+}
 
 /** Lead lifecycle states (mirrors the migrations/008 CHECK domain). */
 export const LEAD_STATUSES = ['new', 'contacted', 'used', 'paid', 'lost'] as const;
@@ -63,10 +88,36 @@ export function channelFor(query: Record<string, unknown>, referer?: string): st
 
 export function demoRequestHandler(ctx: RouteCtx) {
   return async (req: FastifyRequest, reply: FastifyReply) => {
-    const body = req.body as { email: string; cpv?: string; region?: string; locale?: 'en' | 'es' };
+    const body = req.body as {
+      email: string;
+      cpv?: string;
+      region?: string;
+      locale?: 'en' | 'es';
+      utm_source?: string;
+      utm_medium?: string;
+      utm_campaign?: string;
+      utm_content?: string;
+      utm_term?: string;
+      referrer?: string;
+      landing_path?: string;
+      event_id?: string;
+      marketing_consent?: boolean;
+    };
     const query = (req.query ?? {}) as Record<string, unknown>;
     const referer = typeof req.headers.referer === 'string' ? req.headers.referer : undefined;
     const sourceUrl = req.url.includes('?') ? req.url : referer ?? null;
+    // A browser signup sends the stored first-touch attribution (landing_path
+    // is always present). When it does, an absent referrer means the visit was
+    // direct — do not fall back to the HTTP Referer header, which for a
+    // same-origin fetch is the page itself. Non-JS form posts keep the header.
+    const hasClientAttribution =
+      body.landing_path !== undefined ||
+      body.referrer !== undefined ||
+      body.utm_source !== undefined ||
+      body.utm_medium !== undefined ||
+      body.utm_campaign !== undefined ||
+      body.utm_content !== undefined ||
+      body.utm_term !== undefined;
     const locale =
       body.locale ??
       (typeof referer === 'string' && /\/es(\/|$|\?)/.test(referer) ? 'es' : 'en');
@@ -88,18 +139,44 @@ export function demoRequestHandler(ctx: RouteCtx) {
     let inserted;
     try {
       inserted = await ctx.db.query(
-        `INSERT INTO demo_requests (email, channel, source_url, cpv, region, locale) VALUES ($1, $2, $3, $4, $5, $6)
+        `INSERT INTO demo_requests (
+           email, channel, source_url, cpv, region, locale,
+           utm_source, utm_medium, utm_campaign, utm_content, utm_term, referrer, landing_path
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
          ON CONFLICT DO NOTHING
          RETURNING ${LEAD_ROW_SQL}`,
-        [body.email, channelFor(query, referer), sourceUrl, body.cpv ?? null, body.region ?? null, locale],
+        [
+          body.email,
+          channelFor(query, referer),
+          sourceUrl,
+          body.cpv ?? null,
+          body.region ?? null,
+          locale,
+          body.utm_source ?? null,
+          body.utm_medium ?? null,
+          body.utm_campaign ?? null,
+          body.utm_content ?? null,
+          body.utm_term ?? null,
+          hasClientAttribution ? (body.referrer ?? null) : (referer ?? null),
+          body.landing_path ?? null,
+        ],
       );
     } catch {
-      inserted = await ctx.db.query(
-        `INSERT INTO demo_requests (email, channel, source_url) VALUES ($1, $2, $3)
-         ON CONFLICT DO NOTHING
-         RETURNING ${LEAD_ROW_SQL}`,
-        [body.email, channelFor(query, referer), sourceUrl],
-      );
+      try {
+        inserted = await ctx.db.query(
+          `INSERT INTO demo_requests (email, channel, source_url, cpv, region, locale) VALUES ($1, $2, $3, $4, $5, $6)
+           ON CONFLICT DO NOTHING
+           RETURNING ${LEAD_ROW_SQL}`,
+          [body.email, channelFor(query, referer), sourceUrl, body.cpv ?? null, body.region ?? null, locale],
+        );
+      } catch {
+        inserted = await ctx.db.query(
+          `INSERT INTO demo_requests (email, channel, source_url) VALUES ($1, $2, $3)
+           ON CONFLICT DO NOTHING
+           RETURNING ${LEAD_ROW_SQL}`,
+          [body.email, channelFor(query, referer), sourceUrl],
+        );
+      }
     }
     let lead = inserted.rows[0] as
       | { id: number; email: string; channel: string; source_url: string | null; status: string; created_at: unknown }
@@ -129,7 +206,18 @@ export function demoRequestHandler(ctx: RouteCtx) {
         resendFrom: ctx.config.resendFrom,
         demoAutoReplyEnabled: ctx.config.demoAutoReplyEnabled,
         baseUrl: ctx.config.baseUrl,
+        calendarBookingUrl: ctx.config.calendarBookingUrl,
+        locale,
       });
+      if (body.marketing_consent === true && body.event_id) {
+        sendMetaCompleteRegistration(req.log, {
+          pixelId: ctx.config.metaPixelId,
+          accessToken: ctx.config.metaCapiAccessToken,
+          eventId: body.event_id,
+          email: body.email,
+          eventSourceUrl: absoluteEventUrl(ctx.config.baseUrl, body.landing_path),
+        });
+      }
     }
     if (String(req.headers['content-type'] ?? '').startsWith('application/x-www-form-urlencoded')) {
       return reply.code(303).header('location', '/?demo=success').send();

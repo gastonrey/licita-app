@@ -149,12 +149,17 @@ services:
       CREEM_PRODUCT_ID_CREDITS_25: ${CREEM_PRODUCT_ID_CREDITS_25:-}
       RESEARCH_PRICE_USD: "${RESEARCH_PRICE_USD:-0.50}"
       TRIAL_ENABLED: "${TRIAL_ENABLED:-false}"
+      META_PIXEL_ID: ${META_PIXEL_ID:-}
+      META_CAPI_ACCESS_TOKEN: ${META_CAPI_ACCESS_TOKEN:-}
+      X_PIXEL_ID: ${X_PIXEL_ID:-}
+      X_CONVERSION_EVENT_ID: ${X_CONVERSION_EVENT_ID:-}
+      CALENDAR_BOOKING_URL: ${CALENDAR_BOOKING_URL:-}
     # No host port mapping: the reverse proxy (Caddy) reaches this service by
     # its DNS name (`app`) over the shared Docker network.
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/health || exit 1"]
       interval: 30s
-      timeout: 3s
+      timeout: 12s
       start_period: 10s
       retries: 3
     restart: unless-stopped

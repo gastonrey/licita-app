@@ -454,7 +454,7 @@ const TOOLS: Record<string, ToolDef> = {
     endpointKey: 'POST /v1/research',
     description:
       'High-level EU public procurement intelligence for a topic: recent tenders, relevant renewal signals, company opportunities and active buyers, each with evidence and an evidence-strength confidence label. ' +
-      'Deterministic over the licita database (no LLM). Costs $0.50 per call from prepaid credits. ' +
+      'Deterministic over the EU Tenders AI database (no LLM). Costs $0.50 per call from prepaid credits. ' +
       'Use when an agent needs a research brief on a topic rather than raw rows from search_tenders/get_renewals.',
     hints: { readOnly: true, destructive: false, idempotent: true, openWorld: true },
     schema: {

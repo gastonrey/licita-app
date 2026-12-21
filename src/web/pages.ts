@@ -14,6 +14,7 @@ import { HUMAN_CSS } from './site.css.js';
 import { t, href, otherLocale, languageName, bareHumanPath, type LocaleCode } from './i18n.js';
 import type { TrustPageSlug } from './locales/types.js';
 import { homeScript, radarScript, signupScript } from './preview-script.js';
+import { consentBanner, trackingBoot } from './tracking-script.js';
 import { OG_PNG } from './og-image.js';
 import type { Db } from '../db/client.js';
 import { radarPreviewData } from '../api/routes/radar.js';
@@ -177,11 +178,13 @@ ${jsonLd}
 <style>${CSS}</style>
 </head>
 <body${bodyAttr}>
+${consentBanner(locale)}
 ${nav(locale, opts.path ?? '/', opts.switcher !== false, opts.switchSearch ?? '')}
 <main id="main-content" tabindex="-1">
 ${body}
 </main>
 ${footer(locale)}
+${trackingBoot(opts.config)}
 <script>(function(){var h=document.querySelector('.site-header');if(h){var onScroll=function(){h.classList.toggle('is-scrolled',window.scrollY>12);};onScroll();window.addEventListener('scroll',onScroll,{passive:true});}var b=document.getElementById('burger'),n=document.getElementById('primary-nav');if(b&&n){function setOpen(o){n.classList.toggle('open',o);b.setAttribute('aria-expanded',o?'true':'false');b.textContent=o?'✕':'☰';}b.addEventListener('click',function(){setOpen(!n.classList.contains('open'));});document.addEventListener('keydown',function(e){if(e.key==='Escape'&&n.classList.contains('open')){setOpen(false);b.focus();}});}document.querySelectorAll('a.lang-switch').forEach(function(a){a.addEventListener('click',function(e){if(!location.hash)return;e.preventDefault();var href=a.getAttribute('href')||'/';var hash=location.hash;location.href=href.split('#')[0]+hash;});});if(location.hash==='#alta'){var email=document.getElementById('demo-request-email')||document.querySelector('#alta input[type=email]');if(email)setTimeout(function(){email.focus();},0);}document.querySelectorAll('a[href*="#alta"]').forEach(function(a){a.addEventListener('click',function(){setTimeout(function(){var email=document.getElementById('demo-request-email')||document.querySelector('#alta input[type=email]');if(email)email.focus();},0);});});})();</script>
 </body></html>`;
 }
@@ -282,7 +285,7 @@ const RESEARCH_EXAMPLE = `# POST /v1/research — pay per call (from prepaid cre
       {"source": "signal", "source_ref": "https://ted.europa.eu/udl?uri=TED:NOTICE:222-2026:TEXT:EN:HTML"}
     ],
     "generated_at": "2026-08-18T10:00:00.000Z",
-    "methodology": "Deterministic high-level EU procurement intelligence over the licita database — NOT a probability estimate."
+    "methodology": "Deterministic high-level EU procurement intelligence over the EU Tenders AI database — NOT a probability estimate."
   }
 }`;
 
@@ -302,6 +305,11 @@ const MCP_TOOLS = [
 
 // Demand-capture CTA: role inbox on the public host (eutendersai.com).
 const CONTACT_EMAIL = 'hola@eutendersai.com';
+
+/** Optional booking URL, accepted only when it is an absolute https link. */
+function safeCalendarUrl(config: AppConfig): string {
+  return /^https:\/\//i.test(config.calendarBookingUrl) ? config.calendarBookingUrl : '';
+}
 
 /** Footer Alfa (paper) — shared across every public page. */
 function footer(locale: LocaleCode): string {
@@ -337,13 +345,13 @@ function footer(locale: LocaleCode): string {
       <li><a href="${href(l, '/privacy')}">${t(l, 'footer.privacy')}</a></li>
       <li><a href="${href(l, '/terms')}">${t(l, 'footer.terms')}</a></li>
       <li><a href="${href(l, '/status')}">${t(l, 'footer.status')}</a></li>
+      <li><button type="button" class="footer-link-btn" data-consent-open>${t(l, 'consent.settings')}</button></li>
     </ul>
   </div>
   <div class="footer-col">
     <h3>${t(l, 'footer.contact')}</h3>
     <ul>
       <li><a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a></li>
-      <li><a href="https://github.com/gastonrey/licita-app">${t(l, 'footer.github')}</a></li>
     </ul>
   </div>
 </div>
@@ -433,10 +441,87 @@ async function liveOffer(config: AppConfig, locale: LocaleCode, db?: Db): Promis
   }
 }
 
+function moneyLabel(locale: LocaleCode, value: unknown, currency: unknown): string {
+  const n = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(n) || n <= 0) return t(locale, 'home.renewalTable.notReported');
+  const code = typeof currency === 'string' && currency ? currency : '';
+  try {
+    return new Intl.NumberFormat(locale === 'es' ? 'es' : 'en', code
+      ? { style: 'currency', currency: code, maximumFractionDigits: 0 }
+      : { maximumFractionDigits: 0 }).format(n);
+  } catch {
+    return `${n} ${code}`.trim();
+  }
+}
+
+function dayLabel(locale: LocaleCode, iso: unknown): string {
+  if (!iso) return t(locale, 'home.renewalTable.notReported');
+  const d = new Date(String(iso).slice(0, 10) + 'T00:00:00');
+  if (Number.isNaN(d.getTime())) return String(iso);
+  return new Intl.DateTimeFormat(locale === 'es' ? 'es' : 'en', { dateStyle: 'medium' }).format(d);
+}
+
+function roiSection(locale: LocaleCode, row: Record<string, unknown> | null): string {
+  const l = locale;
+  if (!row) {
+    return `<section class="band band-surface" id="roi-evidence" aria-labelledby="roi-heading">
+  <div class="band-inner">
+    <h2 id="roi-heading">${t(l, 'roi.title')}</h2>
+    <p class="empty-note">${t(l, 'roi.empty')}</p>
+  </div>
+</section>`;
+  }
+  const contract = (row.contract ?? {}) as Record<string, unknown>;
+  const buyer = (row.buyer ?? {}) as Record<string, unknown>;
+  const value = contract.value;
+  const country = buyer.country ? String(buyer.country) : t(l, 'home.renewalTable.notReported');
+  return `<section class="band band-surface" id="roi-evidence" aria-labelledby="roi-heading">
+  <div class="band-inner">
+    <h2 id="roi-heading">${t(l, 'roi.title')}</h2>
+    <p class="band-lead">${t(l, 'roi.lead')}</p>
+    <dl class="roi-grid">
+      <div><dt>${t(l, 'roi.value')}</dt><dd>${escapeAttr(moneyLabel(l, value, contract.currency))}</dd></div>
+      <div><dt>${t(l, 'roi.country')}</dt><dd>${escapeAttr(country)}</dd></div>
+      <div><dt>${t(l, 'roi.window')}</dt><dd>${escapeAttr(dayLabel(l, row.window_start))} – ${escapeAttr(dayLabel(l, row.window_end))}</dd></div>
+      <div><dt>${t(l, 'roi.price')}</dt><dd>${t(l, 'roi.priceValue')}</dd></div>
+    </dl>
+  </div>
+</section>`;
+}
+
+function acquisitionSection(locale: LocaleCode): string {
+  const l = locale;
+  return `<section class="band band-canvas" id="acquisition-cases" aria-labelledby="acquisition-heading">
+  <div class="band-inner">
+    <h2 id="acquisition-heading">${t(l, 'acquisition.title')}</h2>
+    <ul class="acquisition-list">
+      <li><h3>${t(l, 'acquisition.expireTitle')}</h3><p>${t(l, 'acquisition.expireBody')}</p></li>
+      <li><h3>${t(l, 'acquisition.competitorsTitle')}</h3><p>${t(l, 'acquisition.competitorsBody')}</p></li>
+      <li><h3>${t(l, 'acquisition.bidsTitle')}</h3><p>${t(l, 'acquisition.bidsBody')}</p></li>
+    </ul>
+  </div>
+</section>`;
+}
+
+async function roiRow(db?: Db): Promise<Record<string, unknown> | null> {
+  if (!db) return null;
+  try {
+    const data = await radarPreviewData(db, { cpv: '72', window_months: 12 });
+    const rows = (data.renewals as { rows: Array<Record<string, unknown>> }).rows;
+    return rows.find((row) => {
+      const contract = row.contract as { value?: unknown } | null;
+      const n = Number(contract?.value);
+      return Number.isFinite(n) && n > 0;
+    }) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 async function homeSampleHtml(locale: LocaleCode, coverage: string, db?: Db): Promise<string> {
   if (!db) return ssrLoadingSample(locale);
   try {
-    const data = await radarPreviewData(db, { window_months: 12 });
+    const data = await radarPreviewData(db, { cpv: '72', window_months: 12 });
     const rows = (data.renewals as { rows: Array<Record<string, unknown>> }).rows;
     if (rows.length === 0) return ssrEvidenceSample(locale, coverage);
     return ssrLiveSample(locale, rows);
@@ -634,6 +719,7 @@ function signupForm(
     plan?: string;
     interval?: CreemInterval;
     checkout?: boolean;
+    calendarUrl?: string;
   },
 ): string {
   const l = locale;
@@ -672,7 +758,7 @@ function signupForm(
  data-email-error="${escapeAttr(t(l, 'home.signupExtra.emailError'))}"
  data-region-error="${escapeAttr(t(l, 'home.signupExtra.regionError'))}"
  data-network-error="${escapeAttr(t(l, 'home.signupExtra.networkError'))}"
- data-rate-limit-error="${escapeAttr(t(l, 'home.signupExtra.rateLimitError'))}">
+ data-rate-limit-error="${escapeAttr(t(l, 'home.signupExtra.rateLimitError'))}"${opts.calendarUrl ? ` data-calendar-url="${escapeAttr(opts.calendarUrl)}" data-calendar-offer="${escapeAttr(t(l, 'calendar.offer'))}" data-calendar-cta="${escapeAttr(t(l, 'calendar.cta'))}"` : ''}>
 <div class="form-field">
 <label for="${prefix}-email">${t(l, 'home.ctaDemo.emailLabel')}</label>
 <input id="${prefix}-email" name="email" type="email" inputmode="email" autocomplete="email" spellcheck="false" required placeholder="${escapeAttr(t(l, 'home.ctaDemo.emailPlaceholder'))}" aria-describedby="${prefix}-email-error" pattern="[^@\\s]+@[^@\\s]+\\.[^@\\s]+">
@@ -798,7 +884,7 @@ function heroHorizonSvg(locale: LocaleCode): string {
 </figure>`;
 }
 
-function homePage(config: AppConfig, locale: LocaleCode, demoStatus = false, sampleHtml?: string, coverage = coverageOfferSentence(null, locale)): string {
+function homePage(config: AppConfig, locale: LocaleCode, demoStatus = false, sampleHtml?: string, coverage = coverageOfferSentence(null, locale), roiHtml = roiSection(locale, null)): string {
   const l = locale;
   const path = href(l, '/');
   const vars = { email: CONTACT_EMAIL, year: String(new Date().getFullYear()) };
@@ -866,6 +952,9 @@ function homePage(config: AppConfig, locale: LocaleCode, demoStatus = false, sam
   </div>
 </section>
 <p class="sticky-alta-cta"><a class="btn" href="${href(l, '/#alta')}">${t(l, 'home.stickyAlta')}</a></p>
+
+${roiHtml}
+${acquisitionSection(l)}
 
 <section class="band band-surface" id="renovaciones">
   <div class="band-inner">
@@ -958,7 +1047,7 @@ ${workflowSteps}
       <noscript><p>${t(l, 'home.ctaDemo.noscript', vars)}</p></noscript>
     </div>
     <div class="cta-form-shell">
-      ${signupForm(l, coverage, { id: 'demo-request', messageId: 'demo-message', source: 'homepage' })}
+      ${signupForm(l, coverage, { id: 'demo-request', messageId: 'demo-message', source: 'homepage', calendarUrl: safeCalendarUrl(config) })}
     </div>
   </div>
 </section>
@@ -1013,7 +1102,6 @@ curl -s 'http://localhost:3000/v1/billing' -H "x-client-key: lct_<your key>"`;
 
 function docsPage(config: AppConfig, coverage = coverageOfferSentence(null, 'en')): string {
   const radarNet = PUBLIC_PLAN_EUR.radarMonthly;
-  const radarGross = (Math.round(radarNet * 121) / 100).toFixed(2);
   return page(
     'en',
     'Tender API docs: prepaid credits, MCP and discovery',
@@ -1030,7 +1118,7 @@ function docsPage(config: AppConfig, coverage = coverageOfferSentence(null, 'en'
 
 <h2>Research — POST /v1/research</h2>
 <p>One paid call (<code>$${config.researchPriceUsd}</code> from prepaid credits, config-driven) turns a topic
-into a deterministic research brief. NO LLM and no external APIs: every finding comes from the licita
+into a deterministic research brief. NO LLM and no external APIs: every finding comes from the EU Tenders AI
 database through the same builders as the raw endpoints, so it is reproducible and fully auditable.</p>
 <ul>
 <li><strong>Contract</strong> — body <code>{ "query": "&lt;topic&gt;", "limit": 1–10 }</code>; returns
@@ -1079,7 +1167,7 @@ returns <code>402</code> with a hint to buy more credits via <code>POST /v1/cree
 calls: send <code>x-client-key</code> on every priced request and calls debit the balance
 (<code>GET /v1/billing</code> reads it). Credits never expire. The monthly plans are independent of
 API credits and do not include any.</p>
-<p>Public plan prices (Radar, Pro and Team) exclude VAT. Creem adds 21% at checkout (Radar €${radarNet} + VAT = €${radarGross}).</p>
+<p>Public plan prices (Radar, Pro and Team) exclude VAT. Applicable VAT, or EU B2B reverse charge with a valid VAT ID, is handled at Creem checkout (Radar €${radarNet}/month).</p>
 ${
   config.creem.enabled
     ? `<p><strong>Monthly subscription (Creem)</strong>: <code>POST /v1/creem/checkout</code>
@@ -1266,6 +1354,7 @@ ${signupForm(l, coverage, {
   plan: plan || undefined,
   interval: plan ? billingIntervalFor(plan, requestedInterval) : 'monthly',
   checkout: plan ? planIsCheckout(config, plan, billingIntervalFor(plan, requestedInterval)) : false,
+  calendarUrl: safeCalendarUrl(config),
 })}
 </div>
 </div>
@@ -1347,7 +1436,7 @@ Empty brief refund: when findings is empty, a reversible (prepaid credit) charge
 meta.refunded=true, meta.paid=false, meta.refund_reason="no_findings". POST /v1/research is the only
 endpoint that refunds an empty answer.
 Confidence rule: evidence-strength heuristic over distinct finding types with a finding within the
-last 90 days: >=2 types → high, 1 → medium, else low. Deterministic over the licita database (no LLM).
+last 90 days: >=2 types → high, 1 → medium, else low. Deterministic over the EU Tenders AI database (no LLM).
 
 ## Endpoints (USD per call; JSON envelope {data, meta})
 - POST /v1/research — $${config.researchPriceUsd}/call (research brief; always paid, config-driven)
@@ -1688,7 +1777,7 @@ const SERVER_CARD_TOOLS: Array<{
     description:
       'High-level EU public procurement intelligence for a topic: recent tenders, relevant renewal signals, open company opportunities and active buyers, each with evidence and an evidence-strength confidence label. ' +
       'The topic is interpreted first: a country name becomes a NUTS region filter, domain words expand to cross-language search phrases, remaining words match names; the literal topic is always tried first. ' +
-      'Deterministic over the licita database (no LLM). Costs $0.50 per call from prepaid credits; a brief with zero findings refunds the charge (meta.refunded=true, paid=false, refund_reason="no_findings"). ' +
+      'Deterministic over the EU Tenders AI database (no LLM). Costs $0.50 per call from prepaid credits; a brief with zero findings refunds the charge (meta.refunded=true, paid=false, refund_reason="no_findings"). ' +
       'Use when an agent needs a research brief on a topic rather than raw rows from search_tenders/get_renewals.',
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     inputSchema: {
@@ -2157,9 +2246,10 @@ ${faqItems
   );
 }
 
-function radarPage(config: AppConfig, locale: LocaleCode, coverage = coverageOfferSentence(null, locale)): string {
+function radarPage(config: AppConfig, locale: LocaleCode, coverage = coverageOfferSentence(null, locale), roiHtml = roiSection(locale, null)): string {
   const l = locale;
   const d = (key: string) => escapeAttr(t(l, key));
+  const calendarUrl = safeCalendarUrl(config);
   return page(
     l,
     t(l, 'radarPage.title'),
@@ -2169,6 +2259,8 @@ function radarPage(config: AppConfig, locale: LocaleCode, coverage = coverageOff
 <h1>${t(l, 'radarPage.h1')}</h1>
 <p class="hero-subtitle">${t(l, 'radarPage.intro')}</p>
 </header>
+${roiHtml}
+${acquisitionSection(l)}
 <form id="radar-filters" class="radar-filters" method="get" action="${href(l, '/radar')}" aria-label="${escapeAttr(t(l, 'radarPage.filtersLabel'))}">
 <label class="filter-field">${t(l, 'radarPage.cpvLabel')}
 <select name="cpv">
@@ -2237,7 +2329,7 @@ function radarPage(config: AppConfig, locale: LocaleCode, coverage = coverageOff
 <p>${t(l, 'home.ctaDemo.body')}</p>
 </div>
 <div class="cta-form-shell">
-${signupForm(l, coverage, { id: 'radar-signup', messageId: 'radar-message', source: 'radar' })}
+${signupForm(l, coverage, { id: 'radar-signup', messageId: 'radar-message', source: 'radar', calendarUrl })}
 </div>
 </div>
 </section>
@@ -2264,13 +2356,15 @@ export function registerWeb(app: FastifyInstance, config: AppConfig, db?: Db): v
     return reply.redirect(`${target}${query}`, 301);
   };
 
+  app.get('/api', async (_req, reply) => reply.redirect('/docs', 301));
+  app.get('/api/', async (_req, reply) => reply.redirect('/docs', 301));
   app.get('/', async (req, reply) => {
     const coverage = await liveOffer(config, 'en', db);
-    return reply.type('text/html; charset=utf-8').send(homePage(config, 'en', demoStatus(req), await homeSampleHtml('en', coverage, db), coverage));
+    return reply.type('text/html; charset=utf-8').send(homePage(config, 'en', demoStatus(req), await homeSampleHtml('en', coverage, db), coverage, roiSection('en', await roiRow(db))));
   });
   app.get('/es', async (req, reply) => {
     const coverage = await liveOffer(config, 'es', db);
-    return reply.type('text/html; charset=utf-8').send(homePage(config, 'es', demoStatus(req), await homeSampleHtml('es', coverage, db), coverage));
+    return reply.type('text/html; charset=utf-8').send(homePage(config, 'es', demoStatus(req), await homeSampleHtml('es', coverage, db), coverage, roiSection('es', await roiRow(db))));
   });
   app.get('/es/', async (req, reply) => {
     const qIndex = (req.url ?? '').indexOf('?');
@@ -2326,8 +2420,8 @@ export function registerWeb(app: FastifyInstance, config: AppConfig, db?: Db): v
   }
   app.get('/pricing', async (req, reply) => reply.type('text/html; charset=utf-8').send(pricingPage(config, 'en', chosenPlan(req), chosenInterval(req), await liveOffer(config, 'en', db))));
   app.get('/es/pricing', async (req, reply) => reply.type('text/html; charset=utf-8').send(pricingPage(config, 'es', chosenPlan(req), chosenInterval(req), await liveOffer(config, 'es', db))));
-  app.get('/radar', async (_req, reply) => reply.type('text/html; charset=utf-8').send(radarPage(config, 'en', await liveOffer(config, 'en', db))));
-  app.get('/es/radar', async (_req, reply) => reply.type('text/html; charset=utf-8').send(radarPage(config, 'es', await liveOffer(config, 'es', db))));
+  app.get('/radar', async (_req, reply) => reply.type('text/html; charset=utf-8').send(radarPage(config, 'en', await liveOffer(config, 'en', db), roiSection('en', await roiRow(db)))));
+  app.get('/es/radar', async (_req, reply) => reply.type('text/html; charset=utf-8').send(radarPage(config, 'es', await liveOffer(config, 'es', db), roiSection('es', await roiRow(db)))));
   app.get('/developers', async (_req, reply) => reply.type('text/html; charset=utf-8').send(developersPage(config, 'en')));
   app.get('/es/developers', async (_req, reply) => reply.type('text/html; charset=utf-8').send(developersPage(config, 'es')));
   app.get('/en', redirectLegacyEn);

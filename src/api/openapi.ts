@@ -976,8 +976,9 @@ function paths(): Record<string, unknown> {
                   vat_note: {
                     type: 'string',
                     description:
-                      'The listed subscription price excludes VAT. Creem adds 21% at checkout. price_monthly_cents stays the net amount.',
-                    example: 'Subscription prices exclude VAT (+ VAT). Creem adds 21% VAT at checkout.',
+                      'The listed subscription price excludes VAT. Applicable VAT or EU B2B reverse charge with a valid VAT ID is handled at Creem checkout. price_monthly_cents stays the net amount.',
+                    example:
+                      'Subscription prices exclude VAT. Applicable VAT, or EU B2B reverse charge with a valid VAT ID, is handled at Creem checkout.',
                   },
                   checkout_endpoint: { type: 'string', example: 'POST /v1/creem/checkout' },
                   mechanics: { type: 'string' },
@@ -1181,7 +1182,7 @@ function paths(): Record<string, unknown> {
       post: {
         operationId: 'createDemoRequest', summary: 'Request a product demo',
         description: 'Free public solo-email demo request capture. Resubmitting an already-known email is treated as "already requested": the same success response is returned and no duplicate row is created.',
-        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['email'], properties: { email: { type: 'string', format: 'email' } } } } } },
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['email'], properties: { email: { type: 'string', format: 'email' }, utm_source: { type: 'string' }, utm_medium: { type: 'string' }, utm_campaign: { type: 'string' }, utm_content: { type: 'string' }, utm_term: { type: 'string' }, referrer: { type: 'string' }, landing_path: { type: 'string' }, event_id: { type: 'string' }, marketing_consent: { type: 'boolean' } } } } } },
         responses: { '201': { description: 'Demo request captured', content: { 'application/json': { schema: envelopeOf(demoRequestData) } } }, '400': errResp('Invalid email'), '429': errResp('Rate limited') },
       },
     },

@@ -52,7 +52,7 @@ export function isZeroResultRefundEndpoint(endpointKey: string): boolean {
 }
 
 export const RESEARCH_METHODOLOGY =
-  'Deterministic high-level EU procurement intelligence over the licita database: ' +
+  'Deterministic high-level EU procurement intelligence over the EU Tenders AI database: ' +
   'the topic is interpreted before querying (country names become a NUTS region filter, ' +
   'domain words expand to cross-language search phrases, remaining words match names; ' +
   'the literal topic is always tried first), then ' +

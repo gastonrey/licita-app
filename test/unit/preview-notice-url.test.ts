@@ -7,8 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { radarScript } from '../../src/web/preview-script.js';
 
 function loadClient(): {
-  relicitaUrl: (value: unknown) => string;
-  relicitaSource: (row: Record<string, unknown>) => string;
+  euTendersUrl: (value: unknown) => string;
+  euTendersSource: (row: Record<string, unknown>) => string;
 } {
   const js = radarScript().replace(/^<script>/, '').replace(/<\/script>$/, '');
   const sandbox: Record<string, unknown> = {
@@ -36,8 +36,8 @@ function loadClient(): {
   vm.createContext(sandbox);
   vm.runInContext(js, sandbox);
   return sandbox as {
-    relicitaUrl: (value: unknown) => string;
-    relicitaSource: (row: Record<string, unknown>) => string;
+    euTendersUrl: (value: unknown) => string;
+    euTendersSource: (row: Record<string, unknown>) => string;
   };
 }
 
@@ -45,20 +45,20 @@ describe('radar notice links', () => {
   const client = loadClient();
 
   it('never resolves a missing url against the page origin', () => {
-    expect(client.relicitaUrl(null)).toBe('');
-    expect(client.relicitaUrl(undefined)).toBe('');
-    expect(client.relicitaUrl('null')).toBe('');
-    expect(client.relicitaUrl('undefined')).toBe('');
-    expect(client.relicitaUrl('/radar')).toBe('');
-    expect(client.relicitaUrl('https://eutendersai.com/null')).toBe('');
-    expect(client.relicitaUrl('https://eutendersai.com/en/radar/null')).toBe('');
-    expect(client.relicitaUrl('https://ted.europa.eu/udl?uri=TED:NOTICE:111-2026:TEXT:EN:HTML')).toBe(
+    expect(client.euTendersUrl(null)).toBe('');
+    expect(client.euTendersUrl(undefined)).toBe('');
+    expect(client.euTendersUrl('null')).toBe('');
+    expect(client.euTendersUrl('undefined')).toBe('');
+    expect(client.euTendersUrl('/radar')).toBe('');
+    expect(client.euTendersUrl('https://eutendersai.com/null')).toBe('');
+    expect(client.euTendersUrl('https://eutendersai.com/en/radar/null')).toBe('');
+    expect(client.euTendersUrl('https://ted.europa.eu/udl?uri=TED:NOTICE:111-2026:TEXT:EN:HTML')).toBe(
       'https://ted.europa.eu/udl?uri=TED:NOTICE:111-2026:TEXT:EN:HTML',
     );
   });
 
   it('renders the source reference as text when there is no absolute url', () => {
-    const html = client.relicitaSource({
+    const html = client.euTendersSource({
       source: 'placsp',
       source_ref: 'placsp:S-02027-2026',
       url: null,
@@ -71,26 +71,26 @@ describe('radar notice links', () => {
   });
 
   it('links a real TED or PLACSP url and still ignores a literal null', () => {
-    const ted = client.relicitaSource({
+    const ted = client.euTendersSource({
       source: 'ted',
       source_ref: '111-2026',
       url: 'https://ted.europa.eu/udl?uri=TED:NOTICE:111-2026:TEXT:EN:HTML',
     });
     expect(ted).toContain('href="https://ted.europa.eu/udl?uri=TED:NOTICE:111-2026:TEXT:EN:HTML"');
-    const placsp = client.relicitaSource({
+    const placsp = client.euTendersSource({
       source: 'placsp',
       source_ref: 'placsp:S-02027-2026',
       url: 'https://contrataciondelestado.es/wps/poc?uri=deeplink:detalle_licitacion&idEvl=abc',
     });
     expect(placsp).toContain('href="https://contrataciondelestado.es/wps/poc?uri=deeplink:detalle_licitacion&amp;idEvl=abc"');
-    const missing = client.relicitaSource({ source: 'ted', source_ref: '111-2026', url: 'null' });
+    const missing = client.euTendersSource({ source: 'ted', source_ref: '111-2026', url: 'null' });
     expect(missing).not.toContain('<a ');
     expect(missing).not.toContain('/null');
   });
 
   it('uses the same guard for the /v1/demo upstream link', () => {
     const src = radarScript();
-    expect(src).toContain('relicitaUrl(t && t.url) || relicitaUrl(r && r.url)');
+    expect(src).toContain('euTendersUrl(t && t.url) || euTendersUrl(r && r.url)');
     expect(src).not.toContain('new URL(u, location.origin)');
   });
 });
