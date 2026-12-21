@@ -313,7 +313,7 @@ function buildCreditPackKeyHtml(clientKey: string, pack: string, balanceUsd: str
   const pricingUrl = absoluteUrl(baseUrl, '/pricing');
   return `<!doctype html>
 <html lang="es"><body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #1a1a1a;">
-<h1 style="font-size: 18px; margin: 0 0 16px;">Tus créditos de Relicita están listos</h1>
+<h1 style="font-size: 18px; margin: 0 0 16px;">Tus créditos de EU Tenders AI están listos</h1>
 <p>Gracias por tu compra de créditos (pack $${escapeHtml(pack)}). Tu saldo disponible es <strong>$${escapeHtml(balanceUsd)}</strong>.</p>
 <p>Esta es tu clave de API. <strong>Es la única vez que la verás</strong>; guárdala:</p>
 <div style="background: #f5f5f5; border: 1px solid #ddd; border-radius: 6px; padding: 16px; margin: 16px 0;">
@@ -323,7 +323,7 @@ function buildCreditPackKeyHtml(clientKey: string, pack: string, balanceUsd: str
 <pre style="background: #f5f5f5; border-radius: 4px; padding: 12px; font-size: 13px; overflow-x: auto;"><code>curl -H "x-client-key: ${safeKey}" \\
   "${absoluteUrl(baseUrl, '/v1/search?q=software')}"</code></pre>
 <p>Consulta tu saldo en <code>GET /v1/billing</code> con esa misma cabecera. Documentación: <a href="${escapeHtml(docsUrl)}">${escapeHtml(docsUrl)}</a>. Más créditos: <a href="${escapeHtml(pricingUrl)}">${escapeHtml(pricingUrl)}</a>.</p>
-<p style="font-size: 13px; color: #666;">El equipo de Relicita</p>
+<p style="font-size: 13px; color: #666;">El equipo de EU Tenders AI</p>
 </body></html>`;
 }
 
@@ -339,7 +339,7 @@ export function notifyCreditPackKey(
   sendEmail(log, cfg.resendApiKey, {
     from: cfg.resendFrom,
     to: [email],
-    subject: `Tus créditos de Relicita están listos (pack $${pack})`,
+    subject: `Tus créditos de EU Tenders AI están listos (pack $${pack})`,
     html: buildCreditPackKeyHtml(clientKey, pack, cfg.balanceUsd ?? pack, cfg.baseUrl ?? ''),
     reply_to: cfg.notifyEmail,
   }, 'credit pack key');

@@ -8,7 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Db } from '../../src/db/client.js';
 import { createLogger, type Logger } from '../../src/obs/log.js';
-import { notifyLeadAck, notifyNewLead, notifySubscriberKey, type NotifyConfig, type NotifyLead } from '../../src/obs/notify.js';
+import { notifyCreditPackKey, notifyLeadAck, notifyNewLead, notifySubscriberKey, type NotifyConfig, type NotifyLead } from '../../src/obs/notify.js';
 
 const TEST_Db = {} as Db; // not exercised by notifyNewLead's no-op path
 const baseLead: NotifyLead = { id: 42, email: 'lead@example.com', channel: 'homepage', source_url: 'https://example.com/about' };
@@ -300,5 +300,39 @@ describe('notifySubscriberKey', () => {
     expect(call[0]).toBe('subscriber key failed');
     const fields = call[1] as { status: number };
     expect(fields.status).toBe(500);
+  });
+});
+
+describe('notifyCreditPackKey', () => {
+  let originalFetch: typeof globalThis.fetch;
+  let log: Logger;
+
+  beforeEach(() => {
+    originalFetch = globalThis.fetch;
+    log = makeSilentLogger();
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    vi.restoreAllMocks();
+  });
+
+  it('sends the credit pack email with the EU Tenders AI brand, never Relicita', async () => {
+    let capturedInit: RequestInit | undefined;
+    globalThis.fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      capturedInit = init;
+      return new Response('{"id":"credit_key"}', { status: 200 });
+    }) as unknown as typeof globalThis.fetch;
+
+    notifyCreditPackKey(log, 'buyer@example.com', 'lct_credit123', '5', cfg({ balanceUsd: '5.00' }));
+    await new Promise((r) => setTimeout(r, 5));
+
+    const body = JSON.parse(String(capturedInit?.body));
+    expect(body.to).toEqual(['buyer@example.com']);
+    expect(body.subject).toContain('EU Tenders AI');
+    expect(body.subject).not.toContain('Relicita');
+    expect(body.html).toContain('EU Tenders AI');
+    expect(body.html).not.toContain('Relicita');
+    expect(body.html).toContain('lct_credit123');
   });
 });

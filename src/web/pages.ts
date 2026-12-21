@@ -285,7 +285,7 @@ const RESEARCH_EXAMPLE = `# POST /v1/research — pay per call (from prepaid cre
       {"source": "signal", "source_ref": "https://ted.europa.eu/udl?uri=TED:NOTICE:222-2026:TEXT:EN:HTML"}
     ],
     "generated_at": "2026-08-18T10:00:00.000Z",
-    "methodology": "Deterministic high-level EU procurement intelligence over the licita database — NOT a probability estimate."
+    "methodology": "Deterministic high-level EU procurement intelligence over the EU Tenders AI database — NOT a probability estimate."
   }
 }`;
 
@@ -1118,7 +1118,7 @@ function docsPage(config: AppConfig, coverage = coverageOfferSentence(null, 'en'
 
 <h2>Research — POST /v1/research</h2>
 <p>One paid call (<code>$${config.researchPriceUsd}</code> from prepaid credits, config-driven) turns a topic
-into a deterministic research brief. NO LLM and no external APIs: every finding comes from the licita
+into a deterministic research brief. NO LLM and no external APIs: every finding comes from the EU Tenders AI
 database through the same builders as the raw endpoints, so it is reproducible and fully auditable.</p>
 <ul>
 <li><strong>Contract</strong> — body <code>{ "query": "&lt;topic&gt;", "limit": 1–10 }</code>; returns
@@ -1436,7 +1436,7 @@ Empty brief refund: when findings is empty, a reversible (prepaid credit) charge
 meta.refunded=true, meta.paid=false, meta.refund_reason="no_findings". POST /v1/research is the only
 endpoint that refunds an empty answer.
 Confidence rule: evidence-strength heuristic over distinct finding types with a finding within the
-last 90 days: >=2 types → high, 1 → medium, else low. Deterministic over the licita database (no LLM).
+last 90 days: >=2 types → high, 1 → medium, else low. Deterministic over the EU Tenders AI database (no LLM).
 
 ## Endpoints (USD per call; JSON envelope {data, meta})
 - POST /v1/research — $${config.researchPriceUsd}/call (research brief; always paid, config-driven)
@@ -1777,7 +1777,7 @@ const SERVER_CARD_TOOLS: Array<{
     description:
       'High-level EU public procurement intelligence for a topic: recent tenders, relevant renewal signals, open company opportunities and active buyers, each with evidence and an evidence-strength confidence label. ' +
       'The topic is interpreted first: a country name becomes a NUTS region filter, domain words expand to cross-language search phrases, remaining words match names; the literal topic is always tried first. ' +
-      'Deterministic over the licita database (no LLM). Costs $0.50 per call from prepaid credits; a brief with zero findings refunds the charge (meta.refunded=true, paid=false, refund_reason="no_findings"). ' +
+      'Deterministic over the EU Tenders AI database (no LLM). Costs $0.50 per call from prepaid credits; a brief with zero findings refunds the charge (meta.refunded=true, paid=false, refund_reason="no_findings"). ' +
       'Use when an agent needs a research brief on a topic rather than raw rows from search_tenders/get_renewals.',
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     inputSchema: {
