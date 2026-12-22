@@ -7,6 +7,7 @@
 // assembled only from fields already stored in forecast_signals.basis — it is
 // not a generated narrative. The paid GET /v1/renewals contract is unchanged.
 
+import { regionCountryCodes, regionPlaceSql } from '../../domain/regions.js';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Provenance } from '../../domain/types.js';
@@ -86,6 +87,19 @@ function likeClause(column: string, prefixes: string[], p: Params): string {
   return `(${prefixes.map((prefix) => `${column} LIKE ${p.push(`${prefix}%`)}`).join(' OR ')})`;
 }
 
+/**
+ * Place of performance inside the region. Some national sources publish no
+ * place at all; for a whole-country region those rows use the buyer's country.
+ */
+function regionClause(place: string, region: string | undefined, p: Params): string[] {
+  if (!region) return [];
+  const inRegion = regionPlaceSql(place, region, (v) => p.push(v));
+  const countries = region.length === 2 ? regionCountryCodes(region) : [];
+  if (countries.length === 0) return [inRegion];
+  const buyerCountry = countries.map((code) => `b.country = ${p.push(code)}`).join(' OR ');
+  return [`(${inRegion} OR (${place} = '' AND (${buyerCountry})))`];
+}
+
 export function buildRenewalPreviewQuery(q: RadarPreviewQuery, limit = RADAR_PREVIEW_LIMIT): { text: string; values: unknown[] } {
   const p = new Params();
   const prefixes = prefixesFor(q.cpv);
@@ -93,7 +107,7 @@ export function buildRenewalPreviewQuery(q: RadarPreviewQuery, limit = RADAR_PRE
     openWindowSql(p.push(renewalHorizonIso(q.window_months))),
     likeClause('fs.cpv', prefixes, p),
     `(${p.push(q.buyer ?? '')} = '' OR lower(coalesce(b.name, '')) LIKE '%' || lower(${p.push(q.buyer ?? '')}) || '%')`,
-    `(${p.push(q.region ?? '')} = '' OR coalesce(t.nuts, b.nuts, '') ILIKE ${p.push(q.region ?? '')} || '%')`,
+    ...regionClause("coalesce(t.nuts, b.nuts, '')", q.region, p),
     '(ct.id IS NULL OR ct.dup_of IS NULL)',
   ];
   const text = `
@@ -125,7 +139,7 @@ export function buildRenewalCountQuery(q: RadarPreviewQuery): { text: string; va
     openWindowSql(p.push(renewalHorizonIso(q.window_months))),
     likeClause('fs.cpv', prefixes, p),
     `(${p.push(q.buyer ?? '')} = '' OR lower(coalesce(b.name, '')) LIKE '%' || lower(${p.push(q.buyer ?? '')}) || '%')`,
-    `(${p.push(q.region ?? '')} = '' OR coalesce(t.nuts, b.nuts, '') ILIKE ${p.push(q.region ?? '')} || '%')`,
+    ...regionClause("coalesce(t.nuts, b.nuts, '')", q.region, p),
     '(ct.id IS NULL OR ct.dup_of IS NULL)',
   ];
   const text = `
@@ -146,7 +160,7 @@ export function buildOpportunityPreviewQuery(q: RadarPreviewQuery): { text: stri
   const where = [
     likeClause('t.cpv_main', prefixes, p),
     `(${p.push(q.buyer ?? '')} = '' OR lower(coalesce(b.name, '')) LIKE '%' || lower(${p.push(q.buyer ?? '')}) || '%')`,
-    `(${p.push(q.region ?? '')} = '' OR coalesce(t.nuts, '') ILIKE ${p.push(q.region ?? '')} || '%')`,
+    ...regionClause("coalesce(t.nuts, '')", q.region, p),
     't.deadline IS NOT NULL AND CAST(t.deadline AS date) >= CURRENT_DATE',
   ];
   const text = `
@@ -171,7 +185,7 @@ export function buildOpportunityCountQuery(q: RadarPreviewQuery): { text: string
   const where = [
     likeClause('t.cpv_main', prefixes, p),
     `(${p.push(q.buyer ?? '')} = '' OR lower(coalesce(b.name, '')) LIKE '%' || lower(${p.push(q.buyer ?? '')}) || '%')`,
-    `(${p.push(q.region ?? '')} = '' OR coalesce(t.nuts, '') ILIKE ${p.push(q.region ?? '')} || '%')`,
+    ...regionClause("coalesce(t.nuts, '')", q.region, p),
     't.deadline IS NOT NULL AND CAST(t.deadline AS date) >= CURRENT_DATE',
   ];
   const text = `

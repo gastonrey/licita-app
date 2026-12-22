@@ -110,3 +110,50 @@ export function nutsCountryCode(nuts: string | null | undefined): string | null 
   const prefix = nuts.trim().toUpperCase().slice(0, 2);
   return NUTS_COUNTRY_ALPHA3[prefix] ?? null;
 }
+
+/** ISO alpha-2 codes that differ from the NUTS country prefix. */
+const NUTS_ISO2_EXCEPTIONS: Readonly<Record<string, string>> = { EL: 'GR', UK: 'GB' };
+
+/**
+ * Every form in which a source may store the country of a NUTS code: the NUTS
+ * prefix, ISO alpha-3 (TED) and ISO alpha-2 (national portals). Empty when the
+ * prefix is unknown.
+ */
+export function regionCountryCodes(region: string): string[] {
+  const alpha3 = nutsCountryCode(region);
+  if (!alpha3) return [];
+  const prefix = region.trim().toUpperCase().slice(0, 2);
+  const iso2 = NUTS_ISO2_EXCEPTIONS[prefix];
+  return iso2 ? [prefix, alpha3, iso2] : [prefix, alpha3];
+}
+
+/**
+ * How a region matches a stored place of performance. TED stores a NUTS code or,
+ * for a whole country, the ISO alpha-3 code. A country region therefore also
+ * accepts its own alpha-3 code (SE: SWE) and rejects another country's code that
+ * happens to share the prefix (ES: EST is Estonia).
+ */
+function regionPlaceRule(region: string): { prefix: string; own: string | null; foreign: string[] } {
+  const prefix = region.trim().toUpperCase();
+  const own = prefix.length === 2 ? nutsCountryCode(prefix) : null;
+  if (!own) return { prefix, own: null, foreign: [] };
+  const foreign = Object.values(NUTS_COUNTRY_ALPHA3).filter((code) => code !== own && code.startsWith(prefix));
+  return { prefix, own: own.startsWith(prefix) ? null : own, foreign };
+}
+
+export function nutsInRegion(nuts: string | null | undefined, region: string): boolean {
+  if (typeof nuts !== 'string' || nuts === '') return false;
+  const place = nuts.toUpperCase();
+  const rule = regionPlaceRule(region);
+  return (place.startsWith(rule.prefix) && !rule.foreign.includes(place)) || place === rule.own;
+}
+
+/** SQL twin of nutsInRegion. `push` binds a value and returns its placeholder. */
+export function regionPlaceSql(column: string, region: string, push: (value: unknown) => string): string {
+  const rule = regionPlaceRule(region);
+  const prefixMatch = [
+    `${column} LIKE ${push(`${rule.prefix}%`)}`,
+    ...rule.foreign.map((code) => `${column} <> ${push(code)}`),
+  ].join(' AND ');
+  return rule.own ? `((${prefixMatch}) OR ${column} = ${push(rule.own)})` : `(${prefixMatch})`;
+}

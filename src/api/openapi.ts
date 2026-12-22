@@ -222,11 +222,12 @@ const researchData = {
       type: 'string',
       enum: ['low', 'medium', 'high'],
       description:
-        'Evidence-strength heuristic over distinct finding types with a finding within the last 90 days (>=2 → high, 1 → medium, else low). NOT a probability estimate.',
+        'Evidence-strength heuristic over the distinct returned finding types with a finding within the last 90 days (>=2 → high, 1 → medium, else low). A renewal counts only when its own signal confidence is medium or high. NOT a probability estimate.',
     },
-    summary: { type: 'string' },
+    summary: { type: 'string', description: 'Counts what each finding type matched; says "Showing N of M findings" when limit hides some.' },
     findings: {
       type: 'array',
+      description: 'At most `limit` findings, shared between finding types so one type never hides the others.',
       items: {
         type: 'object',
         required: ['type', 'title', 'detail', 'source', 'source_ref', 'timestamp', 'evidence'],
@@ -236,7 +237,11 @@ const researchData = {
           detail: { type: 'string' },
           source: { type: 'string', example: 'ted' },
           source_ref: { type: ['string', 'null'], example: '130001-2026' },
-          timestamp: { type: 'string', format: 'date' },
+          timestamp: {
+            type: 'string',
+            format: 'date',
+            description: 'tender/opportunity: publication date; buyer: last award date; renewal: date the signal was computed.',
+          },
           evidence: { type: 'array', items: { type: 'string' } },
         },
       },
@@ -255,7 +260,7 @@ const researchData = {
         original: { type: 'string' },
         region: { type: ['string', 'null'], description: 'NUTS country prefix detected in the topic, or null.' },
         phrases_tried: { type: 'array', items: { type: 'string' }, description: 'Full-text phrases tried, literal topic first.' },
-        keywords: { type: 'array', items: { type: 'string' }, description: 'Normalized content words used for name matching.' },
+        keywords: { type: 'array', items: { type: 'string' }, description: 'Normalized content words. Generic words (application, services, …) are not used for name matching.' },
       },
     },
   },
@@ -1056,7 +1061,7 @@ function paths(): Record<string, unknown> {
         security: [{ clientKey: [] }],
         summary: 'Research a topic across EU procurement',
         description:
-          'Deterministic high-level EU procurement intelligence for a topic: recent tenders (full-text match, 90-day window), renewal signals (12-month window), open company opportunities and active buyers. The topic is interpreted first: country names become a NUTS region filter, domain words expand to cross-language search phrases (the literal topic is always tried first), and the remaining words match company/buyer names; data.interpreted reports what was tried. Confidence is an evidence-strength heuristic over distinct finding types with recent data (>=2 types with a finding in the last 90 days → high; 1 → medium; else low) — NOT a probability estimate. Price is config-driven (RESEARCH_PRICE_USD, default $0.50 per call) and always paid. A brief with zero findings refunds a reversible charge: meta.refunded is true, meta.paid false and meta.refund_reason is "no_findings".',
+          'Deterministic high-level EU procurement intelligence for a topic: recent tenders (full-text match, 90-day window), renewal signals (12-month window), open company opportunities and active buyers. The topic is interpreted first: country names become a NUTS region filter, domain words expand to cross-language search phrases (the literal topic is always tried first), and the remaining specific words match company/buyer names as whole words; a detected country applies to every finding type; data.interpreted reports what was tried. Confidence is an evidence-strength heuristic over distinct returned finding types with recent data (>=2 types with a finding in the last 90 days → high; 1 → medium; else low; a renewal counts only when its own signal confidence is medium or high) — NOT a probability estimate. Price is config-driven (RESEARCH_PRICE_USD, default $0.50 per call) and always paid. A brief with zero findings refunds a reversible charge: meta.refunded is true, meta.paid false and meta.refund_reason is "no_findings".',
         requestBody: {
           required: true,
           content: { 'application/json': { schema: researchBody } },

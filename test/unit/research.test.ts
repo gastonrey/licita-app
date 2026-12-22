@@ -265,6 +265,49 @@ describe('researchData', () => {
     expect(data.summary).toContain('1 renewal signal(s)');
   });
 
+  it('shares a small limit between finding types and says how many are shown', async () => {
+    const base = await makeResearchDb();
+    const db = {
+      query: async (text: string, values: unknown[] = []) =>
+        text.includes('plainto_tsquery')
+          ? { rows: [1, 2, 3, 4, 5].map((id) => ({ ...TENDER_ROW, row_id: id, tender_id: id })) }
+          : base.query(text, values),
+    } as unknown as Db;
+    const data = await researchData(db, 'software', 5);
+    expect(data.findings.map((f) => f.type)).toEqual(['tender', 'tender', 'renewal', 'opportunity', 'buyer']);
+    expect(data.summary).toContain('5 tender(s)');
+    expect(data.summary).toContain('Showing 5 of 8 findings.');
+  });
+
+  it('computes confidence only from the findings it returns', async () => {
+    const data = await researchData(await makeResearchDb(), 'software', 1);
+    expect(data.findings.map((f) => f.type)).toEqual(['tender']);
+    expect(data.confidence).toBe('medium');
+  });
+
+  it('does not count a low-confidence renewal as recent evidence just because it was recomputed', async () => {
+    const db = {
+      query: async (text: string) =>
+        text.includes('FROM forecast_signals fs') ? { rows: [{ ...RENEWAL_ROW, confidence: 'low' }] } : { rows: [] },
+    } as unknown as Db;
+    const data = await researchData(db, 'software', 5);
+    expect(data.findings.map((f) => f.type)).toEqual(['renewal']);
+    expect(data.confidence).toBe('low');
+  });
+
+  it('asks only for tenders published inside the window it reports', async () => {
+    const seen: unknown[][] = [];
+    const db = {
+      query: async (text: string, values: unknown[] = []) => {
+        if (text.includes('plainto_tsquery')) seen.push(values);
+        return { rows: [] };
+      },
+    } as unknown as Db;
+    await researchData(db, 'software', 5, new Date('2026-08-18T10:00:00Z'));
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toContain('2026-05-20');
+  });
+
   it('returning zero results → low confidence + honest summary', async () => {
     const db = {
       query: async () => ({ rows: [] }),

@@ -1125,10 +1125,11 @@ database through the same builders as the raw endpoints, so it is reproducible a
 <code>data.topic</code>, <code>data.confidence</code>, <code>data.summary</code>,
 <code>data.findings[]</code> and <code>data.windows</code> in the standard envelope.</li>
 <li><strong>Finding types</strong> — <code>tender</code>, <code>renewal</code>, <code>opportunity</code>,
-<code>buyer</code>; each carries <code>evidence[]</code> plus <code>source</code>/<code>source_ref</code>.</li>
-<li><strong>Confidence rule</strong> — evidence-strength heuristic: ≥2 distinct finding types with a
-finding within the last 90 days → <code>high</code>; exactly 1 → <code>medium</code>; else
-<code>low</code>. Deterministic and explainable, <em>not</em> a probability estimate.
+<code>buyer</code>; each carries <code>evidence[]</code> plus <code>source</code>/<code>source_ref</code>.
+<code>limit</code> is shared between types, and tenders are those published in the last 90 days.</li>
+<li><strong>Confidence rule</strong> — evidence-strength heuristic: ≥2 distinct returned finding types
+with a finding within the last 90 days → <code>high</code>; exactly 1 → <code>medium</code>; else
+<code>low</code>. A renewal counts only when its own signal confidence is medium or high. Deterministic and explainable, <em>not</em> a probability estimate.
 <code>meta.methodology</code> states this framing explicitly.</li>
 <li><strong>Evidence &amp; provenance</strong> — each finding lists its evidence lines; the envelope
 exposes <code>meta.provenance</code> (deduped <code>{ source, source_ref }</code>, up to 10) and
@@ -1432,13 +1433,14 @@ POST /v1/research  {"query": "health sector IT services", "limit": 5}
      "generated_at": "<iso>", "methodology": "...NOT a probability estimate."}}
 Topic interpretation: country names become a NUTS region filter ("Germany" → region DE), domain words
 expand to cross-language search phrases (AI → artificial intelligence, inteligencia artificial, KI, …),
-and the remaining words match company/buyer names; the literal topic is always tried first and
+and the remaining specific words match company/buyer names as whole words; the literal topic is always tried first and
 data.interpreted reports region, phrases_tried and keywords.
 Empty brief refund: when findings is empty, a reversible (prepaid credit) charge is returned —
 meta.refunded=true, meta.paid=false, meta.refund_reason="no_findings". POST /v1/research is the only
 endpoint that refunds an empty answer.
-Confidence rule: evidence-strength heuristic over distinct finding types with a finding within the
-last 90 days: >=2 types → high, 1 → medium, else low. Deterministic over the EU Tenders AI database (no LLM).
+Confidence rule: evidence-strength heuristic over distinct returned finding types with a finding
+within the last 90 days: >=2 types → high, 1 → medium, else low. A renewal counts only when its own signal
+confidence is medium or high. limit is shared between finding types. Deterministic over the EU Tenders AI database (no LLM).
 
 ## Endpoints (USD per call; JSON envelope {data, meta})
 - POST /v1/research — $${config.researchPriceUsd}/call (research brief; always paid, config-driven)

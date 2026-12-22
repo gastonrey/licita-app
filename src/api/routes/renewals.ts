@@ -3,7 +3,7 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { CONFIDENCE_RANK, renewalsQuerySchema, type RenewalsQuery } from '../validate.js';
 import { contractAmount, amountKind } from '../../domain/amounts.js';
-import { nutsCountryCode } from '../../domain/regions.js';
+import { regionCountryCodes, regionPlaceSql } from '../../domain/regions.js';
 import { dateStr, envelope, limitOffset, Params, validate, type RouteCtx } from './common.js';
 
 export const renewalsValidation = validate(renewalsQuerySchema, 'query');
@@ -104,12 +104,12 @@ export function buildRenewalsQuery(q: RenewalsQuery): { text: string; values: un
   if (q.region) {
     // A renewal belongs to a region when the contract is performed there, the
     // buyer is seated there, or the buyer's country is that NUTS country.
+    const push = (v: unknown): string => p.push(v);
     const geography = [
-      `tt.nuts LIKE ${p.push(`${q.region}%`)}`,
-      `b.nuts LIKE ${p.push(`${q.region}%`)}`,
+      regionPlaceSql('tt.nuts', q.region, push),
+      regionPlaceSql('b.nuts', q.region, push),
+      ...regionCountryCodes(q.region).map((code) => `b.country = ${p.push(code)}`),
     ];
-    const alpha3 = nutsCountryCode(q.region);
-    if (alpha3) geography.push(`b.country = ${p.push(alpha3)}`);
     where.push(`(${geography.join(' OR ')})`);
   }
   where.push(

@@ -1,6 +1,7 @@
 // GET /v1/search — FTS + filters over awards/tenders/contracts (SPEC §5).
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { regionPlaceSql } from '../../domain/regions.js';
 import { searchQuerySchema, type SearchQuery } from '../validate.js';
 import {
   envelope,
@@ -96,7 +97,7 @@ export function buildSearchQuery(q: SearchQuery): { text: string; values: unknow
       );
     }
   }
-  if (q.region) where.push(`${cfg.nutsCol} LIKE ${p.push(`${q.region}%`)}`);
+  if (q.region) where.push(regionPlaceSql(cfg.nutsCol, q.region, (v) => p.push(v)));
   if (q.from) where.push(`${cfg.dateCol} >= ${p.push(q.from)}::date`);
   if (q.to) where.push(`${cfg.dateCol} <= ${p.push(q.to)}::date`);
   if (q.deadline_from) where.push(`t.deadline >= ${p.push(q.deadline_from)}::date`);
