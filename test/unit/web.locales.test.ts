@@ -78,7 +78,7 @@ describe('web.locales — dictionary parity es <-> en', () => {
     expect(t('en', 'home.faq.items.demoRetention.answer')).toContain('<strong>180 days</strong>');
     expect(t('en', 'trust.privacy.body', { email: 'eutendersai@gmail.com' })).toContain('180 days');
     // Creem needle set lives in the dictionary (monthly card + FAQ answers).
-    expect(t('en', 'home.pricing.cards.monthly.desc')).toContain('30 days');
+    expect(t('en', 'home.pricing.cards.monthly.desc')).toContain('paid period');
     expect(t('en', 'home.faq.items.accountSubscription.answerCreem')).toContain('kind=creem');
     expect(t('en', 'home.pricing.introCreem')).toContain('no signup');
     expect(t('en', 'home.pricing.intro')).toContain('no subscriptions, no signup');

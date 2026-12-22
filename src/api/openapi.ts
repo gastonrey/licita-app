@@ -997,7 +997,7 @@ function paths(): Record<string, unknown> {
         operationId: 'creemWebhook',
         summary: 'Creem MoR webhook receiver (signature-verified checkout completion)',
         description:
-          'Receives signed Creem events. CREEM_ENABLED=false → 404. Verifies the creem-signature HMAC-SHA256 over the RAW bytes (timing-safe comparison). For a credit-pack product (CREEM_PRODUCT_ID_CREDITS_5 / _10 / _25), checkout.completed adds the pack credits to the account at acct:<key_hash> and emails the API key on first purchase (repeat purchases reuse the key and accumulate balance). For subscription products, checkout.completed upgrades/creates the api_clients row to kind=creem with a 30-day period (plans do not include API credits — calls use separately purchased prepaid credits). Activation accepts the legacy CREEM_PRODUCT_ID and every configured plan product (CREEM_PRODUCT_ID_RADAR_MONTHLY, _RADAR_ANNUAL, _PRO_MONTHLY, _PRO_ANNUAL, _TEAM_MONTHLY). An event with no product id still activates. An unknown product id is acknowledged without granting anything. Other event types are acknowledged 200 {ok:true} without side effects. Idempotent by event id; duplicates return 200 {ok:true, replay:true}. Exempt from the per-key rate limiter; the signature is the throttle.',
+          'Receives signed Creem events. CREEM_ENABLED=false → 404. Verifies the creem-signature HMAC-SHA256 over the RAW bytes (timing-safe comparison). For a credit-pack product (CREEM_PRODUCT_ID_CREDITS_5 / _10 / _25), checkout.completed adds the pack credits to the account at acct:<key_hash> and emails the API key on first purchase (repeat purchases reuse the key and accumulate balance). For subscription products, checkout.completed upgrades/creates the api_clients row to kind=creem until the period end reported by Creem (one year for annual products or 30 days when it reports none), and, for a Radar/Pro/Team product, adds the address to the weekly radar with the CPV, region and locale from checkout and emails a welcome (plans do not include API credits — calls use separately purchased prepaid credits). Activation accepts the legacy CREEM_PRODUCT_ID and every configured plan product (CREEM_PRODUCT_ID_RADAR_MONTHLY, _RADAR_ANNUAL, _PRO_MONTHLY, _PRO_ANNUAL, _TEAM_MONTHLY). An event with no product id still activates. An unknown product id is acknowledged without granting anything. subscription.paid extends an existing account to the newly paid period; it never creates an account, shortens a period or replaces a higher plan that is still running. Other event types are acknowledged 200 {ok:true} without side effects. Idempotent by event id; duplicates return 200 {ok:true, replay:true}. Exempt from the per-key rate limiter; the signature is the throttle.',
         responses: {
           '200': {
             description: 'Event processed (or benign event acknowledged)',
@@ -1029,6 +1029,9 @@ function paths(): Record<string, unknown> {
                   plan: { type: 'string', enum: ['radar', 'pro', 'team'], description: 'Optional subscription plan. Mutually exclusive with credits.' },
                   interval: { type: 'string', enum: ['monthly', 'annual'], description: 'Optional. Default monthly. Team rejects annual.' },
                   credits: { type: 'string', enum: ['5', '10', '25'], description: 'Optional one-time prepaid API credit pack ($5/$10/$25). Mutually exclusive with plan.' },
+                  cpv: { type: 'string', enum: ['', '48', '72'], description: 'Optional weekly radar CPV for a plan. Empty means both.' },
+                  region: { type: 'string', description: 'Optional weekly radar NUTS region for a plan, same codes as POST /v1/demo/request. Empty means any.' },
+                  locale: { type: 'string', enum: ['en', 'es'], description: 'Optional weekly radar language for a plan.' },
                 },
               },
             },
@@ -1039,7 +1042,7 @@ function paths(): Record<string, unknown> {
             description: 'Redirect to the Creem Checkout Session',
             content: { 'application/json': { schema: envelopeOf({ type: 'object', properties: { url: { type: 'string', format: 'uri' } } }) } },
           },
-          '400': errResp('Invalid email or URL'),
+          '400': errResp('Invalid email, URL, CPV, region or locale'),
           '404': errResp('Creem billing not enabled'),
           '409': errResp('Credit pack or plan product id is not configured'),
           '422': errResp('Team has no annual price, or plan and credits were sent together'),
@@ -1160,7 +1163,7 @@ function paths(): Record<string, unknown> {
         operationId: 'postCustomerRadarDigest',
         summary: 'Send this week’s customer radar (operator only)',
         description:
-          'Operator-only. Requires header x-operator-key. Sends the weekly radar email to each demo_requests address that has not unsubscribed, using persisted CPV, region and locale. Free mail stays at 5 rows; a paid Radar/Pro/Team address can receive more of the market list. Recurrence is labelled as a buyer award pattern. A second call in the same UTC week does not send again.',
+          'Operator-only. Requires header x-operator-key. Sends the weekly radar email to each demo_requests address that has not unsubscribed, after adding any active Radar/Pro/Team plan that is missing, using persisted CPV, region and locale. Free mail stays at 5 rows; a paid Radar/Pro/Team address can receive more of the market list. Recurrence is labelled as a buyer award pattern. A second call in the same UTC week does not send again.',
         parameters: [{ name: 'x-operator-key', in: 'header', required: true, schema: { type: 'string' } }],
         responses: {
           '200': { description: 'Digest run counts', content: { 'application/json': { schema: envelopeOf({ type: 'object' }) } } },

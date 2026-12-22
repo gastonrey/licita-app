@@ -3,7 +3,8 @@
 // One English email per demo_requests address that has not unsubscribed,
 // with up to 5 real CPV 48/72 renewals for a free signup (25 when the
 // address has an active Radar, Pro or Team plan) from the same query as
-// GET /v1/radar/preview. A row in radar_digest_sends claims the UTC week
+// GET /v1/radar/preview. Active plans without a row are added before sending.
+// A row in radar_digest_sends claims the UTC week
 // so a second run does not send again. A failed delivery releases the claim.
 //
 // Scheduled by the existing digest runner (DIGEST_ENABLED +
@@ -17,6 +18,7 @@ import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { absoluteUrl } from '../config.js';
 import type { Db } from '../db/client.js';
+import { ACTIVE_PLAN_SQL, enrolMissingPlans } from '../domain/radar-subscription.js';
 import { radarPreviewData, type RadarPreviewQuery } from '../api/routes/radar.js';
 import { absoluteHttpUrl, envelope, HttpError, type RouteCtx } from '../api/routes/common.js';
 import type { NotifyLogger } from './notify.js';
@@ -308,15 +310,15 @@ function subscriberFilter(subscriber: Subscriber): SignupFilter {
   const stored: SignupFilter = {};
   if (subscriber.cpv && /^(48|72)\d{0,6}$/.test(subscriber.cpv)) stored.cpv = subscriber.cpv;
   if (subscriber.region && /^[A-Za-z0-9]{2,5}$/.test(subscriber.region)) stored.region = subscriber.region;
-  if (stored.cpv || stored.region) return stored;
+  // An empty string is an explicit "any": the old source_url must not win.
+  if (stored.cpv || stored.region || subscriber.cpv === '' || subscriber.region === '') return stored;
   return signupFilters(subscriber.source_url);
 }
 
 async function paidLimitFor(db: Db, email: string): Promise<number> {
   try {
     const res = await db.query(
-      `SELECT plan FROM api_clients WHERE lower(email) = $1 AND plan IN ('radar', 'pro', 'team')
-         AND (current_period_end IS NULL OR current_period_end > now())`,
+      `SELECT plan FROM api_clients WHERE lower(email) = $1 AND ${ACTIVE_PLAN_SQL}`,
       [email],
     );
     return res.rows[0] ? PAID_RADAR_LIMIT : CUSTOMER_RADAR_LIMIT;
@@ -381,6 +383,14 @@ export async function sendCustomerRadarDigest(env: CustomerRadarEnv): Promise<Cu
   if (result.blocked) {
     env.log.warn('customer radar digest skipped', { blocked: result.blocked, week_start: week });
     return result;
+  }
+
+  try {
+    await enrolMissingPlans(env.db);
+  } catch (err) {
+    env.log.warn('customer radar plan enrolment failed', {
+      error: err instanceof Error ? err.message : String(err),
+    });
   }
 
   const subscribers = await env.db.query(

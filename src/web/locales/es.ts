@@ -182,7 +182,7 @@ export const es: Locale = {
           plan: 'Plan mensual',
           amountN: '€{creemPrice}',
           amountU: 'al mes',
-          desc: 'Suscripción mensual al Radar (email semanal y herramientas para personas), con la cuenta activa durante 30 días. Los créditos para llamar a la API se compran aparte con packs prepagos por tarjeta. Creem gestiona el pago; EU Tenders AI nunca ve un número de tarjeta.',
+          desc: 'Suscripción mensual al Radar (email semanal y herramientas para personas), con la cuenta activa durante el período pagado. Los créditos para llamar a la API se compran aparte con packs prepagos por tarjeta. Creem gestiona el pago; EU Tenders AI nunca ve un número de tarjeta.',
           tag: 'POST /v1/creem/checkout',
         },
         research: {
@@ -468,7 +468,7 @@ export const es: Locale = {
       'Todo se paga con tarjeta a través de Creem (Merchant of Record): los packs de créditos prepagos cubren las llamadas a la API y las suscripciones Radar/Pro/Team cubren el radar semanal. EU Tenders AI nunca ve los datos de tu tarjeta.',
     monthlyTitle: 'Suscripción mensual',
     monthlyBody:
-      '<strong>Radar</strong>: el plan mensual público es <code>{radarMonthly}/mes + IVA</code> (390 € + IVA al año). El alta de pago usa <code>POST /v1/creem/checkout</code>. Tras el pago, Creem llama a <code>POST /v1/creem/webhook</code> (con firma verificada) y la cuenta queda marcada <code>kind=creem</code> durante 30 días. Los planes son independientes de los créditos de API: para llamadas compra un pack prepago con Creem.',
+      '<strong>Radar</strong>: el plan mensual público es <code>{radarMonthly}/mes + IVA</code> (390 € + IVA al año). El alta de pago usa <code>POST /v1/creem/checkout</code>. Tras el pago, Creem llama a <code>POST /v1/creem/webhook</code> (con firma verificada) y la cuenta queda marcada <code>kind=creem</code> durante el período pagado; cada renovación pagada lo extiende. La dirección entra en el radar semanal con el CPV y la región elegidos en el formulario. Los planes son independientes de los créditos de API: para llamadas compra un pack prepago con Creem.',
     buyLine:
       'Compra créditos con tarjeta: <code>POST /v1/creem/checkout</code> con <code>{"email":"tu@email.com","credits":"5"|"10"|"25"}</code> (o desde el formulario de esta página). Consulta el saldo: <code>GET /v1/billing</code> con la cabecera <code>x-client-key: &lt;tu clave&gt;</code>. MCP: <code>billing_purchase_credits</code> / <code>billing_get_balance</code>.',
     creditPack: {
@@ -542,7 +542,7 @@ export const es: Locale = {
   <li><strong>Comprobantes de pago</strong> — las compras de créditos y los pagos por llamada con saldo se registran como filas de comprobante con importe, endpoint, proveedor y estado. Los pagos con tarjeta los gestiona Creem de principio a fin (Merchant of Record); nunca vemos ni almacenamos números de tarjeta.</li>
 </ul>
 <h2>Cuánto tiempo conservamos los datos</h2>
-<p>Los emails de demo se conservan mientras la solicitud es nueva; cuando un lead pasa a contactado, usado, pagado o perdido, se purga a los 180 días. Los leads nuevos nunca se eliminan automáticamente. Los registros de suscripción y pago se conservan mientras la cuenta esté activa y durante el periodo exigido por las normas aplicables de pago y conciliación.</p>
+<p>Los emails de demo se conservan mientras la solicitud es nueva; cuando un lead pasa a contactado, usado, pagado o perdido, se purga a los 180 días. El email y los filtros del radar de un plan de pago se conservan mientras el plan esté activo y hasta 30 días después de su fin. Los leads nuevos nunca se eliminan automáticamente. Los registros de suscripción y pago se conservan mientras la cuenta esté activa y durante el periodo exigido por las normas aplicables de pago y conciliación.</p>
 <h2>Quién puede acceder a los datos</h2>
 <p>El acceso se limita a los operadores mediante una clave de operador del lado del servidor. No vendemos, alquilamos ni compartimos datos personales con terceros con fines de marketing. Dependemos de encargados de tratamiento acotados: Creem (pagos) y Resend (email transaccional).</p>
 <h2>Tus derechos</h2>

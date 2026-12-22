@@ -307,6 +307,113 @@ export function notifySubscriberKey(
   }, 'subscriber key');
 }
 
+/** The plan a buyer paid for and the radar filters they chose. */
+export interface SubscriberPlan {
+  plan: 'radar' | 'pro' | 'team';
+  selection: { cpv?: string; region?: string; locale?: 'en' | 'es' };
+}
+
+const PLAN_NAMES = { radar: 'Radar', pro: 'Pro', team: 'Team' } as const;
+
+function planWelcomeSubject({ plan, selection }: SubscriberPlan): string {
+  const name = PLAN_NAMES[plan];
+  return selection.locale === 'es'
+    ? `Tu plan ${name} de EU Tenders AI está activo`
+    : `Your EU Tenders AI ${name} plan is active`;
+}
+
+function buildPlanWelcomeHtml(clientKey: string | undefined, baseUrl: string, detail: SubscriberPlan): string {
+  const es = detail.selection.locale === 'es';
+  const { plan, selection } = detail;
+  const link = (path: string) => escapeHtml(absoluteUrl(baseUrl, path));
+  const p = (html: string) => `<p style="font-size: 14px; line-height: 1.6;">${html}</p>`;
+  const h2 = (text: string) => `<h2 style="font-size: 15px; margin: 20px 0 8px;">${text}</h2>`;
+  // An unstated filter keeps its value from an earlier signup, so only the
+  // stated ones are shown. An empty string is an explicit "any".
+  const stated: string[] = [];
+  if (selection.cpv !== undefined) {
+    stated.push(selection.cpv ? `CPV ${escapeHtml(selection.cpv)}` : es ? 'CPV 48 y 72' : 'CPV 48 and 72');
+  }
+  if (selection.region !== undefined) {
+    stated.push(
+      selection.region
+        ? `${es ? 'región' : 'region'} ${escapeHtml(selection.region)}`
+        : es ? 'todas las regiones' : 'all regions',
+    );
+  }
+  const filters = stated.length > 0
+    ? p(`${es ? 'Filtros' : 'Filters'}: <strong>${stated.join(', ')}</strong>.`)
+    : '';
+  const calls = [`GET /v1/radar/list — ${es ? 'la lista de renovaciones' : 'the renewal list'}`];
+  if (plan === 'pro' || plan === 'team') {
+    calls.push(
+      `GET /v1/plans/buyers/:id — ${es ? 'historial del comprador' : 'buyer history'}`,
+      `GET /v1/plans/companies/:id — ${es ? 'perfil del adjudicatario' : 'incumbent profile'}`,
+    );
+  }
+  const keyBlock = clientKey
+    ? `${p(es
+        ? 'Esta es tu API key. <strong>Solo la verás esta vez</strong>, así que guárdala:'
+        : 'This is your API key. <strong>You will not see this key again</strong>, so keep it safe:')}
+<pre style="background: #f5f5f5; border: 1px solid #ddd; border-radius: 6px; padding: 16px; font-size: 15px; font-family: 'IBM Plex Mono', monospace; word-break: break-all; white-space: pre-wrap;"><code>${escapeHtml(clientKey)}</code></pre>`
+    : p(es
+        ? 'Tu API key actual sigue siendo válida y ya incluye este plan.'
+        : 'Your existing API key still works and now includes this plan.');
+  return `<!doctype html>
+<html lang="${es ? 'es' : 'en'}"><body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #1a1a1a;">
+<h1 style="font-size: 18px; margin: 0 0 16px;">${escapeHtml(planWelcomeSubject(detail))}</h1>
+${p(es
+    ? 'Recibirás el radar de renovaciones por correo cada semana, en esta misma dirección. No tienes que configurar nada.'
+    : 'You will receive the renewal radar by email every week, at this address. There is nothing to set up.')}
+${filters}
+${p(es
+    ? 'Para cambiar el CPV o la región, responde a este correo.'
+    : 'To change the CPV or region, reply to this email.')}
+${p(`<a href="${link(es ? '/es/radar' : '/radar')}">${es ? 'Ver el radar' : 'Open the radar'}</a>`)}
+${h2(es ? 'Acceso por API (opcional)' : 'API access (optional)')}
+${keyBlock}
+${p(es
+    ? 'Envíala en la cabecera <code>x-client-key</code>. Tu plan incluye:'
+    : 'Send it in the <code>x-client-key</code> header. Your plan includes:')}
+<ul style="font-size: 14px; line-height: 1.8;">
+${calls.map((call) => `  <li><code>${call.replace(' — ', '</code> — ')}</li>`).join('\n')}
+</ul>
+${p(es
+    ? `El resto de los endpoints se paga con créditos prepagos, que el plan no incluye. Documentación: <a href="${link('/docs')}">${link('/docs')}</a>`
+    : `Other endpoints use prepaid credits, which the plan does not include. Docs: <a href="${link('/docs')}">${link('/docs')}</a>`)}
+<p style="font-size: 13px; color: #666;">— ${es ? 'El equipo de EU Tenders AI' : 'The EU Tenders AI team'}</p>
+<p style="font-size: 12px; color: #666;">${es
+    ? 'EU Tenders AI es un servicio independiente y no está afiliado a la Unión Europea ni a sus instituciones.'
+    : 'EU Tenders AI is an independent service and is not affiliated with the European Union or its institutions.'}</p>
+</body></html>`;
+}
+
+/**
+ * Fire-and-forget welcome for a paid plan: the weekly radar, its filters and
+ * the API key when one was just issued (never for an existing key), after a
+ * successful Creem checkout. Identical never-throw semantics as the lead
+ * notifications: skipped silently when `cfg.resendApiKey` is empty (dev/test).
+ */
+export function notifyPlanWelcome(
+  log: NotifyLogger,
+  email: string,
+  clientKey: string | undefined,
+  cfg: Pick<NotifyConfig, 'notifyEmail' | 'resendApiKey' | 'resendFrom' | 'baseUrl'>,
+  detail: SubscriberPlan,
+): void {
+  if (!cfg.resendApiKey) {
+    log.debug('plan welcome email skipped: RESEND_API_KEY is empty', { to: email });
+    return;
+  }
+  sendEmail(log, cfg.resendApiKey, {
+    from: cfg.resendFrom,
+    to: [email],
+    subject: planWelcomeSubject(detail),
+    html: buildPlanWelcomeHtml(clientKey, cfg.baseUrl ?? '', detail),
+    reply_to: cfg.notifyEmail,
+  }, 'plan welcome');
+}
+
 function buildCreditPackKeyHtml(clientKey: string, pack: string, balanceUsd: string, baseUrl: string): string {
   const safeKey = escapeHtml(clientKey);
   const docsUrl = absoluteUrl(baseUrl, '/docs');

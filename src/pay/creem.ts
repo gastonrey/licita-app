@@ -9,6 +9,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { normalizeCreemApiBaseUrl, type AppConfig, type CreemCreditPackProducts, type CreemPlanProducts } from '../config.js';
 import { CREDIT_PACKS, type CreditPack } from '../domain/types.js';
+import { CREEM_ANNUAL_PERIOD_MS, CREEM_PERIOD_MS } from './billing.js';
 
 export type CreemPlan = 'radar' | 'pro' | 'team';
 export type CreemInterval = 'monthly' | 'annual';
@@ -120,6 +121,8 @@ export interface CheckoutSessionInput {
   cancelUrl: string;
   /** Overrides CREEM_PRODUCT_ID. Plan checkout passes the plan product. */
   productId?: string;
+  /** Returned by Creem on the webhook events of this checkout. */
+  metadata?: Record<string, string>;
 }
 
 export interface CheckoutCompletedEvent {
@@ -160,6 +163,7 @@ export async function createCheckoutSession(
       product_id: productId,
       success_url: input.successUrl,
       customer: { email: input.email },
+      ...(input.metadata ? { metadata: input.metadata } : {}),
     }),
   });
   if (!res.ok) {
@@ -217,4 +221,46 @@ export function checkoutCompleted(event: Record<string, unknown>): CheckoutCompl
     sessionId: obj.id as string,
     eventId: event.id as string,
   };
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+}
+
+function asDate(value: unknown): Date | null {
+  if (typeof value !== 'string' && typeof value !== 'number') return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/** Checkout metadata. Creem documents it on the checkout and on its subscription. */
+export function eventMetadata(event: Record<string, unknown>): Record<string, unknown> {
+  const obj = asRecord(event.object);
+  return { ...asRecord(asRecord(obj.subscription).metadata), ...asRecord(obj.metadata) };
+}
+
+/**
+ * Paid period of a checkout.completed or subscription.paid event. The end
+ * falls back to one year (annual products) or 30 days when Creem sends none.
+ */
+export function subscriptionPeriod(
+  creem: AppConfig['creem'],
+  event: Record<string, unknown>,
+  productId: string | null,
+): { start: Date; end: Date } {
+  const obj = asRecord(event.object);
+  const subscription = event.eventType === 'checkout.completed' ? asRecord(obj.subscription) : obj;
+  const start = asDate(subscription.current_period_start_date) ?? new Date();
+  const plans = creemPlansOf(creem);
+  const annual = productId !== null && (productId === plans.radarAnnual || productId === plans.proAnnual);
+  const end =
+    asDate(subscription.current_period_end_date) ??
+    new Date(Date.now() + (annual ? CREEM_ANNUAL_PERIOD_MS : CREEM_PERIOD_MS));
+  return { start, end };
+}
+
+/** Customer email of a subscription.paid event, or null. */
+export function subscriptionEmail(event: Record<string, unknown>): string | null {
+  const email = asRecord(asRecord(event.object).customer).email;
+  return typeof email === 'string' && email.trim() ? email.trim().toLowerCase() : null;
 }
