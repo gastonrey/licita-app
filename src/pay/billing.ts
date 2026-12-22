@@ -10,8 +10,8 @@
 // of an existing account; it never creates accounts or keys.
 // Replay-safe: SELECT-first upsert against the lower(email) UNIQUE index —
 // a replayed event id never creates a second row and never re-grants
-// anything. Full event-id idempotency (webhook_events table) lands in
-// C1/C2 with migration 100.
+// anything. The webhook records the event id in the same transaction as these
+// effects, through the *Tx variants, so a failed delivery can be retried.
 //
 // Credits: NO credits are granted at checkout. The Creem subscriber's
 // per-call entitlement is ONE-TIME credits — the existing credit_accounts
@@ -20,7 +20,7 @@
 
 import { createHash } from 'node:crypto';
 import type { AppConfig } from '../config.js';
-import type { Db } from '../db/client.js';
+import { withTransaction, type Db } from '../db/client.js';
 import { CREDIT_PACKS, type CreditPack } from '../domain/types.js';
 import { KEY_PREFIX, generateKey, hashKey } from './keys.js';
 
@@ -42,6 +42,9 @@ export const CREEM_ANNUAL_PERIOD_MS = 365 * 24 * 3600 * 1000;
 export function creemKeyHash(email: string): string {
   return `creem:${createHash('sha256').update(email.trim().toLowerCase()).digest('hex')}`;
 }
+
+/** A pool or a transaction client. */
+type Queryable = Pick<Db, 'query'>;
 
 export interface CompleteCheckoutInput {
   email: string;
@@ -72,39 +75,84 @@ export async function completeCheckout(
   config: AppConfig,
   input: CompleteCheckoutInput,
 ): Promise<CompleteCheckoutResult> {
+  return withTransaction(db, (tx) => completeCheckoutTx(tx, config, input));
+}
+
+/** completeCheckout inside the caller's transaction. */
+export async function completeCheckoutTx(
+  client: Queryable,
+  config: AppConfig,
+  input: CompleteCheckoutInput,
+): Promise<CompleteCheckoutResult> {
   if (!config.creem?.enabled) {
     throw new Error('CREEM_ENABLED is false — checkout completion is disabled (kill switch).');
   }
   const email = input.email.trim().toLowerCase();
   const periodEnd = input.periodEnd ?? new Date(Date.now() + CREEM_PERIOD_MS);
   const plan = input.plan ?? null;
-  const client = await db.connect();
-  try {
-    await client.query('BEGIN');
-    const found = await client.query(
-      `SELECT id, kind, key_hash FROM api_clients WHERE lower(email) = lower($1)`,
-      [email],
+  const found = await client.query(
+    `SELECT id, kind, key_hash FROM api_clients WHERE lower(email) = lower($1)`,
+    [email],
+  );
+  let clientId: number;
+  let created: boolean;
+  let kindBefore: string | undefined;
+  let issuedKey: string | undefined;
+  if (found.rows.length === 1) {
+    const row = found.rows[0] as { id: number; kind: string; key_hash: string };
+    clientId = row.id;
+    kindBefore = row.kind;
+    created = false;
+    // Legacy repair: a subscriber whose key_hash still has the inert 'creem:'
+    // prefix has never had a real lct_ key. Generate one now so they can
+    // authenticate via x-client-key.
+    if (row.kind === 'creem' && row.key_hash.startsWith('creem:')) {
+      const key = generateKey();
+      issuedKey = key;
+      await client.query(
+        `UPDATE api_clients
+         SET kind = 'creem', current_period_end = $2, key_hash = $3, plan = COALESCE($5, plan)
+         WHERE id = $1 AND lower(email) = lower($4)`,
+        [clientId, periodEnd, hashKey(key), email, plan],
+      );
+    } else {
+      await client.query(
+        `UPDATE api_clients
+         SET kind = 'creem', current_period_end = $2, plan = COALESCE($4, plan)
+         WHERE id = $1 AND lower(email) = lower($3)`,
+        [clientId, periodEnd, email, plan],
+      );
+    }
+  } else {
+    const key = generateKey();
+    const keyHash = hashKey(key);
+    const inserted = await client.query(
+      `INSERT INTO api_clients (key_hash, kind, email, current_period_end, plan)
+       VALUES ($1, 'creem', $2, $3, $4)
+       ON CONFLICT (lower(email)) DO NOTHING
+       RETURNING id`,
+      [keyHash, email, periodEnd, plan],
     );
-    let clientId: number;
-    let created: boolean;
-    let kindBefore: string | undefined;
-    let issuedKey: string | undefined;
-    if (found.rows.length === 1) {
-      const row = found.rows[0] as { id: number; kind: string; key_hash: string };
+    if (inserted.rows.length === 0) {
+      // lost a concurrent race (same email inserted between SELECT and
+      // INSERT): the row exists — upgrade it instead, mirroring the
+      // found-branch semantics.
+      const raced = await client.query(
+        `SELECT id, kind, key_hash FROM api_clients WHERE lower(email) = lower($1)`,
+        [email],
+      );
+      const row = raced.rows[0] as { id: number; kind: string; key_hash: string };
       clientId = row.id;
       kindBefore = row.kind;
       created = false;
-      // Legacy repair: a subscriber whose key_hash still has the inert 'creem:'
-      // prefix has never had a real lct_ key. Generate one now so they can
-      // authenticate via x-client-key.
       if (row.kind === 'creem' && row.key_hash.startsWith('creem:')) {
-        const key = generateKey();
-        issuedKey = key;
+        const raceKey = generateKey();
+        issuedKey = raceKey;
         await client.query(
           `UPDATE api_clients
            SET kind = 'creem', current_period_end = $2, key_hash = $3, plan = COALESCE($5, plan)
            WHERE id = $1 AND lower(email) = lower($4)`,
-          [clientId, periodEnd, hashKey(key), email, plan],
+          [clientId, periodEnd, hashKey(raceKey), email, plan],
         );
       } else {
         await client.query(
@@ -115,64 +163,18 @@ export async function completeCheckout(
         );
       }
     } else {
-      const key = generateKey();
-      const keyHash = hashKey(key);
-      const inserted = await client.query(
-        `INSERT INTO api_clients (key_hash, kind, email, current_period_end, plan)
-         VALUES ($1, 'creem', $2, $3, $4)
-         ON CONFLICT (lower(email)) DO NOTHING
-         RETURNING id`,
-        [keyHash, email, periodEnd, plan],
-      );
-      if (inserted.rows.length === 0) {
-        // lost a concurrent race (same email inserted between SELECT and
-        // INSERT): the row exists — upgrade it instead, mirroring the
-        // found-branch semantics.
-        const raced = await client.query(
-          `SELECT id, kind, key_hash FROM api_clients WHERE lower(email) = lower($1)`,
-          [email],
-        );
-        const row = raced.rows[0] as { id: number; kind: string; key_hash: string };
-        clientId = row.id;
-        kindBefore = row.kind;
-        created = false;
-        if (row.kind === 'creem' && row.key_hash.startsWith('creem:')) {
-          const raceKey = generateKey();
-          issuedKey = raceKey;
-          await client.query(
-            `UPDATE api_clients
-             SET kind = 'creem', current_period_end = $2, key_hash = $3, plan = COALESCE($5, plan)
-             WHERE id = $1 AND lower(email) = lower($4)`,
-            [clientId, periodEnd, hashKey(raceKey), email, plan],
-          );
-        } else {
-          await client.query(
-            `UPDATE api_clients
-             SET kind = 'creem', current_period_end = $2, plan = COALESCE($4, plan)
-             WHERE id = $1 AND lower(email) = lower($3)`,
-            [clientId, periodEnd, email, plan],
-          );
-        }
-      } else {
-        clientId = (inserted.rows[0] as { id: number }).id;
-        created = true;
-        issuedKey = key;
-      }
+      clientId = (inserted.rows[0] as { id: number }).id;
+      created = true;
+      issuedKey = key;
     }
-    await client.query('COMMIT');
-    return {
-      ok: true,
-      clientId,
-      created,
-      ...(kindBefore !== undefined ? { kindBefore } : {}),
-      ...(issuedKey !== undefined ? { issuedKey } : {}),
-    };
-  } catch (err) {
-    await client.query('ROLLBACK');
-    throw err;
-  } finally {
-    client.release();
   }
+  return {
+    ok: true,
+    clientId,
+    created,
+    ...(kindBefore !== undefined ? { kindBefore } : {}),
+    ...(issuedKey !== undefined ? { issuedKey } : {}),
+  };
 }
 
 const PLAN_RANK = { radar: 1, pro: 2, team: 3 } as const;
@@ -186,7 +188,7 @@ const PLAN_OVERLAP_MS = 24 * 3600 * 1000;
  * higher plan is still running.
  */
 export async function extendSubscription(
-  db: Db,
+  db: Queryable,
   input: { email: string; plan?: 'radar' | 'pro' | 'team'; period: { start: Date; end: Date } },
 ): Promise<boolean> {
   const found = await db.query(
@@ -224,7 +226,7 @@ export function creditAccountKeyForHash(keyHash: string): string {
  * legacy x-client-key values still resolve directly.
  */
 export async function resolveCreditAccount(
-  db: Pick<Db, 'query'>,
+  db: Queryable,
   clientKey: string,
 ): Promise<{ client_key: string; balance_cents: number } | null> {
   const candidates = clientKey.startsWith(KEY_PREFIX)
@@ -256,10 +258,19 @@ export interface CompleteCreditPurchaseResult {
  *   only for a new account (or repair an inert legacy 'creem:' hash);
  * - add the pack cents to the account's deterministic credit_accounts row
  *   (`acct:<key_hash>`), so repeat purchases accumulate without re-issuing keys.
- * Replay safety for Creem event ids is enforced by webhook_events before call.
+ * Not idempotent: the webhook claims the event id in the same transaction.
  */
 export async function completeCreditPurchase(
   db: Db,
+  config: AppConfig,
+  input: { email: string; pack: CreditPack; eventId?: string },
+): Promise<CompleteCreditPurchaseResult> {
+  return withTransaction(db, (tx) => completeCreditPurchaseTx(tx, config, input));
+}
+
+/** completeCreditPurchase inside the caller's transaction. */
+export async function completeCreditPurchaseTx(
+  client: Queryable,
   config: AppConfig,
   input: { email: string; pack: CreditPack; eventId?: string },
 ): Promise<CompleteCreditPurchaseResult> {
@@ -271,97 +282,87 @@ export async function completeCreditPurchase(
     throw new Error(`Unknown credit pack "${String(input.pack)}".`);
   }
   const email = input.email.trim().toLowerCase();
-  const client = await db.connect();
-  try {
-    await client.query('BEGIN');
-    const found = await client.query(
-      `SELECT id, kind, key_hash FROM api_clients WHERE lower(email) = lower($1)`,
-      [email],
+  const found = await client.query(
+    `SELECT id, kind, key_hash FROM api_clients WHERE lower(email) = lower($1)`,
+    [email],
+  );
+  let clientId: number;
+  let created: boolean;
+  let issuedKey: string | undefined;
+  let keyHash: string;
+  if (found.rows.length === 1) {
+    const row = found.rows[0] as { id: number; kind: string; key_hash: string };
+    clientId = row.id;
+    created = false;
+    if (row.kind === 'creem' && row.key_hash.startsWith('creem:')) {
+      const key = generateKey();
+      issuedKey = key;
+      keyHash = hashKey(key);
+      await client.query(
+        `UPDATE api_clients SET kind = 'creem', key_hash = $2 WHERE id = $1`,
+        [clientId, keyHash],
+      );
+    } else {
+      keyHash = row.key_hash;
+      if (row.kind !== 'creem') {
+        await client.query(`UPDATE api_clients SET kind = 'creem' WHERE id = $1`, [clientId]);
+      }
+    }
+  } else {
+    const key = generateKey();
+    issuedKey = key;
+    keyHash = hashKey(key);
+    const inserted = await client.query(
+      `INSERT INTO api_clients (key_hash, kind, email)
+       VALUES ($1, 'creem', $2)
+       ON CONFLICT (lower(email)) DO NOTHING
+       RETURNING id`,
+      [keyHash, email],
     );
-    let clientId: number;
-    let created: boolean;
-    let issuedKey: string | undefined;
-    let keyHash: string;
-    if (found.rows.length === 1) {
-      const row = found.rows[0] as { id: number; kind: string; key_hash: string };
+    if (inserted.rows.length === 0) {
+      const raced = await client.query(
+        `SELECT id, kind, key_hash FROM api_clients WHERE lower(email) = lower($1)`,
+        [email],
+      );
+      const row = raced.rows[0] as { id: number; kind: string; key_hash: string };
       clientId = row.id;
       created = false;
       if (row.kind === 'creem' && row.key_hash.startsWith('creem:')) {
-        const key = generateKey();
-        issuedKey = key;
-        keyHash = hashKey(key);
+        const raceKey = generateKey();
+        issuedKey = raceKey;
+        keyHash = hashKey(raceKey);
         await client.query(
           `UPDATE api_clients SET kind = 'creem', key_hash = $2 WHERE id = $1`,
           [clientId, keyHash],
         );
       } else {
         keyHash = row.key_hash;
+        issuedKey = undefined;
         if (row.kind !== 'creem') {
           await client.query(`UPDATE api_clients SET kind = 'creem' WHERE id = $1`, [clientId]);
         }
       }
     } else {
-      const key = generateKey();
-      issuedKey = key;
-      keyHash = hashKey(key);
-      const inserted = await client.query(
-        `INSERT INTO api_clients (key_hash, kind, email)
-         VALUES ($1, 'creem', $2)
-         ON CONFLICT (lower(email)) DO NOTHING
-         RETURNING id`,
-        [keyHash, email],
-      );
-      if (inserted.rows.length === 0) {
-        const raced = await client.query(
-          `SELECT id, kind, key_hash FROM api_clients WHERE lower(email) = lower($1)`,
-          [email],
-        );
-        const row = raced.rows[0] as { id: number; kind: string; key_hash: string };
-        clientId = row.id;
-        created = false;
-        if (row.kind === 'creem' && row.key_hash.startsWith('creem:')) {
-          const raceKey = generateKey();
-          issuedKey = raceKey;
-          keyHash = hashKey(raceKey);
-          await client.query(
-            `UPDATE api_clients SET kind = 'creem', key_hash = $2 WHERE id = $1`,
-            [clientId, keyHash],
-          );
-        } else {
-          keyHash = row.key_hash;
-          issuedKey = undefined;
-          if (row.kind !== 'creem') {
-            await client.query(`UPDATE api_clients SET kind = 'creem' WHERE id = $1`, [clientId]);
-          }
-        }
-      } else {
-        clientId = (inserted.rows[0] as { id: number }).id;
-        created = true;
-      }
+      clientId = (inserted.rows[0] as { id: number }).id;
+      created = true;
     }
-    const accountKey = creditAccountKeyForHash(keyHash);
-    const res = await client.query(
-      `INSERT INTO credit_accounts (client_key, balance_cents)
-       VALUES ($1, $2)
-       ON CONFLICT (client_key) DO UPDATE
-         SET balance_cents = credit_accounts.balance_cents + EXCLUDED.balance_cents,
-             updated_at = now()
-       RETURNING balance_cents`,
-      [accountKey, amountCents],
-    );
-    const balanceCents = Number((res.rows[0] as { balance_cents: number }).balance_cents);
-    await client.query('COMMIT');
-    return {
-      ok: true,
-      clientId,
-      created,
-      balanceCents,
-      ...(issuedKey !== undefined ? { issuedKey } : {}),
-    };
-  } catch (err) {
-    try { await client.query('ROLLBACK'); } catch { /* preserve original */ }
-    throw err;
-  } finally {
-    client.release();
   }
+  const accountKey = creditAccountKeyForHash(keyHash);
+  const res = await client.query(
+    `INSERT INTO credit_accounts (client_key, balance_cents)
+     VALUES ($1, $2)
+     ON CONFLICT (client_key) DO UPDATE
+       SET balance_cents = credit_accounts.balance_cents + EXCLUDED.balance_cents,
+           updated_at = now()
+     RETURNING balance_cents`,
+    [accountKey, amountCents],
+  );
+  const balanceCents = Number((res.rows[0] as { balance_cents: number }).balance_cents);
+  return {
+    ok: true,
+    clientId,
+    created,
+    balanceCents,
+    ...(issuedKey !== undefined ? { issuedKey } : {}),
+  };
 }

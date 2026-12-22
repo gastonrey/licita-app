@@ -13,7 +13,8 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { envelope, HttpError, validate, type RouteCtx } from './common.js';
-import { completeCheckout, completeCreditPurchase, extendSubscription, resolveCreditAccount } from '../../pay/billing.js';
+import { withTransaction } from '../../db/client.js';
+import { completeCheckoutTx, completeCreditPurchaseTx, extendSubscription, resolveCreditAccount } from '../../pay/billing.js';
 import { enrolPlanBuyer, radarMetadata, radarSelectionFrom, type RadarSelection } from '../../domain/radar-subscription.js';
 import { demoRequestSchema } from './demo.js';
 import {
@@ -73,12 +74,11 @@ function creemDisabled(): HttpError {
  * HMAC signature (raw-body HMAC-SHA256) against CREEM_WEBHOOK_SECRET,
  * then completes checkout for checkout.completed events.
  *
- * Idempotency (C1.1): every verified event id is INSERTed into
- * webhook_events (event_id UNIQUE) ON CONFLICT DO NOTHING before any side
- * effect. First delivery inserts and processes; a duplicate delivery sees
- * the existing row and returns 200 {ok:true, replay:true} without re-applying
- * effects (no double-grant). Status is upserted to 'completed'/'failed' —
- * never incremented.
+ * Idempotency (C1.1): the event id is INSERTed into webhook_events (event_id
+ * UNIQUE) in the same transaction as the account changes. A failure rolls both
+ * back and answers 500, so Creem's retry is processed as new. A duplicate, even
+ * one that arrives while the first is still running, waits for the row and
+ * returns 200 {ok:true, replay:true}. Emails go out only after the commit.
  *
  * 200 {ok:true} / {ok:true, replay:true} after successful processing;
  * 400 unparseable; 401 bad signature; 404 when CREEM_ENABLED=false.
@@ -105,121 +105,114 @@ export function creemWebhookHandler(ctx: RouteCtx) {
       }
       throw new HttpError(401, 'invalid_signature', 'Creem webhook signature verification failed.');
     }
-const eventId = typeof event.id === 'string' ? event.id : '';
+    const eventId = typeof event.id === 'string' ? event.id : '';
     const eventType = typeof event.eventType === 'string' ? event.eventType : 'unknown';
-    const requestedAt = new Date().toISOString();
+    // Emails, metrics and radar enrolment: run only once the changes are saved.
+    const afterCommit: Array<() => void | Promise<void>> = [];
 
-    // INSERT-first idempotency: only the first delivery of an event_id
-    // proceeds. Duplicates short-circuit to an idempotent 200 replay ack.
-    // SELECT-first existence check (deterministic in pg-mem and real PG);
-    // the ON CONFLICT DO NOTHING insert is the race-safe backstop.
-    const existing = await ctx.db.query(
-      `SELECT event_id FROM webhook_events WHERE event_id = $1`,
-      [eventId],
-    );
-    const isReplay = existing.rows.length > 0;
-    if (!isReplay) {
-      await ctx.db.query(
+    const outcome = await withTransaction(ctx.db, async (tx) => {
+      // The SELECT covers pg-mem, which returns a row even on conflict. In
+      // PostgreSQL the INSERT alone decides, including concurrent deliveries.
+      const seen = await tx.query('SELECT event_id FROM webhook_events WHERE event_id = $1', [eventId]);
+      if (seen.rows.length > 0) return 'replay';
+      const claimed = await tx.query(
         `INSERT INTO webhook_events (event_id, type, status, requested_at)
-         VALUES ($1, $2, 'processing', $3)
-         ON CONFLICT (event_id) DO NOTHING`,
-        [eventId, eventType, requestedAt],
+         VALUES ($1, $2, 'completed', $3)
+         ON CONFLICT (event_id) DO NOTHING
+         RETURNING event_id`,
+        [eventId, eventType, new Date().toISOString()],
       );
-    }
+      if (claimed.rows.length === 0) return 'replay';
 
-    if (isReplay) {
-      return reply.send({ ok: true, replay: true });
-    }
-
-    if (event.eventType === 'checkout.completed') {
-      let completed;
-      try {
-        completed = checkoutCompleted(event);
-      } catch {
-        await ctx.db.query(
-          `UPDATE webhook_events SET status = 'failed', updated_at = now() WHERE event_id = $1`,
-          [eventId],
-        );
-        throw new HttpError(400, 'invalid_query', 'checkout.completed event is malformed.');
-      }
-      // completeCheckout returns issuedKey only when a NEW lct_ key was generated
-      // (new subscriber, or legacy 'creem:' hash repaired). On pure replays the
-      // hash is no longer 'creem:' so issuedKey is undefined — idempotent.
-      const productId = checkoutProductId(event);
-      const creditPack = creditPackForProduct(creem, productId);
-      if (creditPack) {
-        const purchased = await completeCreditPurchase(ctx.db, ctx.config, {
-          email: completed.email,
-          pack: creditPack,
-          eventId: completed.eventId,
-        });
-        if (purchased.issuedKey) {
-          notifyCreditPackKey(req.log, completed.email, purchased.issuedKey, creditPack, {
-            notifyEmail: ctx.config.notifyEmail,
-            resendApiKey: ctx.config.resendApiKey,
-            resendFrom: ctx.config.resendFrom,
-            baseUrl: ctx.config.baseUrl,
-          });
+      if (event.eventType === 'checkout.completed') {
+        let completed: ReturnType<typeof checkoutCompleted>;
+        try {
+          completed = checkoutCompleted(event);
+        } catch {
+          await tx.query(
+            `UPDATE webhook_events SET status = 'failed', updated_at = now() WHERE event_id = $1`,
+            [eventId],
+          );
+          return 'malformed';
         }
-        ctx.metrics.inc('credit_purchase_total');
-      } else if (!acceptsCreemProduct(creem, productId)) {
-        // Known-but-unconfigured products must not grant kind=creem. Ack so
-        // Creem does not retry. Events with no product id still activate:
-        // that is the historical payload.
-        ctx.log.warn('creem webhook product not configured', { eventId, productId: productId ?? '' });
-      } else {
-        const plan = planForProduct(creem, productId) ?? undefined;
-        const completed2 = await completeCheckout(ctx.db, ctx.config, {
-          email: completed.email,
-          eventId: completed.eventId,
-          plan,
-          periodEnd: subscriptionPeriod(creem, event, productId).end,
-        });
         const mailConfig = {
           notifyEmail: ctx.config.notifyEmail,
           resendApiKey: ctx.config.resendApiKey,
           resendFrom: ctx.config.resendFrom,
           baseUrl: ctx.config.baseUrl,
         };
-        if (plan) {
-          const selection = radarSelectionFrom(eventMetadata(event));
-          try {
-            await enrolPlanBuyer(ctx.db, completed.email, selection);
-          } catch (err) {
-            // Access is already granted. The next weekly run adds the address.
-            ctx.log.error('plan radar enrolment failed', {
-              eventId,
-              error: err instanceof Error ? err.message : String(err),
-            });
-          }
-          notifyPlanWelcome(req.log, completed.email, completed2.issuedKey, mailConfig, { plan, selection });
-        } else if (completed2.issuedKey) {
-          // The legacy product grants no plan, so it has no weekly radar.
-          notifySubscriberKey(req.log, completed.email, completed2.issuedKey, mailConfig);
+        const productId = checkoutProductId(event);
+        const creditPack = creditPackForProduct(creem, productId);
+        if (creditPack) {
+          const { issuedKey } = await completeCreditPurchaseTx(tx, ctx.config, {
+            email: completed.email,
+            pack: creditPack,
+            eventId: completed.eventId,
+          });
+          afterCommit.push(() => {
+            if (issuedKey) notifyCreditPackKey(req.log, completed.email, issuedKey, creditPack, mailConfig);
+            ctx.metrics.inc('credit_purchase_total');
+          });
+        } else if (!acceptsCreemProduct(creem, productId)) {
+          // Known-but-unconfigured products must not grant kind=creem. Ack so
+          // Creem does not retry. Events with no product id still activate:
+          // that is the historical payload.
+          ctx.log.warn('creem webhook product not configured', { eventId, productId: productId ?? '' });
+        } else {
+          const plan = planForProduct(creem, productId) ?? undefined;
+          // issuedKey is set only when a NEW lct_ key was generated (new
+          // subscriber, or legacy 'creem:' hash repaired).
+          const { issuedKey } = await completeCheckoutTx(tx, ctx.config, {
+            email: completed.email,
+            eventId: completed.eventId,
+            plan,
+            periodEnd: subscriptionPeriod(creem, event, productId).end,
+          });
+          afterCommit.push(async () => {
+            ctx.metrics.inc('subscription_activated_total');
+            if (plan) {
+              const selection = radarSelectionFrom(eventMetadata(event));
+              try {
+                await enrolPlanBuyer(ctx.db, completed.email, selection);
+              } catch (err) {
+                // Access is already granted. The next weekly run adds the address.
+                ctx.log.error('plan radar enrolment failed', {
+                  eventId,
+                  error: err instanceof Error ? err.message : String(err),
+                });
+              }
+              notifyPlanWelcome(req.log, completed.email, issuedKey, mailConfig, { plan, selection });
+            } else if (issuedKey) {
+              // The legacy product grants no plan, so it has no weekly radar.
+              notifySubscriberKey(req.log, completed.email, issuedKey, mailConfig);
+            }
+          });
         }
-        ctx.metrics.inc('subscription_activated_total');
+      } else if (event.eventType === 'subscription.paid') {
+        // Fires for the first payment and every renewal. checkout.completed owns
+        // activation, so this only extends an account that already exists.
+        const productId = checkoutProductId(event);
+        const email = subscriptionEmail(event);
+        const extended =
+          email !== null &&
+          productId !== null &&
+          acceptsCreemProduct(creem, productId) &&
+          (await extendSubscription(tx, {
+            email,
+            plan: planForProduct(creem, productId) ?? undefined,
+            period: subscriptionPeriod(creem, event, productId),
+          }));
+        if (extended) afterCommit.push(() => ctx.metrics.inc('subscription_renewed_total'));
+        else ctx.log.info('creem subscription.paid changed no account', { eventId, productId: productId ?? '' });
       }
-    } else if (event.eventType === 'subscription.paid') {
-      // Fires for the first payment and every renewal. checkout.completed owns
-      // activation, so this only extends an account that already exists.
-      const productId = checkoutProductId(event);
-      const email = subscriptionEmail(event);
-      const extended =
-        email !== null &&
-        productId !== null &&
-        acceptsCreemProduct(creem, productId) &&
-        (await extendSubscription(ctx.db, {
-          email,
-          plan: planForProduct(creem, productId) ?? undefined,
-          period: subscriptionPeriod(creem, event, productId),
-        }));
-      if (extended) ctx.metrics.inc('subscription_renewed_total');
-      else ctx.log.info('creem subscription.paid changed no account', { eventId, productId: productId ?? '' });
+      return 'processed';
+    });
+
+    if (outcome === 'replay') return reply.send({ ok: true, replay: true });
+    if (outcome === 'malformed') {
+      throw new HttpError(400, 'invalid_query', 'checkout.completed event is malformed.');
     }
-    await ctx.db.query(
-      `UPDATE webhook_events SET status = 'completed', updated_at = now() WHERE event_id = $1`,
-      [eventId],
-    );
+    for (const run of afterCommit) await run();
     return reply.send({ ok: true });
   };
 }
