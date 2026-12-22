@@ -537,7 +537,7 @@ export const en: Locale = {
   <li><strong>Payment records</strong> — credit purchases and balance-paid API calls are recorded as rows with amount, endpoint, provider and status. Card payments are handled end-to-end by Creem (Merchant of Record); we never see or store card numbers.</li>
 </ul>
 <h2>How long we keep data</h2>
-<p>Demo emails are kept while the request is new; once a lead advances to contacted, used, paid or lost it is purged after 180 days. The email and radar filters of a paid plan are kept while the plan is active and until 30 days after it ends. New leads are never auto-deleted. Subscription and payment records are kept while an account is active and for the period required by applicable payment and reconciliation rules.</p>
+<p>Demo emails are kept while the request is new; once a lead advances to contacted, used, paid or lost it is purged after 180 days. The email and radar filters of a paid plan are kept while the plan is active and for at least 30 days after it ends; the 180-day purge then applies. New leads are never auto-deleted. Subscription and payment records are kept while an account is active and for the period required by applicable payment and reconciliation rules.</p>
 <h2>Who can access data</h2>
 <p>Access is restricted to operators via a server-side operator key. We do not sell, rent or share personal data with third parties for marketing. We rely on limited processors: Creem (payments) and Resend (transactional email).</p>
 <h2>Your rights</h2>
