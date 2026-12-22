@@ -11,7 +11,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { newDb } from 'pg-mem';
 import type { Db } from '../../src/db/client.js';
-import { interpretResearchTopic } from '../../src/domain/research-topic.js';
+import { interpretResearchTopic, mentionsTerm } from '../../src/domain/research-topic.js';
 import { researchData, renewalRelevant, ZERO_RESULT_REFUND_ENDPOINTS } from '../../src/api/routes/research.js';
 import { buildServer } from '../../src/api/server.js';
 import { resetPayments } from '../../src/pay/middleware.js';
@@ -82,6 +82,16 @@ describe('renewalRelevant with interpreted topics', () => {
   it('accepts a list of terms and matches any of them', () => {
     expect(renewalRelevant(row, ['artificial intelligence', 'KI', 'application'])).toBe(true);
     expect(renewalRelevant(row, ['cybersecurity', 'hospital'])).toBe(false);
+  });
+  it('matches words, not letters inside other words', () => {
+    const other = { incumbent: { name: 'Polski Dom' }, buyer: { name: 'Maintenance Oy' }, contract: { title: 'Server' } };
+    expect(renewalRelevant(other, ['AI', 'KI'])).toBe(false);
+    expect(renewalRelevant({ ...other, contract: { title: 'Ciberseguridad' } }, ['ciberseg'])).toBe(true);
+  });
+  it('folds letters that have no combining accent, like the full-text index does', () => {
+    expect(mentionsTerm('Usługi informatyczne', 'uslugi')).toBe(true);
+    expect(mentionsTerm('Straßenbau Software', 'Strassenbau')).toBe(true);
+    expect(mentionsTerm('Miljøstyrelsen', 'miljo')).toBe(true);
   });
   it('keeps the single-string form working', () => {
     expect(renewalRelevant(row, 'acme')).toBe(true);
@@ -168,7 +178,10 @@ describe('researchData topic interpretation', () => {
     await researchData(db, 'AI application development Germany', 5);
     const nameQueries = calls.filter((c) => c.text.includes('name_norm LIKE') || c.text.includes('b.name_norm LIKE'));
     const matched = nameQueries.flatMap((c) => c.values).filter((v): v is string => typeof v === 'string');
-    expect(matched).toContain('application');
+    expect(matched).toContain('ai');
+    // Generic words match unrelated names ("Regional Development Agency").
+    expect(matched).not.toContain('application');
+    expect(matched).not.toContain('development');
     expect(matched).not.toContain('AI application development Germany');
     expect(matched).not.toContain('germany');
   });

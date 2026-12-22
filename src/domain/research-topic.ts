@@ -212,3 +212,48 @@ export function interpretResearchTopic(query: string): InterpretedTopic {
 
   return { original, region, phrases, keywords };
 }
+
+// Words too generic to identify a company or a buyer by name: "development"
+// matches every regional development agency. They still count for full text.
+const GENERIC_NAME_WORDS: ReadonlySet<string> = new Set([
+  'application', 'applications', 'development', 'service', 'services', 'system', 'systems',
+  'solution', 'solutions', 'sector', 'project', 'projects', 'management', 'support', 'public',
+  'contract', 'contracts', 'tender', 'tenders', 'it',
+  'aplicacion', 'aplicaciones', 'desarrollo', 'servicio', 'servicios', 'sistema', 'sistemas',
+  'solucion', 'soluciones', 'proyecto', 'proyectos', 'gestion', 'soporte', 'publico', 'publica',
+  'contrato', 'contratos', 'licitacion', 'licitaciones',
+  'anwendung', 'anwendungen', 'entwicklung', 'dienst', 'dienste', 'dienstleistungen', 'projekt',
+]);
+
+/** Topic keywords specific enough to look for in company and buyer names. */
+export function nameKeywords(keywords: readonly string[]): string[] {
+  return keywords.filter((k) => !GENERIC_NAME_WORDS.has(k));
+}
+
+/** Terms this short ("ai", "ki") only match as a whole word. */
+const WHOLE_WORD_MAX = 3;
+
+/** PostgreSQL regex: the keyword as a word, or as a word start when it is long. */
+export function nameKeywordPattern(keyword: string): string {
+  const escaped = keyword.replace(/[^\p{L}\p{N}]/gu, '\\$&');
+  return keyword.length <= WHOLE_WORD_MAX ? `\\m${escaped}\\M` : `\\m${escaped}`;
+}
+
+// Letters without a combining accent, folded as PostgreSQL unaccent does.
+const FOLDED_LETTERS: Readonly<Record<string, string>> = { ł: 'l', ø: 'o', đ: 'd', ß: 'ss', æ: 'ae', œ: 'oe' };
+
+function words(text: string): string {
+  return normalizeTopicToken(text)
+    .replace(/[łøđßæœ]/g, (letter) => FOLDED_LETTERS[letter])
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((w) => w.length > 0)
+    .join(' ');
+}
+
+/** Whether the text contains the term as words, never as letters inside a word. */
+export function mentionsTerm(text: string, term: string): boolean {
+  const needle = words(term);
+  if (needle === '') return false;
+  const last = needle.slice(needle.lastIndexOf(' ') + 1);
+  return ` ${words(text)} `.includes(` ${needle}${last.length <= WHOLE_WORD_MAX ? ' ' : ''}`);
+}

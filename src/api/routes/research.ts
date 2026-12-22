@@ -14,7 +14,14 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Provenance } from '../../domain/types.js';
 import type { Db } from '../../db/client.js';
-import { interpretResearchTopic, type InterpretedTopic } from '../../domain/research-topic.js';
+import { nutsInRegion, regionCountryCodes } from '../../domain/regions.js';
+import {
+  interpretResearchTopic,
+  mentionsTerm,
+  nameKeywordPattern,
+  nameKeywords,
+  type InterpretedTopic,
+} from '../../domain/research-topic.js';
 import {
   dateStr,
   envelope,
@@ -40,6 +47,12 @@ export const researchBodyValidation = validate(researchBodySchema, 'body');
 
 /** How recent a tender must be to count as evidence for confidence. */
 export const TENDERS_WINDOW_DAYS = 90;
+
+/** First day of the window (YYYY-MM-DD), shared by the tender filter and confidence. */
+function tendersWindowStart(now: Date): string {
+  return new Date(now.getTime() - TENDERS_WINDOW_DAYS * 86_400_000).toISOString().slice(0, 10);
+}
+
 /** Renewal signals are looked at within this forward window (matches /v1/renewals). */
 export const RENEWALS_WINDOW_DAYS = 365;
 
@@ -58,9 +71,11 @@ export const RESEARCH_METHODOLOGY =
   'the literal topic is always tried first), then ' +
   'tenders (full-text match on title/description, published within the last 90 days), ' +
   'renewal signals (forecast_signals in a 12-month window, relevance-filtered on incumbent/buyer/contract), ' +
-  'company opportunities (open tenders similarity-ranked for companies whose name matches a topic keyword), ' +
-  'and active buyers (award activity for buyers whose name matches a topic keyword). ' +
-  'Confidence is an evidence-strength heuristic over distinct finding types with recent data — NOT a probability estimate. ' +
+  'company opportunities (open tenders similarity-ranked for companies whose name contains a specific topic word), ' +
+  'and active buyers (award activity for buyers whose name contains a specific topic word). ' +
+  'A detected country applies to all four. Among the 50 newest matches per phrase, tenders with the phrase in the title rank first. ' +
+  'The limit is shared between finding types. ' +
+  'Confidence is an evidence-strength heuristic over distinct returned finding types with recent data (a renewal counts only when its own signal confidence is medium or high) — NOT a probability estimate. ' +
   'A brief with no findings refunds a reversible charge.';
 
 // --- shared shapes -------------------------------------------------------------
@@ -103,7 +118,7 @@ export function computeResearchConfidence(
   findings: ResearchFinding[],
   now: Date = new Date(),
 ): 'low' | 'medium' | 'high' {
-  const cutoff = new Date(now.getTime() - TENDERS_WINDOW_DAYS * 86_400_000);
+  const cutoff = new Date(tendersWindowStart(now));
   const recentTypes = new Set<string>();
   for (const f of findings) {
     if (!f.timestamp) continue;
@@ -133,19 +148,15 @@ export function tenderWindowDays(
 
 /** Renewal relevance filter: does the signal mention any of the given terms
  *  (a single term or a list from the interpreted topic) in incumbent, buyer or
- *  contract title? Pure and unit-testable. */
+ *  contract title, as words rather than letters inside a word? Pure. */
 export function renewalRelevant(row: Record<string, unknown>, query: string | string[]): boolean {
-  const terms = (Array.isArray(query) ? query : [query])
-    .map((t) => t.trim().toLowerCase())
-    .filter((t) => t.length > 0);
-  if (terms.length === 0) return false;
+  const terms = Array.isArray(query) ? query : [query];
   const incumbent = row.incumbent as { name?: string | null } | null;
   const buyer = row.buyer as { name?: string | null } | null;
   const contract = row.contract as { title?: string | null } | null;
   const haystacks = [incumbent?.name, buyer?.name, contract?.title]
-    .filter((s): s is string => typeof s === 'string' && s.length > 0)
-    .map((s) => s.toLowerCase());
-  return haystacks.some((s) => terms.some((term) => s.includes(term)));
+    .filter((s): s is string => typeof s === 'string' && s.length > 0);
+  return haystacks.some((s) => terms.some((term) => mentionsTerm(s, term)));
 }
 
 export function buildResearchSummary(
@@ -154,15 +165,36 @@ export function buildResearchSummary(
   tenderDays: number,
   findings: ResearchFinding[],
 ): string {
+  const found = counts.tenders + counts.renewals + counts.opportunities + counts.buyers;
   const header =
     `Recent EU procurement activity for "${topic}": ${counts.tenders} tender(s) published in the last ` +
     `${tenderDays} day(s), ${counts.renewals} renewal signal(s), ${counts.opportunities} company opportunity, ` +
-    `${counts.buyers} active buyer(s).`;
+    `${counts.buyers} active buyer(s).` +
+    (findings.length > 0 && findings.length < found ? ` Showing ${findings.length} of ${found} findings.` : '');
   if (findings.length === 0) {
     return `${header} No recent matches were found; try a different topic.`;
   }
   const bullets = findings.slice(0, 3).map((f) => `- [${f.type}] ${f.title}`);
   return [header, ...bullets].join('\n');
+}
+
+/**
+ * Shares the limit between finding types: one of each in turn, so a full leg
+ * never hides the others. The result keeps the leg order.
+ */
+export function shareLimit<T>(legs: T[][], limit: number): T[] {
+  const take = legs.map(() => 0);
+  let left = limit;
+  for (let progress = true; left > 0 && progress; ) {
+    progress = false;
+    for (let i = 0; i < legs.length && left > 0; i += 1) {
+      if (take[i] >= legs[i].length) continue;
+      take[i] += 1;
+      left -= 1;
+      progress = true;
+    }
+  }
+  return legs.flatMap((leg, i) => leg.slice(0, take[i]));
 }
 
 export function provenanceFromFindings(findings: ResearchFinding[]): Provenance[] {
@@ -196,38 +228,50 @@ async function tenderSources(
   return m;
 }
 
+/** Candidates read per phrase, so a title match is not lost behind newer mentions. */
+const TENDER_CANDIDATES = 50;
+
 async function loadTenderFindings(
   db: Db,
   topic: InterpretedTopic,
   limit: number,
+  now: Date,
 ): Promise<{ findings: ResearchFinding[]; phrasesTried: string[] }> {
+  const from = tendersWindowStart(now);
   const phrasesTried: string[] = [];
-  const rows: SearchRow[] = [];
-  const seen = new Set<number>();
+  const candidates = new Map<number, { row: SearchRow; phrase: string; inTitle: boolean }>();
+  let titleMatches = 0;
   for (const phrase of topic.phrases) {
     phrasesTried.push(phrase);
     const q = searchQuerySchema.parse({
       type: 'tender',
       q: phrase,
+      from,
       page: 1,
-      size: limit,
+      size: TENDER_CANDIDATES,
       ...(topic.region ? { region: topic.region } : {}),
     });
     const { text, values } = buildSearchQuery(q);
     const res = await db.query(text, values);
+    const phraseWords = phrase.split(/\s+/);
     for (const r of res.rows) {
       const row = mapSearchRow('tender', r);
       const id = row.tender_id ?? row.id;
-      if (seen.has(id)) continue;
-      seen.add(id);
-      rows.push(row);
-      if (rows.length >= limit) break;
+      const inTitle = phraseWords.every((word) => mentionsTerm(row.title ?? '', word));
+      const known = candidates.get(id);
+      if (known && (known.inTitle || !inTitle)) continue;
+      candidates.set(id, { row, phrase, inTitle });
+      if (inTitle) titleMatches += 1;
     }
-    if (rows.length >= limit) break;
+    if (titleMatches >= limit) break;
   }
+  // A notice about the topic outranks one that only mentions it in passing.
+  const all = [...candidates.values()];
+  const picked = [...all.filter((c) => c.inTitle), ...all.filter((c) => !c.inTitle)].slice(0, limit);
+  const rows = picked.map((c) => c.row);
   if (rows.length === 0) return { findings: [], phrasesTried };
   const srcs = await tenderSources(db, rows.map((r) => r.tender_id ?? r.id));
-  const findings = rows.map((r) => {
+  const findings = picked.map(({ row: r, phrase, inTitle }) => {
     const s = srcs.get(r.tender_id ?? r.id);
     const ref = r.source_ref ?? r.tender_source_ref ?? null;
     const url = publicNoticeUrl(s?.source_code, ref, (s?.url ?? null) as string | null);
@@ -240,7 +284,10 @@ async function loadTenderFindings(
       source: s?.source_code ?? 'ted',
       source_ref: url ?? ref ?? String(r.id),
       timestamp: r.date ?? '',
-      evidence: [`tender: ${r.title ?? r.id}`],
+      evidence: [
+        `tender: ${r.title ?? r.id}`,
+        `matched "${phrase}"${inTitle ? ' in title' : ', not fully in title'}`,
+      ],
     };
   });
   return { findings, phrasesTried };
@@ -250,7 +297,7 @@ async function loadRenewalFindings(
   db: Db,
   topic: InterpretedTopic,
   limit: number,
-): Promise<ResearchFinding[]> {
+): Promise<{ findings: ResearchFinding[]; weak: Set<ResearchFinding> }> {
   const q = renewalsQuerySchema.parse({
     page: 1,
     size: 20,
@@ -261,7 +308,8 @@ async function loadRenewalFindings(
   const res = await db.query(text, values);
   const terms = topic.phrases.length > 0 ? topic.phrases : topic.keywords;
   const rows = res.rows.map(mapRenewalRow).filter((r) => renewalRelevant(r, terms));
-  return rows.slice(0, limit).map((r) => {
+  const weak = new Set<ResearchFinding>();
+  const findings = rows.slice(0, limit).map((r) => {
     const basis = (r.basis as Record<string, unknown> | null) ?? {};
     const incumbent = r.incumbent as { name?: string | null } | null;
     const buyer = r.buyer as { name?: string | null } | null;
@@ -269,8 +317,8 @@ async function loadRenewalFindings(
     const tenderRef = basis.tender_source_ref as string | undefined;
     const awardRef = basis.source_ref as string | undefined;
     const ref = tenderRef ?? awardRef;
-    return {
-      type: 'renewal' as const,
+    const finding: ResearchFinding = {
+      type: 'renewal',
       title: `Renewal signal: ${contract?.title ?? incumbent?.name ?? buyer?.name ?? `signal ${r.id}`}`,
       detail:
         `${String(r.signal_type) === 'recurrence' ? 'buyer award pattern (not a contract expiry)' : String(r.signal_type)}; ` +
@@ -282,25 +330,37 @@ async function loadRenewalFindings(
       timestamp: (String(r.computed_at ?? r.window_start ?? '')).slice(0, 10),
       evidence: [`confidence: ${r.confidence}`, `basis: ${JSON.stringify(basis)}`],
     };
+    if (r.confidence !== 'medium' && r.confidence !== 'high') weak.add(finding);
+    return finding;
   });
+  return { findings, weak };
 }
 
-/** Companies whose normalized name contains any topic keyword (case-insensitive). */
+/** `AND` clause keeping rows whose country is the region's; empty without region. */
+function countryClause(column: string, region: string | null, firstParam: number): { sql: string; values: string[] } {
+  const values = region ? regionCountryCodes(region) : [];
+  if (values.length === 0) return { sql: '', values };
+  return { sql: `AND ${column} IN (${values.map((_, i) => `$${firstParam + i}`).join(', ')})`, values };
+}
+
+/** Companies in the region whose name contains a topic keyword as a word. */
 async function matchCompanies(
   db: Db,
-  keywords: string[],
+  topic: InterpretedTopic,
 ): Promise<Array<{ id: number; name: string; country: string | null }>> {
   const found: Array<{ id: number; name: string; country: string | null }> = [];
   const seen = new Set<number>();
-  for (const keyword of keywords) {
+  const country = countryClause('c.country', topic.region, 3);
+  for (const keyword of nameKeywords(topic.keywords)) {
     if (found.length >= 3) break;
     const res = await db.query(
       `SELECT c.id, c.name, c.country
        FROM companies c
        WHERE c.name_norm LIKE '%' || lower(unaccent($1)) || '%'
+         AND c.name_norm ~ $2 ${country.sql}
        ORDER BY c.id
        LIMIT 3`,
-      [keyword.trim().toLowerCase()],
+      [keyword, nameKeywordPattern(keyword), ...country.values],
     );
     for (const r of res.rows) {
       const id = Number(r.id);
@@ -317,12 +377,15 @@ async function matchCompanies(
   return found;
 }
 
+/** Read when a region narrows the list; the shared SQL has no region filter. */
+const OPPORTUNITY_CANDIDATES = 200;
+
 async function loadOpportunityFindings(
   db: Db,
   topic: InterpretedTopic,
   limit: number,
 ): Promise<ResearchFinding[]> {
-  const companies = await matchCompanies(db, topic.keywords);
+  const companies = await matchCompanies(db, topic);
   if (companies.length === 0) return [];
   const ctxs: Array<{
     row: Record<string, unknown>;
@@ -332,13 +395,15 @@ async function loadOpportunityFindings(
   }> = [];
   for (const c of companies) {
     const [oppRes, aggRes] = await Promise.all([
-      db.query(OPPORTUNITIES_SQL, [c.id, 2, 0]),
+      db.query(OPPORTUNITIES_SQL, [c.id, topic.region ? OPPORTUNITY_CANDIDATES : 2, 0]),
       db.query(COMPANY_AGG_SQL, [c.id]),
     ]);
     const agg = aggRes.rows[0];
     const wins = Number(agg?.wins ?? 0);
     const totalValue = num(agg?.total_value);
-    for (const r of oppRes.rows) {
+    const { region } = topic;
+    const open = region ? oppRes.rows.filter((r) => nutsInRegion(r.nuts as string | null, region)) : oppRes.rows;
+    for (const r of open.slice(0, 2)) {
       ctxs.push({ row: r, company: c, wins, total_value: totalValue });
     }
   }
@@ -376,7 +441,8 @@ async function loadBuyerFindings(
 ): Promise<ResearchFinding[]> {
   const findings: ResearchFinding[] = [];
   const seen = new Set<number>();
-  for (const keyword of topic.keywords) {
+  const country = countryClause('b.country', topic.region, 3);
+  for (const keyword of nameKeywords(topic.keywords)) {
     if (findings.length >= limit) break;
     const res = await db.query(
       `SELECT b.id, b.name, b.country, b.source_ref, s.code AS source_code,
@@ -385,9 +451,10 @@ async function loadBuyerFindings(
        FROM buyers b
        JOIN sources s ON s.id = b.source_id
        WHERE b.name_norm LIKE '%' || lower(unaccent($1)) || '%'
+         AND b.name_norm ~ $2 ${country.sql}
        ORDER BY b.id
        LIMIT 3`,
-      [keyword.trim().toLowerCase()],
+      [keyword, nameKeywordPattern(keyword), ...country.values],
     );
     for (const r of res.rows) {
       const id = Number(r.id);
@@ -416,9 +483,8 @@ async function loadBuyerFindings(
 
 /**
  * The shared research pipeline (REST handler + MCP tool). Interprets the topic,
- * runs the four legs in parallel, computes confidence over the FULL findings
- * set, then caps the returned array at `limit`. Counts in the summary come from
- * real leg results.
+ * runs the four legs in parallel and shares `limit` between them. Confidence
+ * describes the returned findings; the summary counts what each leg found.
  */
 export async function researchData(
   db: Db,
@@ -428,14 +494,15 @@ export async function researchData(
 ): Promise<ResearchData> {
   const topic = query.trim();
   const interpreted = interpretResearchTopic(topic);
-  const [tenderLeg, renewals, opportunities, buyers] = await Promise.all([
-    loadTenderFindings(db, interpreted, limit),
+  const [tenderLeg, renewalLeg, opportunities, buyers] = await Promise.all([
+    loadTenderFindings(db, interpreted, limit, now),
     loadRenewalFindings(db, interpreted, limit),
     loadOpportunityFindings(db, interpreted, limit),
     loadBuyerFindings(db, interpreted, limit),
   ]);
   const tenders = tenderLeg.findings;
-  const all = [...tenders, ...renewals, ...opportunities, ...buyers];
+  const renewals = renewalLeg.findings;
+  const findings = shareLimit([tenders, renewals, opportunities, buyers], limit);
   const counts = {
     tenders: tenders.length,
     renewals: renewals.length,
@@ -444,14 +511,16 @@ export async function researchData(
   };
   return {
     topic,
-    confidence: computeResearchConfidence(all, now),
+    // A renewal timestamp is when the signal was computed, so a weak signal
+    // would always look recent. Only medium or high signals count.
+    confidence: computeResearchConfidence(findings.filter((f) => !renewalLeg.weak.has(f)), now),
     summary: buildResearchSummary(
       topic,
       counts,
       tenderWindowDays(tenders.map((f) => f.timestamp), now),
-      all,
+      findings,
     ),
-    findings: all.slice(0, limit),
+    findings,
     windows: { tenders_days: TENDERS_WINDOW_DAYS, renewals_days: RENEWALS_WINDOW_DAYS },
     interpreted: {
       original: interpreted.original,
