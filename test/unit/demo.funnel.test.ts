@@ -21,6 +21,10 @@ async function makeFunnelDb(): Promise<Db> {
   const db = new Pool() as unknown as Db;
   await db.query(MIG007);
   await db.query(MIG008);
+  // The retention sweep spares active plans, so it reads api_clients (001/009/016).
+  await db.query(
+    'CREATE TABLE api_clients (id bigserial PRIMARY KEY, email text, plan text, current_period_end timestamptz)',
+  );
   return db;
 }
 

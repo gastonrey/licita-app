@@ -452,6 +452,9 @@ function bindExtraSignups(){
             email: f.email.value,
             plan: f.plan.value,
             interval: (f.interval && f.interval.value) || 'monthly',
+            cpv: f.cpv ? f.cpv.value : '',
+            region: f.region ? f.region.value : '',
+            locale: document.documentElement.lang === 'es' ? 'es' : 'en',
             successUrl: location.origin + '/?checkout=success',
             cancelUrl: location.origin + location.pathname + location.search
           })

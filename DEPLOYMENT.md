@@ -387,7 +387,9 @@ have the live products ready.
       from the Creem dashboard (never mix test product ids with a live key).
 - [ ] Confirm `CREEM_ENABLED=true` and `PAYMENTS_MODE=credits` (the prod
       compose profile sets `PAYMENTS_MODE=credits`).
-- [ ] Register the live webhook `https://api.yourdomain.com/v1/creem/webhook`.
+- [ ] Register the live webhook `https://api.yourdomain.com/v1/creem/webhook`
+      and confirm it delivers `checkout.completed` and `subscription.paid`.
+      Without `subscription.paid`, plans lose access when the first period ends.
 - [ ] `cd /opt/licita && docker compose -f docker-compose.prod.yml up -d app`
       (env change only; `db`/`migrate` untouched).
 - [ ] Verify `/health` reports the database up and Creem enabled, and

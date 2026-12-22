@@ -3,9 +3,11 @@
 //
 // completeCheckout(email) runs ONLY from the checkout.completed
 // webhook (never at checkout session creation):
-//  - email unknown → INSERT api_clients row kind='creem' (+30d period);
+//  - email unknown → INSERT api_clients row kind='creem' for the paid period;
 //  - email known (trial/agent/pro legacy) → UPGRADE to kind='creem'
-//    (+30d period, renew from now), preserving the row id.
+//    for the paid period, preserving the row id.
+// extendSubscription() runs from subscription.paid and only moves the period
+// of an existing account; it never creates accounts or keys.
 // Replay-safe: SELECT-first upsert against the lower(email) UNIQUE index —
 // a replayed event id never creates a second row and never re-grants
 // anything. Full event-id idempotency (webhook_events table) lands in
@@ -22,8 +24,9 @@ import type { Db } from '../db/client.js';
 import { CREDIT_PACKS, type CreditPack } from '../domain/types.js';
 import { KEY_PREFIX, generateKey, hashKey } from './keys.js';
 
-/** Thirty days in milliseconds (subscription period length, design B2). */
+/** Period length used when Creem reports no period end (design B2). */
 export const CREEM_PERIOD_MS = 30 * 24 * 3600 * 1000;
+export const CREEM_ANNUAL_PERIOD_MS = 365 * 24 * 3600 * 1000;
 
 /**
  * Deterministic, inert key_hash for email-only creem clients: a brand-new
@@ -46,6 +49,8 @@ export interface CompleteCheckoutInput {
   eventId?: string;
   /** Public plan stored on api_clients.plan. Omitted keeps the previous plan. */
   plan?: 'radar' | 'pro' | 'team';
+  /** End of the paid period. Defaults to 30 days from now. */
+  periodEnd?: Date;
 }
 
 export interface CompleteCheckoutResult {
@@ -71,7 +76,7 @@ export async function completeCheckout(
     throw new Error('CREEM_ENABLED is false — checkout completion is disabled (kill switch).');
   }
   const email = input.email.trim().toLowerCase();
-  const periodEnd = new Date(Date.now() + CREEM_PERIOD_MS);
+  const periodEnd = input.periodEnd ?? new Date(Date.now() + CREEM_PERIOD_MS);
   const plan = input.plan ?? null;
   const client = await db.connect();
   try {
@@ -168,6 +173,44 @@ export async function completeCheckout(
   } finally {
     client.release();
   }
+}
+
+const PLAN_RANK = { radar: 1, pro: 2, team: 3 } as const;
+/** Tolerance when comparing the end of one plan with the start of the next. */
+const PLAN_OVERLAP_MS = 24 * 3600 * 1000;
+
+/**
+ * Move an existing account to a newly paid period. Returns false, changing
+ * nothing, when there is no account, when the event's period is over or older
+ * than the stored one, or when a leftover cheaper subscription renews while a
+ * higher plan is still running.
+ */
+export async function extendSubscription(
+  db: Db,
+  input: { email: string; plan?: 'radar' | 'pro' | 'team'; period: { start: Date; end: Date } },
+): Promise<boolean> {
+  const found = await db.query(
+    `SELECT id, plan, current_period_end FROM api_clients WHERE lower(email) = lower($1)`,
+    [input.email],
+  );
+  const row = found.rows[0] as
+    | { id: number; plan: string | null; current_period_end: string | Date | null }
+    | undefined;
+  if (!row) return false;
+  const { start, end } = input.period;
+  if (end.getTime() <= Date.now()) return false;
+  // A plan stored without an end date is open-ended, not over.
+  const openEnd = row.plan ? Infinity : 0;
+  const currentEnd = row.current_period_end ? new Date(row.current_period_end).getTime() : openEnd;
+  const currentRank = PLAN_RANK[row.plan as keyof typeof PLAN_RANK] ?? 0;
+  const newRank = input.plan ? PLAN_RANK[input.plan] : currentRank;
+  if (newRank === currentRank && end.getTime() <= currentEnd) return false;
+  if (newRank < currentRank && currentEnd > start.getTime() + PLAN_OVERLAP_MS) return false;
+  await db.query(
+    `UPDATE api_clients SET kind = 'creem', current_period_end = $2, plan = COALESCE($3, plan) WHERE id = $1`,
+    [row.id, end, input.plan ?? null],
+  );
+  return true;
 }
 
 /** Deterministic storage key for a credit account owned by an lct_ API key. */

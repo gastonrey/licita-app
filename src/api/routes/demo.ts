@@ -12,6 +12,7 @@ import { openWindowSql, renewalHorizonIso, SIGNAL_ORDER_SQL, sortRenewalRows } f
 import { z } from 'zod';
 import { notifyLeadAck, notifyNewLead } from '../../obs/notify.js';
 import { sendMetaCompleteRegistration } from '../../obs/meta-capi.js';
+import { RETAINED_PLAN_SQL } from '../../domain/radar-subscription.js';
 import { DEMO_REGION_CODE_SET } from '../../domain/regions.js';
 import { DEMO_SOURCE_SQL, loadSourceMetadata } from '../../domain/coverage.js';
 
@@ -122,11 +123,15 @@ export function demoRequestHandler(ctx: RouteCtx) {
       body.locale ??
       (typeof referer === 'string' && /\/es(\/|$|\?)/.test(referer) ? 'es' : 'en');
     // Retention sweep (008 rule): purge only terminal leads older than 180
-    // days. 'new' leads are NEVER auto-deleted. Best-effort: a sweep failure
+    // days. 'new' leads and active plans (the row is their weekly radar
+    // membership and unsubscribe flag) are NEVER auto-deleted.
+    // Best-effort: a sweep failure
     // must not block the capture (same spirit as the old unconditional DELETE).
     try {
       await ctx.db.query(
-        "DELETE FROM demo_requests WHERE status IN ('contacted', 'used', 'paid', 'lost') AND created_at < now() - interval '180 days'",
+        `DELETE FROM demo_requests
+         WHERE status IN ('contacted', 'used', 'paid', 'lost') AND created_at < now() - interval '180 days'
+           AND lower(email) NOT IN (SELECT lower(email) FROM api_clients WHERE email IS NOT NULL AND ${RETAINED_PLAN_SQL})`,
       );
     } catch (err: unknown) {
       ctx.log.warn('demo retention sweep failed', {

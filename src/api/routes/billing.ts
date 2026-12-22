@@ -13,7 +13,9 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { envelope, HttpError, validate, type RouteCtx } from './common.js';
-import { completeCheckout, completeCreditPurchase, resolveCreditAccount } from '../../pay/billing.js';
+import { completeCheckout, completeCreditPurchase, extendSubscription, resolveCreditAccount } from '../../pay/billing.js';
+import { enrolPlanBuyer, radarMetadata, radarSelectionFrom, type RadarSelection } from '../../domain/radar-subscription.js';
+import { demoRequestSchema } from './demo.js';
 import {
   acceptsCreemProduct,
   checkoutCompleted,
@@ -21,16 +23,24 @@ import {
   createCheckoutSession,
   creditPackForProduct,
   creditPackProductId,
+  eventMetadata,
   planForProduct,
   planProductId,
+  subscriptionEmail,
+  subscriptionPeriod,
   verifyWebhookSignature,
   type CreemInterval,
   type CreemPlan,
 } from '../../pay/creem.js';
 import type { CreditPack } from '../../domain/types.js';
-import { notifyCreditPackKey, notifySubscriberKey } from '../../obs/notify.js';
+import { notifyCreditPackKey, notifyPlanWelcome, notifySubscriberKey } from '../../obs/notify.js';
 
 // --- Creem MoR surface (B2.3/B2.5) ----------------------------------------
+
+/** A blank filter is an explicit "any" here, so '' must survive validation. */
+function blankOr<T extends z.ZodTypeAny>(schema: T) {
+  return z.union([z.string().trim().length(0), schema]);
+}
 
 export const creemCheckoutSchema = z.object({
   email: z.string().trim().email('email must be a valid email address'),
@@ -46,6 +56,10 @@ export const creemCheckoutSchema = z.object({
   interval: z.enum(['monthly', 'annual']).optional(),
   /** One-time prepaid API credit pack ($5/$10/$25). Mutually exclusive with plan. */
   credits: z.enum(['5', '10', '25']).optional(),
+  /** Weekly radar filters for a plan, same values as the free signup. */
+  cpv: blankOr(demoRequestSchema.shape.cpv),
+  region: blankOr(demoRequestSchema.shape.region),
+  locale: demoRequestSchema.shape.locale,
 });
 
 export const creemCheckoutValidation = validate(creemCheckoutSchema, 'body');
@@ -68,7 +82,8 @@ function creemDisabled(): HttpError {
  *
  * 200 {ok:true} / {ok:true, replay:true} after successful processing;
  * 400 unparseable; 401 bad signature; 404 when CREEM_ENABLED=false.
- * Non-completed events are acknowledged without side effects.
+ * subscription.paid extends an existing account to the newly paid period.
+ * Other events are acknowledged without side effects.
  */
 export function creemWebhookHandler(ctx: RouteCtx) {
   return async (req: FastifyRequest, reply: FastifyReply) => {
@@ -153,21 +168,53 @@ const eventId = typeof event.id === 'string' ? event.id : '';
         // that is the historical payload.
         ctx.log.warn('creem webhook product not configured', { eventId, productId: productId ?? '' });
       } else {
+        const plan = planForProduct(creem, productId) ?? undefined;
         const completed2 = await completeCheckout(ctx.db, ctx.config, {
           email: completed.email,
           eventId: completed.eventId,
-          plan: planForProduct(creem, productId) ?? undefined,
+          plan,
+          periodEnd: subscriptionPeriod(creem, event, productId).end,
         });
-        if (completed2.issuedKey) {
-          notifySubscriberKey(req.log, completed.email, completed2.issuedKey, {
-            notifyEmail: ctx.config.notifyEmail,
-            resendApiKey: ctx.config.resendApiKey,
-            resendFrom: ctx.config.resendFrom,
-            baseUrl: ctx.config.baseUrl,
-          });
+        const mailConfig = {
+          notifyEmail: ctx.config.notifyEmail,
+          resendApiKey: ctx.config.resendApiKey,
+          resendFrom: ctx.config.resendFrom,
+          baseUrl: ctx.config.baseUrl,
+        };
+        if (plan) {
+          const selection = radarSelectionFrom(eventMetadata(event));
+          try {
+            await enrolPlanBuyer(ctx.db, completed.email, selection);
+          } catch (err) {
+            // Access is already granted. The next weekly run adds the address.
+            ctx.log.error('plan radar enrolment failed', {
+              eventId,
+              error: err instanceof Error ? err.message : String(err),
+            });
+          }
+          notifyPlanWelcome(req.log, completed.email, completed2.issuedKey, mailConfig, { plan, selection });
+        } else if (completed2.issuedKey) {
+          // The legacy product grants no plan, so it has no weekly radar.
+          notifySubscriberKey(req.log, completed.email, completed2.issuedKey, mailConfig);
         }
         ctx.metrics.inc('subscription_activated_total');
       }
+    } else if (event.eventType === 'subscription.paid') {
+      // Fires for the first payment and every renewal. checkout.completed owns
+      // activation, so this only extends an account that already exists.
+      const productId = checkoutProductId(event);
+      const email = subscriptionEmail(event);
+      const extended =
+        email !== null &&
+        productId !== null &&
+        acceptsCreemProduct(creem, productId) &&
+        (await extendSubscription(ctx.db, {
+          email,
+          plan: planForProduct(creem, productId) ?? undefined,
+          period: subscriptionPeriod(creem, event, productId),
+        }));
+      if (extended) ctx.metrics.inc('subscription_renewed_total');
+      else ctx.log.info('creem subscription.paid changed no account', { eventId, productId: productId ?? '' });
     }
     await ctx.db.query(
       `UPDATE webhook_events SET status = 'completed', updated_at = now() WHERE event_id = $1`,
@@ -198,7 +245,7 @@ export function creemCheckoutHandler(ctx: RouteCtx) {
       plan?: CreemPlan;
       interval?: CreemInterval;
       credits?: CreditPack;
-    };
+    } & RadarSelection;
     const url =
       body.successUrl ??
       `${ctx.config.baseUrl.replace(/\/+$/, '')}/?checkout=success`;
@@ -245,11 +292,15 @@ export function creemCheckoutHandler(ctx: RouteCtx) {
       }
       productId = planProduct;
     }
+    const metadata = body.plan
+      ? radarMetadata({ cpv: body.cpv, region: body.region, locale: body.locale })
+      : undefined;
     const sessionUrl = await createCheckoutSession(ctx.config, {
       email: body.email,
       successUrl: url,
       cancelUrl,
       ...(productId ? { productId } : {}),
+      ...(metadata ? { metadata } : {}),
     });
     ctx.metrics.inc('checkout_started_total');
     return reply.code(303).send(envelope(req, { url: sessionUrl }));

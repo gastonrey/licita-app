@@ -179,7 +179,7 @@ export const en: Locale = {
           plan: 'Monthly plan',
           amountN: '€{creemPrice}',
           amountU: 'per month',
-          desc: 'Monthly Radar subscription (weekly email and tools for people); the account stays active for 30 days. API calls use separately purchased prepaid credit packs paid by card. Creem handles payment; EU Tenders AI never sees a card number.',
+          desc: 'Monthly Radar subscription (weekly email and tools for people); the account stays active for the paid period. API calls use separately purchased prepaid credit packs paid by card. Creem handles payment; EU Tenders AI never sees a card number.',
           tag: 'POST /v1/creem/checkout',
         },
         research: {
@@ -464,7 +464,7 @@ export const en: Locale = {
       'Everything is paid by card through Creem (Merchant of Record): prepaid credit packs cover API calls and Radar/Pro/Team subscriptions cover the weekly radar. EU Tenders AI never sees your card details.',
     monthlyTitle: 'Monthly subscription',
     monthlyBody:
-      '<strong>Radar</strong>: the public monthly plan is <code>{radarMonthly}/month + VAT</code> (€390 + VAT a year). Paid signup uses <code>POST /v1/creem/checkout</code>. After payment Creem calls <code>POST /v1/creem/webhook</code> (signature-verified) and the account is marked <code>kind=creem</code> for 30 days. Plans are independent of API credits: buy a prepaid pack with Creem for API calls.',
+      '<strong>Radar</strong>: the public monthly plan is <code>{radarMonthly}/month + VAT</code> (€390 + VAT a year). Paid signup uses <code>POST /v1/creem/checkout</code>. After payment Creem calls <code>POST /v1/creem/webhook</code> (signature-verified) and the account is marked <code>kind=creem</code> for the paid period; each paid renewal extends it. The address joins the weekly radar with the CPV and region chosen in the form. Plans are independent of API credits: buy a prepaid pack with Creem for API calls.',
     buyLine:
       'Buy credits by card: <code>POST /v1/creem/checkout</code> with <code>{"email":"you@example.com","credits":"5"|"10"|"25"}</code> (or from the form on this page). Check balance: <code>GET /v1/billing</code> with header <code>x-client-key: &lt;your key&gt;</code>. MCP: <code>billing_purchase_credits</code> / <code>billing_get_balance</code>.',
     creditPack: {
@@ -537,7 +537,7 @@ export const en: Locale = {
   <li><strong>Payment records</strong> — credit purchases and balance-paid API calls are recorded as rows with amount, endpoint, provider and status. Card payments are handled end-to-end by Creem (Merchant of Record); we never see or store card numbers.</li>
 </ul>
 <h2>How long we keep data</h2>
-<p>Demo emails are kept while the request is new; once a lead advances to contacted, used, paid or lost it is purged after 180 days. New leads are never auto-deleted. Subscription and payment records are kept while an account is active and for the period required by applicable payment and reconciliation rules.</p>
+<p>Demo emails are kept while the request is new; once a lead advances to contacted, used, paid or lost it is purged after 180 days. The email and radar filters of a paid plan are kept while the plan is active and for at least 30 days after it ends; the 180-day purge then applies. New leads are never auto-deleted. Subscription and payment records are kept while an account is active and for the period required by applicable payment and reconciliation rules.</p>
 <h2>Who can access data</h2>
 <p>Access is restricted to operators via a server-side operator key. We do not sell, rent or share personal data with third parties for marketing. We rely on limited processors: Creem (payments) and Resend (transactional email).</p>
 <h2>Your rights</h2>

@@ -127,12 +127,14 @@ describe('human homepage (English at /, Spanish at /es)', () => {
     expect(esPrivacy.body).toContain('180 días');
     expect(esPrivacy.body).not.toContain('for 30 days');
     expect(esPrivacy.body).toContain('contactado, usado, pagado o perdido');
+    expect(esPrivacy.body).toContain('al menos hasta 30 días después de su fin; luego se aplica la purga de 180 días');
 
     const enPrivacy = await page('/privacy');
     expect(enPrivacy.statusCode).toBe(200);
     expect(enPrivacy.body).toContain('180 days');
     expect(enPrivacy.body).not.toContain('for 30 days');
     expect(enPrivacy.body).toContain('contacted, used, paid or lost');
+    expect(enPrivacy.body).toContain('for at least 30 days after it ends; the 180-day purge then applies');
   });
 
   it('homepage leads with the SME plans and keeps pay-per-call off the hero, on both locales', async () => {

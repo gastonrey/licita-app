@@ -1175,8 +1175,10 @@ with an email and <code>plan</code> opens a Creem Checkout session for the chose
 (Radar €${radarNet}/month + VAT); without <code>plan</code> it charges the configured single product at
 <code>€${(config.creem.priceCents / 100).toFixed(2)}/month + VAT</code>. The public plans are on <a href="/pricing">/pricing</a>. After payment,
 Creem calls <code>POST /v1/creem/webhook</code> (signature-verified) and the account is marked
-<code>kind=creem</code> for 30 days. The subscriber's API key (<code>lct_...</code>) is generated
-and emailed to the checkout email right after payment — send it as <code>x-client-key</code> to consume
+<code>kind=creem</code> for the paid period, which every <code>subscription.paid</code> renewal extends.
+The checkout email joins the weekly radar with the optional <code>cpv</code>, <code>region</code> and
+<code>locale</code> sent to checkout. A new subscriber's API key (<code>lct_...</code>) is generated
+and emailed to the checkout email right after payment — send it as <code>x-client-key</code> on the plan routes, or to consume
 credits, which are purchased separately with the credit packs above.</p>
 <p class="muted">Creem handles the payment itself; EU Tenders AI never sees a card number.</p>`
     : `<p class="muted">Creem billing is <strong>not enabled</strong> on this deployment
