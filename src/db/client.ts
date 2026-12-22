@@ -29,5 +29,36 @@ export function createDb(config: AppConfig, opts: CreateDbOptions = {}): Db {
   pool.on('error', (err) => {
     console.error(JSON.stringify({ level: 'error', msg: 'pg pool error', error: String(err) }));
   });
+  // The pool listens for errors only on idle clients. Without this listener, a
+  // connection lost while a client is checked out (a database restart during a
+  // transaction) would crash the process. The running query still rejects.
+  pool.on('connect', (client) => {
+    client.on('error', () => {});
+  });
   return pool;
+}
+
+/**
+ * Run fn in one transaction: everything it writes through tx is committed
+ * together, or nothing is when it throws.
+ */
+export async function withTransaction<T>(db: Db, fn: (tx: pg.PoolClient) => Promise<T>): Promise<T> {
+  const tx = await db.connect();
+  let broken = false;
+  try {
+    await tx.query('BEGIN');
+    const result = await fn(tx);
+    await tx.query('COMMIT');
+    return result;
+  } catch (err) {
+    try {
+      await tx.query('ROLLBACK');
+    } catch {
+      // The connection is unusable: drop it instead of returning it to the pool.
+      broken = true;
+    }
+    throw err;
+  } finally {
+    tx.release(broken);
+  }
 }

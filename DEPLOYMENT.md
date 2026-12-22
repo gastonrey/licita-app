@@ -270,6 +270,12 @@ Operational rules:
   a bad signature returns 401 and grants nothing.
 - A successful payment row is recorded in `payments`; webhook event ids are
   replay-protected in `webhook_events`.
+- If the database fails while an event is processed, the webhook answers 500 and
+  saves nothing. Creem retries after 30 seconds, 5 minutes, 30 minutes and 6
+  hours. After a longer outage, resend the failed events from the Creem
+  dashboard. A manual resend carries a new event id, so it is not recognised as
+  a duplicate: resend only events that failed. Resending a processed credit-pack
+  purchase would add the credits twice.
 
 ---
 

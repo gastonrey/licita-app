@@ -426,9 +426,10 @@ runtime route.
   Pure 429s skip `request_logs`. Bucket map bounded (`RATE_LIMIT_MAX_KEYS`,
   default 10,000). Over limit → 429 + `retry-after`. Per-instance; not shared
   across replicas.
-- **Replay protection** on Creem webhook events (`webhook_events` event-id
-  idempotency), plus single-use payment proofs/5-minute expiry in the local
-  dev seam.
+- **Replay protection** on Creem webhook events: the event id is stored in
+  `webhook_events` in the same transaction as the account change, so a
+  duplicate is ignored and a failed delivery is processed when Creem retries
+  it. Also single-use payment proofs/5-minute expiry in the local dev seam.
 - `GET /v1/stats` requires `x-operator-key: $OPERATOR_KEY` (401 otherwise);
   the comparison is constant-time (SHA-256 digests + `crypto.timingSafeEqual`).
 - **`GET /health`** is free and unauthenticated: 200 `{status:'ok',db:'up'}`,
