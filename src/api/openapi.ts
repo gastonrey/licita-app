@@ -224,7 +224,7 @@ const researchData = {
       description:
         'Evidence-strength heuristic over the distinct returned finding types with a finding within the last 90 days (>=2 → high, 1 → medium, else low). A renewal counts only when its own signal confidence is medium or high. NOT a probability estimate.',
     },
-    summary: { type: 'string', description: 'Counts what each finding type matched; says "Showing N of M findings" when limit hides some.' },
+    summary: { type: 'string', description: 'Counts what each finding type matched, up to `limit` per type; says "Showing N of M findings" when limit hides some.' },
     findings: {
       type: 'array',
       description: 'At most `limit` findings, shared between finding types so one type never hides the others.',
@@ -1061,7 +1061,7 @@ function paths(): Record<string, unknown> {
         security: [{ clientKey: [] }],
         summary: 'Research a topic across EU procurement',
         description:
-          'Deterministic high-level EU procurement intelligence for a topic: recent tenders (full-text match, 90-day window), renewal signals (12-month window), open company opportunities and active buyers. The topic is interpreted first: country names become a NUTS region filter, domain words expand to cross-language search phrases (the literal topic is always tried first), and the remaining specific words match company/buyer names as whole words; a detected country applies to every finding type; data.interpreted reports what was tried. Confidence is an evidence-strength heuristic over distinct returned finding types with recent data (>=2 types with a finding in the last 90 days → high; 1 → medium; else low; a renewal counts only when its own signal confidence is medium or high) — NOT a probability estimate. Price is config-driven (RESEARCH_PRICE_USD, default $0.50 per call) and always paid. A brief with zero findings refunds a reversible charge: meta.refunded is true, meta.paid false and meta.refund_reason is "no_findings".',
+          'Deterministic high-level EU procurement intelligence for a topic: recent tenders (full-text match, 90-day window), renewal signals (12-month window), open company opportunities and active buyers. The topic is interpreted first: country names become a NUTS region filter, domain words expand to cross-language search phrases (the literal topic is always tried first), and the remaining specific words match company/buyer names as words (long words also match word starts); a detected country applies to every finding type; data.interpreted reports what was tried. Confidence is an evidence-strength heuristic over distinct returned finding types with recent data (>=2 types with a finding in the last 90 days → high; 1 → medium; else low; a renewal counts only when its own signal confidence is medium or high) — NOT a probability estimate. Price is config-driven (RESEARCH_PRICE_USD, default $0.50 per call) and always paid. A brief with zero findings refunds a reversible charge: meta.refunded is true, meta.paid false and meta.refund_reason is "no_findings".',
         requestBody: {
           required: true,
           content: { 'application/json': { schema: researchBody } },

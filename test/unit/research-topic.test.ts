@@ -11,7 +11,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { newDb } from 'pg-mem';
 import type { Db } from '../../src/db/client.js';
-import { interpretResearchTopic } from '../../src/domain/research-topic.js';
+import { interpretResearchTopic, mentionsTerm } from '../../src/domain/research-topic.js';
 import { researchData, renewalRelevant, ZERO_RESULT_REFUND_ENDPOINTS } from '../../src/api/routes/research.js';
 import { buildServer } from '../../src/api/server.js';
 import { resetPayments } from '../../src/pay/middleware.js';
@@ -87,6 +87,11 @@ describe('renewalRelevant with interpreted topics', () => {
     const other = { incumbent: { name: 'Polski Dom' }, buyer: { name: 'Maintenance Oy' }, contract: { title: 'Server' } };
     expect(renewalRelevant(other, ['AI', 'KI'])).toBe(false);
     expect(renewalRelevant({ ...other, contract: { title: 'Ciberseguridad' } }, ['ciberseg'])).toBe(true);
+  });
+  it('folds letters that have no combining accent, like the full-text index does', () => {
+    expect(mentionsTerm('Usługi informatyczne', 'uslugi')).toBe(true);
+    expect(mentionsTerm('Straßenbau Software', 'Strassenbau')).toBe(true);
+    expect(mentionsTerm('Miljøstyrelsen', 'miljo')).toBe(true);
   });
   it('keeps the single-string form working', () => {
     expect(renewalRelevant(row, 'acme')).toBe(true);

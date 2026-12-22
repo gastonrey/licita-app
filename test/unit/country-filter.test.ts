@@ -126,6 +126,8 @@ describe('country filter (PostgreSQL)', () => {
     expect(await renewalIds('ES')).toEqual([1, 2]);
     expect(await renewalIds('SE')).toEqual([5, 6]);
     expect(await renewalIds('FR')).toEqual([7]);
+    // A sub-region must not pull in a whole country of national-portal buyers.
+    expect(await renewalIds('FR1')).toEqual([]);
   });
 
   it('radar: same rule for rows and totals, and a notice with no place uses the buyer country', async () => {
@@ -143,7 +145,7 @@ describe('country filter (PostgreSQL)', () => {
     const of = (type: string) => data.findings.filter((f) => f.type === type);
     expect(of('tender').map((f) => f.title)).toEqual(['KI-assistant for case files', 'IT consultancy']);
     expect(of('tender')[0].evidence).toContain('matched "KI" in title');
-    expect(of('tender')[1].evidence).toContain('matched "artificial intelligence" in description only');
+    expect(of('tender')[1].evidence).toContain('matched "artificial intelligence", not fully in title');
     // "Maintenance Oy" contains the letters "ai"; "Iberia AI SL" is Spanish.
     expect(of('opportunity').length).toBeGreaterThan(0);
     for (const f of of('opportunity')) {

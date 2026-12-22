@@ -47,6 +47,12 @@ export const researchBodyValidation = validate(researchBodySchema, 'body');
 
 /** How recent a tender must be to count as evidence for confidence. */
 export const TENDERS_WINDOW_DAYS = 90;
+
+/** First day of the window (YYYY-MM-DD), shared by the tender filter and confidence. */
+function tendersWindowStart(now: Date): string {
+  return new Date(now.getTime() - TENDERS_WINDOW_DAYS * 86_400_000).toISOString().slice(0, 10);
+}
+
 /** Renewal signals are looked at within this forward window (matches /v1/renewals). */
 export const RENEWALS_WINDOW_DAYS = 365;
 
@@ -67,7 +73,7 @@ export const RESEARCH_METHODOLOGY =
   'renewal signals (forecast_signals in a 12-month window, relevance-filtered on incumbent/buyer/contract), ' +
   'company opportunities (open tenders similarity-ranked for companies whose name contains a specific topic word), ' +
   'and active buyers (award activity for buyers whose name contains a specific topic word). ' +
-  'A detected country applies to all four. Tenders that match in the title rank before those that match only in the description. ' +
+  'A detected country applies to all four. Among the 50 newest matches per phrase, tenders with the phrase in the title rank first. ' +
   'The limit is shared between finding types. ' +
   'Confidence is an evidence-strength heuristic over distinct returned finding types with recent data (a renewal counts only when its own signal confidence is medium or high) — NOT a probability estimate. ' +
   'A brief with no findings refunds a reversible charge.';
@@ -112,7 +118,7 @@ export function computeResearchConfidence(
   findings: ResearchFinding[],
   now: Date = new Date(),
 ): 'low' | 'medium' | 'high' {
-  const cutoff = new Date(now.getTime() - TENDERS_WINDOW_DAYS * 86_400_000);
+  const cutoff = new Date(tendersWindowStart(now));
   const recentTypes = new Set<string>();
   for (const f of findings) {
     if (!f.timestamp) continue;
@@ -231,7 +237,7 @@ async function loadTenderFindings(
   limit: number,
   now: Date,
 ): Promise<{ findings: ResearchFinding[]; phrasesTried: string[] }> {
-  const from = new Date(now.getTime() - TENDERS_WINDOW_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const from = tendersWindowStart(now);
   const phrasesTried: string[] = [];
   const candidates = new Map<number, { row: SearchRow; phrase: string; inTitle: boolean }>();
   let titleMatches = 0;
@@ -280,7 +286,7 @@ async function loadTenderFindings(
       timestamp: r.date ?? '',
       evidence: [
         `tender: ${r.title ?? r.id}`,
-        `matched "${phrase}" in ${inTitle ? 'title' : 'description only'}`,
+        `matched "${phrase}"${inTitle ? ' in title' : ', not fully in title'}`,
       ],
     };
   });

@@ -1433,7 +1433,7 @@ POST /v1/research  {"query": "health sector IT services", "limit": 5}
      "generated_at": "<iso>", "methodology": "...NOT a probability estimate."}}
 Topic interpretation: country names become a NUTS region filter ("Germany" → region DE), domain words
 expand to cross-language search phrases (AI → artificial intelligence, inteligencia artificial, KI, …),
-and the remaining specific words match company/buyer names as whole words; the literal topic is always tried first and
+and the remaining specific words match company/buyer names as words (long words also match word starts); the literal topic is always tried first and
 data.interpreted reports region, phrases_tried and keywords.
 Empty brief refund: when findings is empty, a reversible (prepaid credit) charge is returned —
 meta.refunded=true, meta.paid=false, meta.refund_reason="no_findings". POST /v1/research is the only

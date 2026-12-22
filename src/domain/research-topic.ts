@@ -239,8 +239,12 @@ export function nameKeywordPattern(keyword: string): string {
   return keyword.length <= WHOLE_WORD_MAX ? `\\m${escaped}\\M` : `\\m${escaped}`;
 }
 
+// Letters without a combining accent, folded as PostgreSQL unaccent does.
+const FOLDED_LETTERS: Readonly<Record<string, string>> = { ł: 'l', ø: 'o', đ: 'd', ß: 'ss', æ: 'ae', œ: 'oe' };
+
 function words(text: string): string {
   return normalizeTopicToken(text)
+    .replace(/[łøđßæœ]/g, (letter) => FOLDED_LETTERS[letter])
     .split(/[^\p{L}\p{N}]+/u)
     .filter((w) => w.length > 0)
     .join(' ');

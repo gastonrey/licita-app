@@ -48,6 +48,10 @@ describe('computeResearchConfidence', () => {
     ];
     expect(computeResearchConfidence(f, now)).toBe('high');
   });
+  it('counts the whole first day of the window, the same day the tender filter accepts', () => {
+    expect(computeResearchConfidence([finding('tender', '2026-05-20')], new Date('2026-08-18T10:00:00Z'))).toBe('medium');
+    expect(computeResearchConfidence([finding('tender', '2026-05-19')], new Date('2026-08-18T10:00:00Z'))).toBe('low');
+  });
   it('medium when exactly 1 finding type is recent', () => {
     const f = [
       finding('tender', '2026-08-01'),
