@@ -106,6 +106,9 @@ export interface Locale {
       notReported: string;
       openRadar: string;
       countMid: string;
+      estimated: string;
+      awards: string;
+      more: string;
       headers: {
         contract: string;
         buyer: string;
@@ -115,6 +118,7 @@ export interface Locale {
         confidence: string;
         source: string;
         calculation: string;
+        end: string;
       };
       signals: { duration: string; framework: string; recurrence: string };
       confidence: { low: string; medium: string; high: string };

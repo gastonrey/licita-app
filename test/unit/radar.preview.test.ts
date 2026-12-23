@@ -42,7 +42,7 @@ async function seed(db: Awaited<ReturnType<typeof makeTestDb>>): Promise<void> {
   await db.query(
     `INSERT INTO contracts (id, award_id, buyer_id, company_id, cpv, title, value, currency, end_date) VALUES
       (1, 1, 1, 1, '72000000', 'Mantenimiento ciber', 120000, 'EUR', $1)`,
-    [isoInDays(80)],
+    [isoInDays(220)],
   );
   await db.query(
     `INSERT INTO forecast_signals (id, buyer_id, cpv, incumbent_company_id, contract_id, signal_type, window_start, window_end, confidence, basis) VALUES
@@ -50,12 +50,12 @@ async function seed(db: Awaited<ReturnType<typeof makeTestDb>>): Promise<void> {
       (2, 2, '45000000', NULL, NULL, 'duration_expiry', $1, $2, 'low', '{"rule":"explicit_end_date"}'::jsonb),
       (3, 1, '48000000', NULL, NULL, 'recurrence', $4, $5, 'high', '{"window_rule":"last_award + median_interval ± 25%","evidence_count":3}'::jsonb)`,
     [
-      isoInDays(30),
-      isoInDays(120),
+      isoInDays(130),
+      isoInDays(310),
       JSON.stringify({
         rule: 'explicit_end_date',
         confidence_rule: 'medium: the award notice carried an explicit end date',
-        end_date: isoInDays(80),
+        end_date: isoInDays(220),
       }),
       isoInDays(900),
       isoInDays(1000),

@@ -32,11 +32,19 @@ export interface RadarMailRow {
   value: number | null;
   currency: string | null;
   source: string | null;
-  windowStart: string | null;
+  /** Contract end date, YYYY-MM-DD. */
+  contractEnd: string | null;
+  /** True when the end date was derived and not published by the source. */
+  endEstimated?: boolean;
+  /** Company holding the contract today. */
+  supplier?: string | null;
+  /** Other companies awarded in the same procedure. */
+  moreSuppliers?: number;
+  /** Awards of this procedure that match the list. */
+  awards?: number;
   confidence: string | null;
   /** Absolute upstream notice URL, already checked. Null when it cannot be linked. */
   url?: string | null;
-  signalType?: string | null;
   valueKind?: string | null;
 }
 
@@ -191,11 +199,6 @@ function formatDay(iso: string | null, locale: MailLocale): string {
   return new Intl.DateTimeFormat(locale === 'es' ? 'es-ES' : 'en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(day);
 }
 
-function signalDateLabel(signalType: string | null | undefined, locale: MailLocale): string {
-  if (signalType === 'recurrence') return locale === 'es' ? 'Patrón de adjudicaciones del órgano' : 'Buyer award pattern';
-  return locale === 'es' ? 'Inicio de la ventana de renovación' : 'Estimated renewal date';
-}
-
 export function customerRadarSubject(count: number, locale: MailLocale = 'en'): string {
   if (locale === 'es') {
     if (count === 0) return 'EU Tenders AI: no hay renovaciones de software e IT esta semana';
@@ -238,26 +241,32 @@ export function renderCustomerRadarEmail(input: {
       const amountLabel = locale === 'es' ? 'Importe' : 'Amount';
       const sourceLabelText = locale === 'es' ? 'Fuente' : 'Source';
       const confLabel = locale === 'es' ? 'Confianza' : 'Confidence';
+      const more = row.supplier && row.moreSuppliers ? (locale === 'es' ? ` y ${row.moreSuppliers} más` : ` and ${row.moreSuppliers} more`) : '';
+      const awardsLine = (row.awards ?? 1) > 1
+        ? `<br>${locale === 'es' ? 'Adjudicaciones en este procedimiento' : 'Awards in this procedure'}: ${row.awards}`
+        : '';
+      const estimated = row.contractEnd && row.endEstimated ? (locale === 'es' ? ' (estimado)' : ' (estimated)') : '';
       return `<li style="margin: 0 0 14px;">
 <strong>${title}</strong><br>
+${locale === 'es' ? 'Fin del contrato' : 'Contract ends'}: ${escapeHtml(formatDay(row.contractEnd, locale))}${estimated}<br>
 ${buyerLabel}: ${escapeHtml(row.buyer ?? missing)}<br>
+${locale === 'es' ? 'Proveedor actual' : 'Current supplier'}: ${escapeHtml(row.supplier ?? missing)}${more}${awardsLine}<br>
 ${amountLabel}: ${escapeHtml(formatMoney(row.value, row.currency, locale, row.valueKind === 'ceiling'))}<br>
 ${sourceLabelText}: ${escapeHtml(sourceLabel(row.source))}${noticeLink}<br>
-${confLabel}: ${escapeHtml(confidenceLabel(row.confidence))}<br>
-${escapeHtml(signalDateLabel(row.signalType, locale))}: ${escapeHtml(formatDay(row.windowStart, locale))}
+${confLabel}: ${escapeHtml(confidenceLabel(row.confidence))}
 </li>`;
     })
     .join('');
   const list = input.rows.length
     ? `<ul style="padding-left: 18px;">${items}</ul>`
-    : `<p>${locale === 'es' ? 'Esta semana no hay renovaciones de software o servicios TI (CPV 48 y 72) en los próximos 12 meses para este filtro.' : 'No software or IT service renewals (CPV 48 and 72) in the next 12 months match this filter this week.'}</p>`;
+    : `<p>${locale === 'es' ? 'Esta semana no hay renovaciones de software o servicios TI (CPV 48 y 72) que venzan en 6 a 12 meses para este filtro.' : 'No software or IT service renewals (CPV 48 and 72) ending in 6 to 12 months match this filter this week.'}</p>`;
   const countLine = input.total > input.rows.length
-    ? `<p>${locale === 'es' ? `${input.rows.length} de ${input.total} señales. El resto está en el radar.` : `${input.rows.length} of ${input.total} signals. The rest are on the radar.`}</p>`
-    : `<p>${locale === 'es' ? `${input.rows.length} señal${input.rows.length === 1 ? '' : 'es'} en los próximos 12 meses.` : `${input.rows.length} signal${input.rows.length === 1 ? '' : 's'} in the next 12 months.`}</p>`;
+    ? `<p>${locale === 'es' ? `${input.rows.length} de ${input.total} procedimientos. El resto está en el radar.` : `${input.rows.length} of ${input.total} procedures. The rest are on the radar.`}</p>`
+    : `<p>${locale === 'es' ? `${input.rows.length} procedimiento${input.rows.length === 1 ? '' : 's'} con contratos que vencen en 6 a 12 meses.` : `${input.rows.length} procedure${input.rows.length === 1 ? '' : 's'} with contracts ending in 6 to 12 months.`}</p>`;
   const limit = input.limit ?? CUSTOMER_RADAR_LIMIT;
   const intro = locale === 'es'
-    ? `Hasta ${limit} renovaciones reales de contratos públicos de software e IT. Son las mismas filas que la muestra pública: si falta el importe o la fecha, la fuente no lo publicó. La fecha es el inicio de la ventana guardada, no una probabilidad. Un patrón de adjudicaciones del órgano no es un vencimiento de contrato.`
-    : `Up to ${limit} real software and IT public-contract renewals. These are the same rows as the public sample: if the amount or date is missing, the source did not report it. The estimated date is the start of the stored window, not a probability. A buyer award pattern is not a contract expiry.`;
+    ? `Hasta ${limit} contratos públicos reales de software e IT que vencen en 6 a 12 meses, del más próximo al más lejano, con una fila por procedimiento. Si falta el importe o el proveedor, la fuente no lo publicó. Una fecha marcada como estimada se calcula con la duración del contrato o, en un acuerdo marco, con el límite de 48 meses. No incluimos contratos de menos de 15.000 € ni de menos de 6 meses cuando la fuente lo indica.`
+    : `Up to ${limit} real software and IT public contracts ending in 6 to 12 months, nearest first, with one row per procedure. If the amount or supplier is missing, the source did not report it. A date marked as estimated is calculated from the contract duration or, for a framework, the 48-month limit. Contracts under €15,000 or shorter than 6 months are left out when the source says so.`;
   return `<!doctype html>
 <html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${locale === 'es' ? 'Tu radar semanal' : 'Your weekly radar'} — EU Tenders AI</title></head>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #1a1a1a;">
@@ -291,18 +300,30 @@ function unsubscribeHtml(ok: boolean): string {
 
 function mapRow(row: Record<string, unknown>): RadarMailRow {
   const buyer = row.buyer as { name?: string } | null;
-  const contract = row.contract as { title?: string | null; value?: number | null; currency?: string | null } | null;
+  const incumbent = row.incumbent as { name?: string } | null;
+  const procedure = row.procedure as { awards?: number; suppliers?: number } | null;
+  const contract = row.contract as {
+    title?: string | null;
+    value?: number | null;
+    currency?: string | null;
+    value_kind?: string | null;
+    end_date?: string | null;
+    end_date_kind?: string | null;
+  } | null;
   return {
     title: contract?.title ?? null,
     buyer: buyer?.name ?? null,
+    supplier: incumbent?.name ?? null,
+    moreSuppliers: Math.max(0, (procedure?.suppliers ?? 1) - 1),
+    awards: procedure?.awards ?? 1,
     value: contract?.value ?? null,
     currency: contract?.currency ?? null,
     source: (row.source as string | null) ?? null,
-    windowStart: (row.window_start as string | null) ?? null,
+    contractEnd: contract?.end_date ?? null,
+    endEstimated: contract?.end_date_kind === 'estimated',
     confidence: (row.confidence as string | null) ?? null,
     url: absoluteHttpUrl(row.url) ?? null,
-    signalType: (row.signal_type as string | null) ?? null,
-    valueKind: ((row.contract as { value_kind?: string | null } | null)?.value_kind) ?? null,
+    valueKind: contract?.value_kind ?? null,
   };
 }
 

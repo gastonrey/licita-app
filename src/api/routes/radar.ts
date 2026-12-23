@@ -14,13 +14,22 @@ import type { Provenance } from '../../domain/types.js';
 import type { Db } from '../../db/client.js';
 import { amountKind, contractAmount } from '../../domain/amounts.js';
 import { dateStr, envelope, Params, publicNoticeUrl, validate, type RouteCtx } from './common.js';
-import { RENEWALS_METHODOLOGY, openWindowSql, renewalHorizonIso, SIGNAL_ORDER_SQL, sortRenewalRows } from './renewals.js';
+import { RENEWALS_METHODOLOGY, renewalHorizonIso } from './renewals.js';
 
 export const RADAR_PREVIEW_LIMIT = 8;
 export const RADAR_LIST_LIMIT = 50;
+/** The default list starts here: closer contract ends are usually already out to tender. */
+export const RADAR_LEAD_MONTHS = 6;
+/** Contracts below this amount are left out when the amount is known and in EUR. */
+export const RADAR_MIN_VALUE_EUR = 15_000;
+/** Six months. A published 180-day duration is stored as 5.91 months. */
+const MIN_DURATION_DAYS = 180;
+const MIN_DURATION_MONTHS = 5.9;
 export const RADAR_NOTE =
   'Free public sample of the EU Tenders AI index for CPV 48 (software) and 72 (IT services, including cybersecurity). ' +
-  'At most 8 renewal signals and 8 recent tenders. Values are real rows; null means the source did not report it. ' +
+  'At most 8 renewals and 8 recent tenders. Renewals are contracts ending in 6 to 12 months, nearest first, one row per procedure; ' +
+  'contracts under EUR 15,000 or shorter than 6 months are left out when the source reports it. ' +
+  'Values are real rows; null means the source did not report it. ' +
   'The calculation cites stored basis fields and is not a model narrative. ' +
   'The full feed remains GET /v1/renewals.';
 
@@ -100,58 +109,101 @@ function regionClause(place: string, region: string | undefined, p: Params): str
   return [`(${inRegion} OR (${place} = '' AND (${buyerCountry})))`];
 }
 
-export function buildRenewalPreviewQuery(q: RadarPreviewQuery, limit = RADAR_PREVIEW_LIMIT): { text: string; values: unknown[] } {
-  const p = new Params();
-  const prefixes = prefixesFor(q.cpv);
-  const where = [
-    openWindowSql(p.push(renewalHorizonIso(q.window_months))),
-    likeClause('fs.cpv', prefixes, p),
+/** Contract-end dates the list covers: 6 to 12 months ahead, or the next 6 when asked. */
+export function radarWindow(months: number, now = new Date()): { from: string; to: string } {
+  return {
+    from: renewalHorizonIso(months > RADAR_LEAD_MONTHS ? RADAR_LEAD_MONTHS : 0, now),
+    to: renewalHorizonIso(months, now),
+  };
+}
+
+const RENEWAL_FROM = `FROM forecast_signals fs
+JOIN contracts ct ON ct.id = fs.contract_id
+JOIN awards a ON a.id = ct.award_id
+JOIN tenders t ON t.id = a.tender_id
+LEFT JOIN buyers b ON b.id = fs.buyer_id`;
+
+function renewalWhere(q: RadarPreviewQuery, p: Params): string[] {
+  const { from, to } = radarWindow(q.window_months);
+  return [
+    "fs.signal_type IN ('duration_expiry', 'framework_expiry')",
+    'ct.dup_of IS NULL',
+    `ct.end_date >= CAST(${p.push(from)} AS date) AND ct.end_date <= CAST(${p.push(to)} AS date)`,
+    `(ct.value IS NULL OR ct.value <= 0 OR ct.currency IS NULL OR ct.currency <> 'EUR' OR ct.value >= ${RADAR_MIN_VALUE_EUR})`,
+    // Left out only when every length the source reported is under six months.
+    `((ct.duration_months IS NULL AND ct.start_date IS NULL) OR ct.duration_months >= ${MIN_DURATION_MONTHS} OR ct.start_date + interval '${MIN_DURATION_DAYS} days' <= ct.end_date)`,
+    likeClause('fs.cpv', prefixesFor(q.cpv), p),
     `(${p.push(q.buyer ?? '')} = '' OR lower(coalesce(b.name, '')) LIKE '%' || lower(${p.push(q.buyer ?? '')}) || '%')`,
     ...regionClause("coalesce(t.nuts, b.nuts, '')", q.region, p),
-    '(ct.id IS NULL OR ct.dup_of IS NULL)',
   ];
+}
+
+/** One row per procedure (tender), by its nearest contract end. */
+export function buildRenewalProcedureQuery(q: RadarPreviewQuery, limit = RADAR_PREVIEW_LIMIT): { text: string; values: unknown[] } {
+  const p = new Params();
+  const text = `
+SELECT a.tender_id, min(ct.end_date) AS first_end
+${RENEWAL_FROM}
+WHERE ${renewalWhere(q, p).join('\n  AND ')}
+GROUP BY a.tender_id
+ORDER BY first_end, a.tender_id
+LIMIT ${limit}
+`;
+  return { text, values: p.values };
+}
+
+/** Every matching award of the given procedures. */
+export function buildRenewalPreviewQuery(q: RadarPreviewQuery, tenderIds: number[]): { text: string; values: unknown[] } {
+  const p = new Params();
+  const where = renewalWhere(q, p);
+  where.push(`a.tender_id IN (${tenderIds.map((id) => p.push(id)).join(', ')})`);
   const text = `
 SELECT
   fs.id, fs.signal_type, fs.cpv, fs.window_start, fs.window_end, fs.confidence, fs.basis,
+  a.tender_id,
   b.id AS buyer_id, b.name AS buyer_name, b.country AS buyer_country,
   c.id AS incumbent_id, c.name AS incumbent_name,
   ct.title AS contract_title, ct.value AS contract_value, ct.currency AS contract_currency,
   ct.end_date AS contract_end, ct.framework AS contract_framework,
   s.code AS source_code, t.source_ref AS tender_source_ref, t.url AS tender_url
-FROM forecast_signals fs
-LEFT JOIN buyers b ON b.id = fs.buyer_id
+${RENEWAL_FROM}
 LEFT JOIN companies c ON c.id = fs.incumbent_company_id
-LEFT JOIN contracts ct ON ct.id = fs.contract_id
-LEFT JOIN awards a ON a.id = ct.award_id
-LEFT JOIN tenders t ON t.id = a.tender_id
 LEFT JOIN sources s ON s.id = t.source_id
 WHERE ${where.join('\n  AND ')}
-${SIGNAL_ORDER_SQL}
-LIMIT ${limit}
 `;
   return { text, values: p.values };
 }
 
 export function buildRenewalCountQuery(q: RadarPreviewQuery): { text: string; values: unknown[] } {
   const p = new Params();
-  const prefixes = prefixesFor(q.cpv);
-  const where = [
-    openWindowSql(p.push(renewalHorizonIso(q.window_months))),
-    likeClause('fs.cpv', prefixes, p),
-    `(${p.push(q.buyer ?? '')} = '' OR lower(coalesce(b.name, '')) LIKE '%' || lower(${p.push(q.buyer ?? '')}) || '%')`,
-    ...regionClause("coalesce(t.nuts, b.nuts, '')", q.region, p),
-    '(ct.id IS NULL OR ct.dup_of IS NULL)',
-  ];
   const text = `
-SELECT count(*)::int AS n
-FROM forecast_signals fs
-LEFT JOIN buyers b ON b.id = fs.buyer_id
-LEFT JOIN contracts ct ON ct.id = fs.contract_id
-LEFT JOIN awards a ON a.id = ct.award_id
-LEFT JOIN tenders t ON t.id = a.tender_id
-WHERE ${where.join('\n  AND ')}
+SELECT count(DISTINCT a.tender_id)::int AS n
+${RENEWAL_FROM}
+WHERE ${renewalWhere(q, p).join('\n  AND ')}
 `;
   return { text, values: p.values };
+}
+
+/** Collapse awards to one row per procedure: the first to end, then the largest known amount, then a known supplier. */
+function collapseProcedures(rows: Array<Record<string, unknown>>, tenderIds: number[]): Array<Record<string, unknown>> {
+  const groups = new Map<number, Array<Record<string, unknown>>>();
+  for (const row of rows) {
+    const id = Number(row.tender_id);
+    groups.set(id, [...(groups.get(id) ?? []), row]);
+  }
+  return tenderIds.flatMap((id) => {
+    const group = groups.get(id);
+    if (!group) return [];
+    const [lead] = [...group].sort(
+      (a, b) =>
+        String(dateStr(a.contract_end)).localeCompare(String(dateStr(b.contract_end))) ||
+        (contractAmount(b.contract_value) ?? 0) - (contractAmount(a.contract_value) ?? 0) ||
+        Number(a.incumbent_id == null) - Number(b.incumbent_id == null) ||
+        Number(a.id) - Number(b.id),
+    );
+    const suppliers = new Set(group.map((row) => row.incumbent_id).filter((v) => v != null).map(Number));
+    return [{ ...mapRenewal(lead), procedure: { awards: group.length, suppliers: suppliers.size } }];
+  });
 }
 
 export function buildOpportunityPreviewQuery(q: RadarPreviewQuery): { text: string; values: unknown[] } {
@@ -231,6 +283,7 @@ function mapRenewal(row: Record<string, unknown>): Record<string, unknown> {
             value: contractAmount(row.contract_value),
             currency: (row.contract_currency as string) ?? null,
             end_date: dateStr(row.contract_end),
+            end_date_kind: (row.basis as { rule?: unknown } | null)?.rule === 'explicit_end_date' ? 'reported' : 'estimated',
             value_kind: amountKind(row.contract_framework === true || row.contract_framework === 't'),
             value_caveat:
               row.contract_framework === true || row.contract_framework === 't'
@@ -271,19 +324,23 @@ export async function radarPreviewData(
   q: RadarPreviewQuery,
   limit = RADAR_PREVIEW_LIMIT,
 ): Promise<Record<string, unknown>> {
-  const renewalsQuery = buildRenewalPreviewQuery(q, Math.max(limit * 4, 32));
+  const procedureQuery = buildRenewalProcedureQuery(q, limit);
   const renewalCount = buildRenewalCountQuery(q);
   const opportunitiesQuery = buildOpportunityPreviewQuery(q);
   const opportunityCount = buildOpportunityCountQuery(q);
-  const [renewals, renewalTotal, opportunities, opportunityTotal] = await Promise.all([
-    db.query(renewalsQuery.text, renewalsQuery.values),
+  const [procedures, renewalTotal, opportunities, opportunityTotal] = await Promise.all([
+    db.query(procedureQuery.text, procedureQuery.values),
     db.query(renewalCount.text, renewalCount.values),
     db.query(opportunitiesQuery.text, opportunitiesQuery.values),
     db.query(opportunityCount.text, opportunityCount.values),
   ]);
-  const renewalRows = sortRenewalRows(
-    renewals.rows.map((row) => mapRenewal(row as Record<string, unknown>)),
-  ).slice(0, limit);
+  const tenderIds = procedures.rows.map((row) => Number(row.tender_id));
+  let renewalRows: Array<Record<string, unknown>> = [];
+  if (tenderIds.length > 0) {
+    const awardsQuery = buildRenewalPreviewQuery(q, tenderIds);
+    const awards = await db.query(awardsQuery.text, awardsQuery.values);
+    renewalRows = collapseProcedures(awards.rows as Array<Record<string, unknown>>, tenderIds);
+  }
   const opportunityRows = opportunities.rows.map((row) => mapOpportunity(row as Record<string, unknown>));
   return {
     note: RADAR_NOTE,
@@ -293,6 +350,7 @@ export async function radarPreviewData(
       buyer: q.buyer ?? null,
       region: q.region ?? null,
       window_months: q.window_months,
+      window_start: radarWindow(q.window_months).from,
       window_end: windowCutoffIso(q.window_months),
     },
     renewals: {

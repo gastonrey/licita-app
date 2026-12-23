@@ -64,7 +64,7 @@ async function dbWithLeads(now = new Date('2026-10-25T12:00:00Z')) {
     `INSERT INTO contracts (id, award_id, buyer_id, company_id, cpv, title, value, currency, end_date) VALUES
       (1, 1, 1, 1, '72000000', 'Mantenimiento ciber', 120000, 'EUR', $1),
       (2, 2, 2, NULL, '48000000', 'Licencias de software', NULL, NULL, $2)`,
-    [isoInDays(80), isoInDays(90)],
+    [isoInDays(220), isoInDays(230)],
   );
   await db.query(
     `INSERT INTO forecast_signals (id, buyer_id, cpv, incumbent_company_id, contract_id, signal_type, window_start, window_end, confidence, basis) VALUES
@@ -118,7 +118,7 @@ describe('customer radar helpers', () => {
         value: 120000,
         currency: 'EUR',
         source: 'ted',
-        windowStart: '2026-11-24',
+        contractEnd: '2026-11-24',
         confidence: 'low',
       }],
       total: 1,
@@ -132,7 +132,7 @@ describe('customer radar helpers', () => {
     expect(html).toContain('€');
     expect(html).toContain('Source: TED');
     expect(html).toContain('Confidence: Low · estimate');
-    expect(html).toContain('Estimated renewal date');
+    expect(html).toContain('Contract ends: 24 November 2026');
     expect(html).toContain('https://eutendersai.com/radar');
     expect(html).toContain('https://eutendersai.com/radar/baja?token=abc');
     expect(html).toContain('unsubscribe');
@@ -150,7 +150,7 @@ describe('customer radar helpers', () => {
           value: 120000,
           currency: 'EUR',
           source: 'ted',
-          windowStart: '2026-11-24',
+          contractEnd: '2026-11-24',
           confidence: 'low',
           url: 'https://ted.europa.eu/udl?uri=TED:NOTICE:111-2026:TEXT:EN:HTML',
         },
@@ -160,7 +160,7 @@ describe('customer radar helpers', () => {
           value: null,
           currency: null,
           source: 'placsp',
-          windowStart: '2026-11-24',
+          contractEnd: '2026-11-24',
           confidence: 'low',
           url: null,
         },
