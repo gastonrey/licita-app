@@ -1264,6 +1264,15 @@ probabilities. <code>duration_expiry</code> and <code>framework_expiry</code> ar
 <code>recurrence</code> is a buyer award pattern, not a contract expiry. Rows rank by signal type, then
 window closeness. Zero or negative amounts are null; a framework amount is a ceiling. Each signal
 exposes its full evidence in <code>basis</code>.</li>
+<li>Radar rows (<code>GET /v1/radar/preview</code>, free, and <code>GET /v1/radar/list</code>, with a plan)
+are contracts ending in 6 to 12 months, nearest first, with one row per procedure;
+<code>window_months=6</code> returns those ending within 6 months. Contracts under EUR 15,000 or shorter
+than 6 months are left out when the source reports it; unknown amounts, other currencies and unknown
+lengths stay. <code>GET /v1/renewals</code> does not apply these rules.</li>
+<li>In a radar row, <code>contract.end_date_kind</code> is <code>reported</code> or <code>estimated</code>.
+<code>contract.extension</code> says whether the source allows extending the contract, how many times, and
+which notice says so; null means the source did not report it. <code>latest_end_date</code> is calculated,
+and only when the notice states the length clearly. Extensions do not change which contracts are listed.</li>
 <li>Radar, Pro and Team subscriptions authenticate plan routes with <code>x-client-key</code>:
 <code>GET /v1/radar/list</code> (fuller market list), Pro <code>GET /v1/plans/buyers/:id</code> and
 <code>GET /v1/plans/companies/:id</code>, Team <code>POST /v1/team/invites</code> (five seats) plus a
@@ -1533,6 +1542,18 @@ ${lines}
 - Error: {"error": {"code", "message", "hint"}}. codes: invalid_query | not_found |
   payment_required | rate_limited | internal. The hint is agent-actionable.
 - Nulls are never fabricated; framework agreement values are ceiling amounts, not actual spend.
+
+## Radar rows
+- GET /v1/radar/preview (free sample) and GET /v1/radar/list (fuller list; needs a Radar, Pro or Team
+  key in x-client-key) list contracts ending in 6 to 12 months, nearest first, one row per procedure.
+  window_months=6 returns those ending within 6 months; the default is 12.
+- Contracts under EUR 15,000 or shorter than 6 months are left out when the source reports it;
+  unknown amounts, other currencies and unknown lengths stay. GET /v1/renewals does not apply these rules.
+- contract.end_date_kind is reported or estimated.
+- contract.extension: {allowed, max_extensions, extension_months, latest_end_date, text, source_ref, url};
+  null means the source did not report it. extension_months and latest_end_date are filled only when the
+  notice states the length clearly; latest_end_date is calculated from contract.end_date, not published.
+  Extensions do not change which contracts are listed.
 
 ## Renewals honesty
 - GET /v1/renewals signals (framework_expiry | duration_expiry | recurrence) are a DETERMINISTIC
