@@ -3,6 +3,8 @@ name: Deploy
 # Deploys to the production VM after every merge to main.
 #
 # Mechanism mirrors DEPLOYMENT.md §11 (co-hosted reverse-proxy deployment):
+#   0. Wait while an ingest runs: restarting the app container would kill it.
+#      Run by hand with `force` to skip the wait.
 #   1. rsync the checkout to /root/licita/app/ on the VM (excluding local
 #      artifacts and secrets).
 #   2. On the VM, rebuild and restart the app container with the co-host
@@ -21,6 +23,11 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      force:
+        description: Deploy even if an ingest is running (the ingest is cut)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -53,6 +60,10 @@ jobs:
         run: |
           mkdir -p ~/.ssh
           ssh-keyscan -H "$VM_HOST" >> ~/.ssh/known_hosts
+
+      - name: Wait for a running ingest
+        if: ${{ !inputs.force }}
+        run: bash scripts/wait-for-ingest.sh
 
       - name: Sync code to VM
         run: |

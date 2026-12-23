@@ -92,5 +92,5 @@ Never equate “the page renders” or “the tests pass” with finished UX. If
 - Run the full verification commands before commit.
 - For UI changes, attach browser/render evidence and accessibility findings.
 - Review the exact diff and ensure migrations are included in the deploy artifact.
-- Production deployment is performed through `.github/workflows/deploy.yml` after verification and approval.
+- Production deployment is performed through `.github/workflows/deploy.yml` after verification and approval. It waits while an ingest runs; `force` on a manual run skips the wait.
 - Roll back by reverting the application commit and redeploying; additive migrations must remain compatible with the previous application version.

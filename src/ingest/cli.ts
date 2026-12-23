@@ -13,6 +13,7 @@ import { createDb, type Db } from '../db/client.js';
 import { runMigrations } from '../db/migrate.js';
 import { recomputeSignals } from '../forecast/signals.js';
 import type { TedNotice } from '../domain/types.js';
+import { withIngestLock } from './lock.js';
 import { ensureSource, persistNotice } from './normalize.js';
 import { ensurePlacspSource, persistPlacspDoc } from './normalize-placsp.js';
 import { harvestPlacsp } from './placsp.js';
@@ -95,11 +96,16 @@ export function resolveSources(
   return out;
 }
 
-export async function runIngestOnce(
+/** One full ingest, visible to the deploy guard while it runs (see lock.ts). */
+export function runIngestOnce(
   config: AppConfig,
   db: Db,
   opts: RunIngestOptions = {},
 ): Promise<IngestSummary> {
+  return withIngestLock(db, () => ingestAll(config, db, opts));
+}
+
+async function ingestAll(config: AppConfig, db: Db, opts: RunIngestOptions): Promise<IngestSummary> {
   const summary: IngestSummary = {
     notices_seen: 0,
     upserted: 0,
