@@ -382,7 +382,9 @@ dashboard:
    `SCHEDULED_GENERATION_EVENTS=false` kills the digest scheduler entirely.
    The same timer sends the customer radar: up to 5 real CPV 48/72 renewals
    to a free signup, and up to 25 when that address has an active Radar, Pro
-   or Team plan. Recurrence rows are labelled as a buyer award pattern. The sender is
+   or Team plan. Rows are contracts ending in 6 to 12 months, nearest
+   first, one per procedure; contracts under EUR 15,000 or shorter than 6
+   months are left out when the source reports it. The sender is
    `DIGEST_FROM_EMAIL`, or `RESEND_FROM` when that is empty. Unsubscribe links
    are signed with the existing `OPERATOR_KEY`. No new environment variables.
    A manual run uses the same env and sends real mail when Resend is set:

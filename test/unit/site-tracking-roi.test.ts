@@ -44,7 +44,7 @@ async function seedRadar(db: Db): Promise<void> {
   await db.query(
     `INSERT INTO contracts (id, award_id, buyer_id, company_id, cpv, title, value, currency, end_date)
      VALUES (1, 1, 1, 1, '72000000', 'Mantenimiento ciber', 120000, 'EUR', $1)`,
-    [isoInDays(80)],
+    [isoInDays(220)],
   );
   await db.query(
     `INSERT INTO forecast_signals (id, buyer_id, cpv, incumbent_company_id, contract_id, signal_type, window_start, window_end, confidence, basis)

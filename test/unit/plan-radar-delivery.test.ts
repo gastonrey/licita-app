@@ -128,7 +128,7 @@ async function seedSignals(count: number) {
     await db.query(`INSERT INTO awards (id, tender_id, source_ref, award_date) VALUES ($1, $1, $2, $3)`, [i, `t-${i}`, day(-400)]);
     await db.query(
       `INSERT INTO contracts (id, award_id, buyer_id, cpv, title, end_date) VALUES ($1, $1, 1, $2, $3, $4)`,
-      [i, cpv, `Contract ${i}`, day(120)],
+      [i, cpv, `Contract ${i}`, day(220)],
     );
     await db.query(
       `INSERT INTO forecast_signals (id, buyer_id, cpv, contract_id, signal_type, window_start, window_end, confidence)

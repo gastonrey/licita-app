@@ -49,6 +49,9 @@ function euTendersLabels(el){
     error: d.error || '',
     retry: d.retry || 'Retry',
     countMid: d.countMid || 'of',
+    estimated: d.estimated || 'Estimated',
+    awards: d.awards || 'awards in this procedure',
+    more: d.more || 'more',
     sig: { duration_expiry: d.sigDuration || 'duration_expiry', framework_expiry: d.sigFramework || 'framework_expiry', recurrence: d.sigRecurrence || 'recurrence' },
     conf: { low: d.confLow || 'low', medium: d.confMedium || 'medium', high: d.confHigh || 'high' }
   };
@@ -75,7 +78,7 @@ function euTendersSource(row){
 }
 function euTendersRenewalTable(rows, labels, heads){
   var head = '<table class="data-table stack"><caption class="visually-hidden">' + euTendersEsc(heads.caption || '') + '</caption><thead><tr>'
-    + ['contract','buyer','holder','value','window','confidence','source','calculation'].map(function(key){
+    + ['contract','buyer','holder','value','end','confidence','source','calculation'].map(function(key){
       return '<th scope="col"' + (key === 'value' ? ' class="num"' : '') + '>' + euTendersEsc(heads[key] || key) + '</th>';
     }).join('') + '</tr></thead><tbody>';
   var body = rows.map(function(row){
@@ -84,13 +87,19 @@ function euTendersRenewalTable(rows, labels, heads){
     var holder = row.incumbent && row.incumbent.name;
     var amount = row.contract ? euTendersMoney(row.contract.value, row.contract.currency, labels.notReported) : euTendersEsc(labels.notReported);
     if (row.contract && row.contract.value_kind === 'ceiling' && row.contract.value != null) amount += ' · ceiling';
-    var windowText = euTendersDay(row.window_start, labels.notReported) + ' – ' + euTendersDay(row.window_end, labels.notReported);
+    var endDate = row.contract && row.contract.end_date;
+    var endText = euTendersDay(endDate, labels.notReported);
+    if (endDate && row.contract.end_date_kind === 'estimated') endText += '<span class="row-meta">' + euTendersEsc(labels.estimated) + '</span>';
+    var procedure = row.procedure || {};
+    var holderText = euTendersEsc(holder || labels.notReported);
+    if (holder && procedure.suppliers > 1) holderText += '<span class="row-meta">+' + euTendersEsc(procedure.suppliers - 1) + ' ' + euTendersEsc(labels.more) + '</span>';
+    var awardsText = procedure.awards > 1 ? '<span class="row-meta">' + euTendersEsc(procedure.awards) + ' ' + euTendersEsc(labels.awards) + '</span>' : '';
     return '<tr>'
-      + euTendersCell(heads.contract, '<span class="row-title">' + euTendersEsc(contract || labels.notReported) + '</span>' + (row.cpv ? '<span class="row-meta">CPV ' + euTendersEsc(row.cpv) + '</span>' : ''))
+      + euTendersCell(heads.contract, '<span class="row-title">' + euTendersEsc(contract || labels.notReported) + '</span>' + (row.cpv ? '<span class="row-meta">CPV ' + euTendersEsc(row.cpv) + '</span>' : '') + awardsText)
       + euTendersCell(heads.buyer, euTendersEsc(buyer || labels.notReported))
-      + euTendersCell(heads.holder, euTendersEsc(holder || labels.notReported))
+      + euTendersCell(heads.holder, holderText)
       + euTendersCell(heads.value, amount, 'num')
-      + euTendersCell(heads.window, windowText)
+      + euTendersCell(heads.end, endText)
       + euTendersCell(heads.confidence, euTendersEsc(euTendersConf(row.confidence, labels)))
       + euTendersCell(heads.source, euTendersSource(row) || euTendersEsc(labels.notReported))
       + euTendersCell(heads.calculation, euTendersEsc(row.calculation || labels.notReported))
@@ -201,7 +210,7 @@ function bootRenewalTable(root){
   var heads = {
     caption: root.dataset.caption || '',
     contract: root.dataset.hContract, buyer: root.dataset.hBuyer, holder: root.dataset.hHolder,
-    value: root.dataset.hValue, window: root.dataset.hWindow, confidence: root.dataset.hConfidence,
+    value: root.dataset.hValue, end: root.dataset.hEnd, confidence: root.dataset.hConfidence,
     source: root.dataset.hSource, calculation: root.dataset.hCalculation
   };
   function load(){
@@ -240,7 +249,7 @@ function bootRadar(root){
   var heads = {
     caption: root.dataset.caption || '',
     contract: root.dataset.hContract, buyer: root.dataset.hBuyer, holder: root.dataset.hHolder,
-    value: root.dataset.hValue, window: root.dataset.hWindow, confidence: root.dataset.hConfidence,
+    value: root.dataset.hValue, end: root.dataset.hEnd, confidence: root.dataset.hConfidence,
     source: root.dataset.hSource, calculation: root.dataset.hCalculation
   };
   var oppHeads = {

@@ -402,7 +402,7 @@ function ssrLiveSample(locale: LocaleCode, rows: Array<Record<string, unknown>>)
   const h = (key: string) => t(locale, `home.renewalTable.headers.${key}`);
   const body = rows
     .map((row) => {
-      const contract = row.contract as { title?: string | null; value?: number | null; currency?: string | null; value_kind?: string | null } | null;
+      const contract = row.contract as { title?: string | null; value?: number | null; currency?: string | null; value_kind?: string | null; end_date?: string | null; end_date_kind?: string | null } | null;
       const buyer = row.buyer as { name?: string | null } | null;
       const holder = row.incumbent as { name?: string | null } | null;
       const title = contract?.title ?? String(row.signal_type ?? '');
@@ -411,7 +411,7 @@ function ssrLiveSample(locale: LocaleCode, rows: Array<Record<string, unknown>>)
       <td data-label="${escapeAttr(h('buyer'))}">${escapeAttr(buyer?.name ?? t(locale, 'home.renewalTable.notReported'))}</td>
       <td data-label="${escapeAttr(h('holder'))}">${escapeAttr(holder?.name ?? t(locale, 'home.renewalTable.notReported'))}</td>
       <td class="num" data-label="${escapeAttr(h('value'))}">${escapeAttr(moneyCell(locale, contract?.value, contract?.currency, contract?.value_kind === 'ceiling'))}</td>
-      <td data-label="${escapeAttr(h('window'))}">${escapeAttr(String(row.window_start ?? t(locale, 'home.renewalTable.notReported')))}</td>
+      <td data-label="${escapeAttr(h('end'))}">${escapeAttr(dayLabel(locale, contract?.end_date))}${contract?.end_date && contract.end_date_kind === 'estimated' ? `<span class="row-meta">${t(locale, 'home.renewalTable.estimated')}</span>` : ''}</td>
       <td data-label="${escapeAttr(h('source'))}">${escapeAttr(String(row.source ?? '').toUpperCase() || t(locale, 'home.renewalTable.notReported'))}</td>
     </tr>`;
     })
@@ -424,7 +424,7 @@ function ssrLiveSample(locale: LocaleCode, rows: Array<Record<string, unknown>>)
     <th scope="col">${h('buyer')}</th>
     <th scope="col">${h('holder')}</th>
     <th scope="col" class="num">${h('value')}</th>
-    <th scope="col">${h('window')}</th>
+    <th scope="col">${h('end')}</th>
     <th scope="col">${h('source')}</th>
   </tr></thead>
   <tbody>${body}</tbody>
@@ -482,7 +482,7 @@ function roiSection(locale: LocaleCode, row: Record<string, unknown> | null): st
     <dl class="roi-grid">
       <div><dt>${t(l, 'roi.value')}</dt><dd>${escapeAttr(moneyLabel(l, value, contract.currency))}</dd></div>
       <div><dt>${t(l, 'roi.country')}</dt><dd>${escapeAttr(country)}</dd></div>
-      <div><dt>${t(l, 'roi.window')}</dt><dd>${escapeAttr(dayLabel(l, row.window_start))} – ${escapeAttr(dayLabel(l, row.window_end))}</dd></div>
+      <div><dt>${t(l, 'roi.window')}</dt><dd>${escapeAttr(dayLabel(l, contract.end_date))}${contract.end_date && contract.end_date_kind === 'estimated' ? ` (${t(l, 'home.renewalTable.estimated').toLowerCase()})` : ''}</dd></div>
       <div><dt>${t(l, 'roi.price')}</dt><dd>${t(l, 'roi.priceValue')}</dd></div>
     </dl>
   </div>
@@ -579,7 +579,10 @@ function renewalShell(locale: LocaleCode, id: string, coverage: string, sampleHt
     data-h-buyer="${d('home.renewalTable.headers.buyer')}"
     data-h-holder="${d('home.renewalTable.headers.holder')}"
     data-h-value="${d('home.renewalTable.headers.value')}"
-    data-h-window="${d('home.renewalTable.headers.window')}"
+    data-h-end="${d('home.renewalTable.headers.end')}"
+    data-estimated="${d('home.renewalTable.estimated')}"
+    data-awards="${d('home.renewalTable.awards')}"
+    data-more="${d('home.renewalTable.more')}"
     data-h-confidence="${d('home.renewalTable.headers.confidence')}"
     data-h-source="${d('home.renewalTable.headers.source')}"
     data-h-calculation="${d('home.renewalTable.headers.calculation')}"
@@ -2297,7 +2300,10 @@ ${acquisitionSection(l)}
  data-h-buyer="${d('home.renewalTable.headers.buyer')}"
  data-h-holder="${d('home.renewalTable.headers.holder')}"
  data-h-value="${d('home.renewalTable.headers.value')}"
- data-h-window="${d('home.renewalTable.headers.window')}"
+ data-h-end="${d('home.renewalTable.headers.end')}"
+ data-estimated="${d('home.renewalTable.estimated')}"
+ data-awards="${d('home.renewalTable.awards')}"
+ data-more="${d('home.renewalTable.more')}"
  data-h-confidence="${d('home.renewalTable.headers.confidence')}"
  data-h-source="${d('home.renewalTable.headers.source')}"
  data-h-calculation="${d('home.renewalTable.headers.calculation')}"

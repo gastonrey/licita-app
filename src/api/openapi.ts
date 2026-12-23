@@ -1075,15 +1075,15 @@ function paths(): Record<string, unknown> {
         summary: 'Free capped sample of IT renewal signals and recent tenders',
         description:
           'Free public sample (price 0.00) of the live index, limited to CPV 48 and 72 and at most 8 renewal rows plus 8 recent tenders. ' +
-          'window_months is 6 or 12. A row is included only when its window is still open (window_end >= today) and starts by the end of that horizon. ' +
-          'Rows are ordered by signal type (duration_expiry, framework_expiry, then recurrence as a buyer award pattern), then by how close window_start is to today. Opportunities require an open deadline. Low confidence is an estimate, not a probability. Zero or negative amounts are null. Framework amounts are ceilings. ' +
+          'Renewals are contracts (duration_expiry, framework_expiry) by contract end date: window_months=12 (default) lists those ending in 6 to 12 months, window_months=6 those ending within the next 6 months. ' +
+          'Rows are ordered by contract end, nearest first, with one row per procedure: procedure.awards counts its matching awards (one per lot or awarded supplier) and procedure.suppliers the distinct companies; the row shows the first award to end. total counts procedures. Contracts under EUR 15,000 or shorter than 6 months are left out when the source reports it; unknown amounts, other currencies and unknown lengths stay. contract.end_date_kind is reported or estimated. Opportunities require an open deadline. Low confidence is an estimate, not a probability. Zero or negative amounts are null. Framework amounts are ceilings. ' +
           'Nulls are explicit. calculation quotes stored basis fields and is not a generated narrative. ' +
           'The paid renewal feed remains GET /v1/renewals.',
         parameters: [
           qParam('cpv', 'Optional CPV prefix under 48 or 72', { type: 'string', pattern: '^(48|72)\\d{0,6}$' }),
           qParam('buyer', 'Optional buyer name fragment', { type: 'string', maxLength: 80 }),
           qParam('region', 'Optional NUTS prefix (2–5 characters)', { type: 'string', pattern: '^[A-Za-z0-9]{2,5}$' }),
-          qParam('window_months', 'Renewal window: 6 or 12 (default 12)', { type: 'integer', enum: [6, 12], default: 12 }),
+          qParam('window_months', 'Contract end: 12 = in 6 to 12 months (default), 6 = within 6 months', { type: 'integer', enum: [6, 12], default: 12 }),
         ],
         responses: stdResponses({ type: 'object' }, false),
       },
@@ -1093,13 +1093,13 @@ function paths(): Record<string, unknown> {
         operationId: 'getRadarList',
         summary: 'Radar plan list of IT renewal signals',
         description:
-          'Requires header x-client-key from a Radar, Pro or Team subscription. Returns up to 50 renewal rows for the same filters as GET /v1/radar/preview. Does not debit prepaid API credits. Team keys are capped at 500 list calls per 30 days.',
+          'Requires header x-client-key from a Radar, Pro or Team subscription. Returns up to 50 renewal rows, one per procedure, with the same filters and rules as GET /v1/radar/preview. Does not debit prepaid API credits. Team keys are capped at 500 list calls per 30 days.',
         parameters: [
           { name: 'x-client-key', in: 'header', required: true, schema: { type: 'string' } },
           qParam('cpv', 'Optional CPV prefix under 48 or 72', { type: 'string', pattern: '^(48|72)\\d{0,6}$' }),
           qParam('buyer', 'Optional buyer name fragment', { type: 'string', maxLength: 80 }),
           qParam('region', 'Optional NUTS prefix (2–5 characters)', { type: 'string', pattern: '^[A-Za-z0-9]{2,5}$' }),
-          qParam('window_months', 'Renewal window: 6 or 12 (default 12)', { type: 'integer', enum: [6, 12], default: 12 }),
+          qParam('window_months', 'Contract end: 12 = in 6 to 12 months (default), 6 = within 6 months', { type: 'integer', enum: [6, 12], default: 12 }),
         ],
         responses: stdResponses({ type: 'object' }, false),
       },
@@ -1169,7 +1169,7 @@ function paths(): Record<string, unknown> {
         operationId: 'postCustomerRadarDigest',
         summary: 'Send this week’s customer radar (operator only)',
         description:
-          'Operator-only. Requires header x-operator-key. Sends the weekly radar email to each demo_requests address that has not unsubscribed, after adding any active Radar/Pro/Team plan that is missing, using persisted CPV, region and locale. Free mail stays at 5 rows; a paid Radar/Pro/Team address can receive more of the market list. Recurrence is labelled as a buyer award pattern. A second call in the same UTC week does not send again.',
+          'Operator-only. Requires header x-operator-key. Sends the weekly radar email to each demo_requests address that has not unsubscribed, after adding any active Radar/Pro/Team plan that is missing, using persisted CPV, region and locale. Free mail stays at 5 rows; a paid Radar/Pro/Team address can receive more of the market list. Rows are contracts ending in 6 to 12 months, one per procedure. A second call in the same UTC week does not send again.',
         parameters: [{ name: 'x-operator-key', in: 'header', required: true, schema: { type: 'string' } }],
         responses: {
           '200': { description: 'Digest run counts', content: { 'application/json': { schema: envelopeOf({ type: 'object' }) } } },

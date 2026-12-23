@@ -1499,6 +1499,7 @@ td.num, th.num { font-variant-numeric: tabular-nums; text-align: right; font-fam
 }
 .data-table.stack td:last-child { border-bottom: 0; }
 .data-table.stack td::before { content: attr(data-label); font-weight: 600; color: var(--color-muted-foreground); }
+.data-table.stack td .row-meta { grid-column: 2; }
 .data-table th, .data-table td { text-align: left; vertical-align: top; padding: var(--space-3); border-bottom: 1px solid var(--color-grid-line); }
 .data-table th { font-size: var(--text-xs); letter-spacing: 0.05em; text-transform: uppercase; color: var(--color-muted-foreground); background: var(--surface-canvas); }
 .data-table td.num, .data-table th.num { text-align: right; font-variant-numeric: tabular-nums; }

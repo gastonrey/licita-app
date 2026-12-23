@@ -74,7 +74,7 @@ describe('country filter (PostgreSQL)', () => {
       );
       await db.query(
         `INSERT INTO contracts (id, award_id, buyer_id, company_id, title, cpv, start_date, end_date)
-         VALUES ($1, $1, $1, 1, $2, '72000000', '2024-01-01', CURRENT_DATE + 90)`,
+         VALUES ($1, $1, $1, 1, $2, '72000000', '2024-01-01', CURRENT_DATE + 220)`,
         [id, title],
       );
       await db.query(

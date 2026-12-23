@@ -3,7 +3,7 @@
 // sample just because their window_start is the oldest date.
 
 import { describe, expect, it } from 'vitest';
-import { buildRenewalPreviewQuery, radarPreviewData } from '../../src/api/routes/radar.js';
+import { radarPreviewData } from '../../src/api/routes/radar.js';
 import { buildRenewalsQuery } from '../../src/api/routes/renewals.js';
 import { demoData, DEMO_RENEWAL_SQL, DEMO_TENDER_SQL } from '../../src/api/routes/demo.js';
 import { renewalsQuerySchema } from '../../src/api/validate.js';
@@ -49,39 +49,42 @@ async function seed(db: Awaited<ReturnType<typeof makeTestDb>>): Promise<void> {
   );
 }
 
-describe('future renewal window', () => {
-  it('drops expired signals and ranks contract-end signals by closeness of window_start', async () => {
+/** Give the seeded signals a contract each, so the radar list can read its end date. */
+async function seedContracts(db: Awaited<ReturnType<typeof makeTestDb>>): Promise<void> {
+  const ends: Array<[number, number]> = [[1, -1900], [2, 330], [3, 100], [4, 200], [5, 430], [6, 250], [7, 210]];
+  for (const [id, end] of ends) {
+    await db.query(`INSERT INTO tenders (id, source_id, source_ref, title, buyer_id) VALUES ($1, 1, $2, 'T', 1)`, [100 + id, `w-${id}`]);
+    await db.query(`INSERT INTO awards (id, tender_id, source_ref) VALUES ($1, $2, $3)`, [id, 100 + id, `w-${id}`]);
+    await db.query(`INSERT INTO contracts (id, award_id, buyer_id, title, end_date) VALUES ($1, $1, 1, 'T', $2)`, [id, isoInDays(end)]);
+    await db.query(`UPDATE forecast_signals SET contract_id = $1 WHERE id = $1`, [id]);
+  }
+}
+
+describe('radar list window', () => {
+  const ids = (data: Record<string, unknown>) => (data.renewals as { rows: Array<{ id: number }> }).rows.map((row) => row.id);
+
+  it('drops expired contracts, buyer award patterns and other CPVs, and ranks by contract end', async () => {
     const db = await makeTestDb();
     await seed(db);
+    await seedContracts(db);
     const data = await radarPreviewData(db, { window_months: 12 });
-    const renewals = data.renewals as { total: number; rows: Array<{ id: number; confidence: string }> };
-    expect(renewals.rows.map((row) => row.id)).not.toContain(1);
-    expect(renewals.rows.map((row) => row.id)).not.toContain(5);
-    expect(renewals.rows.map((row) => row.id)).not.toContain(6);
-    expect(renewals.total).toBe(4);
-    expect(renewals.rows.map((row) => row.id)).toEqual([3, 4, 2, 7]);
-    expect(renewals.rows.map((row) => row.signal_type ?? 'duration_expiry').slice(0, 3).every((type) => type !== 'recurrence')).toBe(true);
-    expect(buildRenewalPreviewQuery({ window_months: 12 }).text).toContain('CURRENT_DATE::date - fs.window_start::date');
+    expect(ids(data)).toEqual([4, 2]);
+    expect((data.renewals as { total: number }).total).toBe(2);
     await db.end();
   });
 
   it('honours window_months, CPV prefix and region', async () => {
     const db = await makeTestDb();
     await seed(db);
-    const six = await radarPreviewData(db, { window_months: 6 });
-    const sixIds = (six.renewals as { rows: Array<{ id: number }> }).rows.map((row) => row.id);
-    expect(sixIds).not.toContain(2);
-    expect(new Set(sixIds)).toEqual(new Set([3, 4, 7]));
-    expect((six.renewals as { rows: Array<{ id: number }> }).rows.map((row) => row.id)).toEqual([3, 4, 7]);
-
-    const cpv = await radarPreviewData(db, { window_months: 12, cpv: '48' });
-    expect((cpv.renewals as { rows: Array<{ id: number }> }).rows.map((row) => row.id)).toEqual([4]);
-
-    const region = await radarPreviewData(db, { window_months: 12, region: 'ES11' });
-    expect((region.renewals as { rows: Array<{ id: number }> }).rows.map((row) => row.id)).toEqual([4, 7]);
+    await seedContracts(db);
+    expect(ids(await radarPreviewData(db, { window_months: 6 }))).toEqual([3]);
+    expect(ids(await radarPreviewData(db, { window_months: 12, cpv: '48' }))).toEqual([4]);
+    expect(ids(await radarPreviewData(db, { window_months: 12, region: 'ES11' }))).toEqual([4]);
     await db.end();
   });
+});
 
+describe('future renewal window', () => {
   it('applies the same open-window predicate on GET /v1/renewals', async () => {
     const db = await makeTestDb();
     await seed(db);

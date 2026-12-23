@@ -111,7 +111,7 @@ describe('0.1 renewal ranking and recurrence hygiene', () => {
       `INSERT INTO contracts (id, award_id, buyer_id, company_id, cpv, title, value, currency, end_date, framework) VALUES
         (1, 1, 1, 1, '72000000', 'Expiring support', 120000, 'EUR', $1, false),
         (2, 2, 1, 1, '72000000', 'Long SAP framework', 900000, 'EUR', $2, true)`,
-      [isoInDays(80), isoInDays(2400)],
+      [isoInDays(230), isoInDays(2400)],
     );
     await db.query(
       `INSERT INTO forecast_signals (id, buyer_id, cpv, incumbent_company_id, contract_id, signal_type, window_start, window_end, confidence, basis) VALUES
@@ -123,10 +123,7 @@ describe('0.1 renewal ranking and recurrence hygiene', () => {
     const rows = (data.renewals as { rows: Array<{ id: number; signal_type: string; contract: { end_date: string | null } | null }> }).rows;
     expect(rows[0].signal_type).toBe('duration_expiry');
     expect(rows.map((row) => row.id)[0]).toBe(1);
-    const recurrence = rows.find((row) => row.signal_type === 'recurrence');
-    if (recurrence) {
-      expect(recurrence.contract?.end_date && recurrence.contract.end_date > isoInDays(400)).toBe(true);
-    }
+    expect(rows.some((row) => row.signal_type === 'recurrence')).toBe(false);
     await db.end();
   });
 });
@@ -167,7 +164,7 @@ describe('0.2 amount hygiene', () => {
     await db.query(
       `INSERT INTO contracts (id, award_id, buyer_id, cpv, title, value, currency, end_date, framework) VALUES
         (1, 1, 1, '72000000', 'Zero value', 0, 'EUR', $1, true)`,
-      [isoInDays(60)],
+      [isoInDays(230)],
     );
     await db.query(
       `INSERT INTO forecast_signals (id, buyer_id, cpv, contract_id, signal_type, window_start, window_end, confidence, basis) VALUES
@@ -196,7 +193,7 @@ describe('0.3 public honesty', () => {
     await db.query(
       `INSERT INTO contracts (id, award_id, buyer_id, cpv, title, value, currency, end_date) VALUES
         (1, 1, 1, '72000000', 'Live cyber support', 88000, 'EUR', $1)`,
-      [isoInDays(50)],
+      [isoInDays(230)],
     );
     await db.query(
       `INSERT INTO forecast_signals (id, buyer_id, cpv, contract_id, signal_type, window_start, window_end, confidence, basis) VALUES
@@ -281,7 +278,7 @@ describe('0.4 trustworthy alerts', () => {
     resetPayments();
   });
 
-  it('sends the weekly mail in the signup language and does not call recurrence a renewal', async () => {
+  it('sends the weekly mail in the signup language', async () => {
     const htmlEs = renderCustomerRadarEmail({
       rows: [{
         title: 'Soporte',
@@ -289,9 +286,8 @@ describe('0.4 trustworthy alerts', () => {
         value: 1000,
         currency: 'EUR',
         source: 'ted',
-        windowStart: '2026-12-20',
+        contractEnd: '2027-07-20',
         confidence: 'medium',
-        signalType: 'duration_expiry',
       }],
       total: 1,
       filter: { cpv: '72', region: 'DE' },
@@ -301,26 +297,6 @@ describe('0.4 trustworthy alerts', () => {
     });
     expect(htmlEs).toContain('lang="es"');
     expect(htmlEs).toMatch(/radar semanal|Tu radar/i);
-
-    const htmlCadence = renderCustomerRadarEmail({
-      rows: [{
-        title: 'Cadencia',
-        buyer: 'Buyer',
-        value: null,
-        currency: null,
-        source: 'ted',
-        windowStart: '2026-12-20',
-        confidence: 'high',
-        signalType: 'recurrence',
-      }],
-      total: 1,
-      filter: {},
-      radarUrl: 'https://eutendersai.com/radar',
-      unsubscribeUrl: 'https://eutendersai.com/radar/baja?token=abc',
-      locale: 'en',
-    });
-    expect(htmlCadence.toLowerCase()).toContain('buyer award pattern');
-    expect(htmlCadence.toLowerCase()).not.toMatch(/estimated renewal date/);
   });
 
   it('keeps the free mail at 5 rows and lets a paid Radar subscriber receive more of the market list', async () => {
@@ -340,8 +316,8 @@ describe('0.4 trustworthy alerts', () => {
       );
       await db.query(`INSERT INTO awards (id, tender_id, source_ref, award_date) VALUES ($1, $1, $2, $3)`, [i, `n-${i}`, isoInDays(-40)]);
       await db.query(
-        `INSERT INTO contracts (id, award_id, buyer_id, cpv, title, value, currency, end_date) VALUES ($1, $1, 1, '72000000', $2, 10000, 'EUR', $3)`,
-        [i, `Contract ${i}`, isoInDays(40 + i)],
+        `INSERT INTO contracts (id, award_id, buyer_id, cpv, title, value, currency, end_date) VALUES ($1, $1, 1, '72000000', $2, 20000, 'EUR', $3)`,
+        [i, `Contract ${i}`, isoInDays(220 + i)],
       );
       await db.query(
         `INSERT INTO forecast_signals (id, buyer_id, cpv, contract_id, signal_type, window_start, window_end, confidence, basis)
@@ -396,7 +372,7 @@ describe('1.1 region, open deadlines and multilingual search', () => {
       `INSERT INTO contracts (id, award_id, buyer_id, cpv, title, end_date) VALUES
         (1, 1, 1, '72000000', 'Work in Germany', $1),
         (2, 2, 2, '72000000', 'Work in Spain', $1)`,
-      [isoInDays(40)],
+      [isoInDays(230)],
     );
     await db.query(
       `INSERT INTO forecast_signals (id, buyer_id, cpv, contract_id, signal_type, window_start, window_end, confidence) VALUES
@@ -452,7 +428,7 @@ describe('1.2 plan entitlements', () => {
       await db.query(`INSERT INTO awards (id, tender_id, source_ref, award_date) VALUES ($1, $1, $2, $3)`, [i, `p-${i}`, isoInDays(-10)]);
       await db.query(
         `INSERT INTO contracts (id, award_id, buyer_id, cpv, title, end_date) VALUES ($1, $1, 1, '72000000', $2, $3)`,
-        [i, `Paid ${i}`, isoInDays(30)],
+        [i, `Paid ${i}`, isoInDays(230)],
       );
       await db.query(
         `INSERT INTO forecast_signals (id, buyer_id, cpv, contract_id, signal_type, window_start, window_end, confidence)
@@ -553,12 +529,12 @@ describe('1.3 history and identity', () => {
     await db.query(
       `INSERT INTO contracts (id, award_id, buyer_id, cpv, title, value, end_date, dup_of) VALUES
         (2, 2, 1, '72000000', 'Shared contract', 50000, $1, NULL)`,
-      [isoInDays(40)],
+      [isoInDays(230)],
     );
     await db.query(
       `INSERT INTO contracts (id, award_id, buyer_id, cpv, title, value, end_date, dup_of) VALUES
         (1, 1, 1, '72000000', 'Shared contract', 50000, $1, 2)`,
-      [isoInDays(40)],
+      [isoInDays(230)],
     );
     await db.query(
       `INSERT INTO forecast_signals (id, buyer_id, cpv, contract_id, signal_type, window_start, window_end, confidence) VALUES
