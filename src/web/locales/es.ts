@@ -41,6 +41,17 @@ export const es: Locale = {
     heroCtas: { demo: 'Empieza gratis', sample: 'Ver el radar (muestra)' },
     heroCaption:
       'Radar semanal por email en unos dos minutos. Sin tarjeta. La tabla es una muestra real del índice, no un ejemplo inventado.',
+    checkoutReturn: {
+      planTitle: 'Gracias. Estamos activando tu plan',
+      planBody:
+        'Recibirás una confirmación en el correo que usaste al pagar, y el radar semanal llegará a esa misma dirección. No tienes que configurar nada.',
+      planCta: 'Ver el radar',
+      creditsTitle: 'Gracias. Estamos añadiendo tus créditos',
+      creditsBody:
+        'Si es tu primera compra, tu API key va en camino al correo que usaste al pagar. Si no, sigue usando la que tienes. Consulta tu saldo con <code>GET /v1/billing</code>.',
+      creditsCta: 'Leer la documentación',
+      help: '¿No te llegó nada en 10 minutos? Escribe a <a href="mailto:{email}">{email}</a>.',
+    },
     evidenceCard: {
       aria: 'Una fila etiquetada del índice en vivo',
       title: 'Una fila etiquetada del índice en vivo',
