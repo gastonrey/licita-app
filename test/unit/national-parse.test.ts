@@ -114,7 +114,7 @@ describe('parseLvIub', () => {
   it('keeps a law-9 notice and the declared winner amount', () => {
     const doc = parseLvIub(read('lv-iub.json'));
     expect(doc?.sourceRef).toBe('lv:7a3c0e02-3ffe-41e6-be4d-a80bb46c2ed7');
-    expect(doc?.cpvs).toContain('72230000-6');
+    expect(doc?.cpvs).toContain('72230000');
     expect(doc?.awards[0]?.winnerName).toBe('SIA "Apptron"');
     expect(doc?.awards[0]?.value).toBe(31000);
     expect(doc?.awards[0]?.awardDate).toBe('2025-03-26');

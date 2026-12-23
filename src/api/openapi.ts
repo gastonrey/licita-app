@@ -838,13 +838,13 @@ function paths(): Record<string, unknown> {
           'Forecast signals (framework_expiry | duration_expiry | recurrence) joined with contract, buyer and incumbent. ' +
             'Signals are a deterministic heuristic over historical awards and contract dates — NOT calibrated probabilities; ' +
             'meta.methodology and each signal\'s basis expose the evidence and confidence rule behind every row. ' +
-            'A renewal matches region when the contract is performed there or the buyer is seated in that NUTS area/country; ' +
+            'A renewal matches region when the contract is performed there or the buyer is seated there (a two-letter country also matches the buyer country); ' +
             'rows carry buyer.country, buyer.nuts, incumbent.country and contract.nuts.',
         ),
         parameters: [
           cpvParam,
           qParam('buyer', 'Buyer name fragment (case/accent-insensitive)', { type: 'string', minLength: 2, maxLength: 200 }),
-          qParam('region', 'NUTS code or prefix (e.g. "DE", "ES61"): keeps signals whose contract is performed there or whose buyer is seated in that country. Omit for all Europe.', { type: 'string', pattern: '^[A-Za-z]{2}[A-Za-z0-9]{0,3}$' }),
+          qParam('region', 'NUTS code or prefix (e.g. "DE", "ES61"): keeps signals whose contract is performed there or whose buyer is seated there. A two-letter country also matches every buyer of that country. Omit for all Europe.', { type: 'string', pattern: '^[A-Za-z]{2}[A-Za-z0-9]{0,3}$' }),
           qParam('window_months', 'Open windows only: window_end >= today and window_start <= today plus this many months (default 12, max 36). Ordered by signal type (duration_expiry, framework_expiry, then recurrence), then by how close window_start is to today, then confidence.', {
             type: 'integer', minimum: 1, maximum: 36, default: 12,
           }),

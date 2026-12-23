@@ -40,6 +40,7 @@ export interface TedNotice {
   'publication-date'?: string[];
   'buyer-name'?: Array<{ content?: string; lang?: string } | string>;
   'buyer-country'?: string[];
+  'buyer-country-sub'?: string[];
   'place-of-performance'?: string[];
   'classification-cpv'?: string[];
   'winner-name'?: Array<{ content?: string; lang?: string } | string>;
@@ -68,7 +69,10 @@ export interface NormalizedAward {
   sourceRef: string;         // publication number
   noticeType: string | null;
   publicationDate: string | null;
+  /** `nuts` is the buyer's seat; null when the notice does not publish it. */
   buyer: { sourceRef: string; name: string; country: string | null; nuts: string | null };
+  /** Place of performance. */
+  nuts: string | null;
   title: string | null;
   description: string | null;
   cpvs: string[];

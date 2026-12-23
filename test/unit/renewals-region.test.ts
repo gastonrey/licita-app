@@ -4,7 +4,7 @@
 //
 // region keeps the product-wide meaning (NUTS prefix). A renewal matches when
 // the contract's place of performance or the buyer's seat falls in that NUTS
-// area, or when the buyer's country is the country that NUTS prefix belongs to.
+// area. A two-letter region also matches the buyer's country; a sub-region does not.
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';

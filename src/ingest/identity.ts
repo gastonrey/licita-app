@@ -201,7 +201,15 @@ export async function resolveBuyer(
 
   if (nif) {
     const hit = await q.query('SELECT id FROM buyers WHERE nif = $1 ORDER BY id LIMIT 1', [nif]);
-    if (hit.rows[0]) return hit.rows[0].id as number; // cross-source reuse, row untouched
+    if (hit.rows[0]) {
+      const id = hit.rows[0].id as number;
+      // Cross-source reuse leaves the row untouched, except for a missing seat.
+      // Only TED publishes one: other sources send the place of performance.
+      if (input.sourceCode === 'ted' && input.nuts) {
+        await q.query('UPDATE buyers SET nuts = $2 WHERE id = $1 AND nuts IS NULL', [id, input.nuts]);
+      }
+      return id;
+    }
   }
   const rows = await run(
     q,
