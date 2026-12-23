@@ -58,7 +58,7 @@ export const es: Locale = {
       intro: 'Quién los tiene hoy y por cuánto, con la evidencia de cada señal de renovación.',
       methodologySummary: 'Cómo lo calculamos',
       methodologyDetails:
-        'Son contratos de software e IT (CPV 48 y 72) que vencen en 6 a 12 meses, del más próximo al más lejano, con una fila por procedimiento. Los de menos de 15.000 € o de menos de 6 meses no entran cuando la fuente lo indica. Una fecha de fin marcada como Estimada se calcula con la duración del contrato o, en un acuerdo marco, con el límite de 48 meses. La confianza es alta, media o baja; baja es una estimación a partir de poca evidencia, no una probabilidad. Si la fuente no trae un dato, o el importe es cero o negativo, la celda dice No consta. Un importe de acuerdo marco es un techo.',
+        'Son contratos de software e IT (CPV 48 y 72) que vencen en 6 a 12 meses, del más próximo al más lejano, con una fila por procedimiento. Los de menos de 15.000 € o de menos de 6 meses no entran cuando la fuente lo indica. Una fecha de fin marcada como Estimada se calcula con la duración del contrato o, en un acuerdo marco, con el límite de 48 meses. Si la fuente dice que el contrato admite prórrogas, lo indicamos bajo la fecha de fin; la fecha máxima es un cálculo y solo aparece cuando el anuncio indica la duración. Si no aparece nada, la fuente no lo informa. La confianza es alta, media o baja; baja es una estimación a partir de poca evidencia, no una probabilidad. Si la fuente no trae un dato, o el importe es cero o negativo, la celda dice No consta. Un importe de acuerdo marco es un techo.',
       loading: 'Cargando la muestra del índice…',
       empty:
         'El índice no tiene ahora mismo señales de renovación de software o servicios TI en esta ventana. No hemos inventado filas.',
@@ -81,6 +81,10 @@ export const es: Locale = {
       openRadar: 'Abrir el radar con filtros',
       countMid: 'de',
       estimated: 'Estimada',
+      extensionUntil: 'Prorrogable hasta el',
+      extensionYes: 'Prorrogable',
+      extensionMax: 'máx.',
+      extensionNone: 'Sin prórrogas',
       awards: 'adjudicaciones en este procedimiento',
       more: 'más',
       headers: {

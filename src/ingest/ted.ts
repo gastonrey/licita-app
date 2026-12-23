@@ -47,6 +47,9 @@ export const TED_FIELDS = [
   'contract-duration-end-date-lot',
   'winner-decision-date',
   'contract-conclusion-date',
+  'procedure-identifier',
+  'renewal-maximum-lot',
+  'renewal-description-lot',
 ] as const;
 
 export interface TedHarvestOptions {

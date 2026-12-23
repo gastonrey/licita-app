@@ -41,7 +41,8 @@ CREATE TABLE tenders (
   notice_type text, publication_date date, buyer_id bigint, title text,
   description text, cpv_main text, cpv_all text[], procedure_type text,
   deadline timestamptz, estimated_value numeric, currency text, nuts text,
-  url text, raw jsonb, UNIQUE(source_id, source_ref)
+  url text, raw jsonb, procedure_ref text, extension_options jsonb,
+  UNIQUE(source_id, source_ref)
 );
 CREATE TABLE awards (
   id bigserial PRIMARY KEY, tender_id bigint NOT NULL, source_ref text NOT NULL,

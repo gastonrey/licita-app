@@ -10,6 +10,8 @@
 import { regionCountryCodes, regionPlaceSql } from '../../domain/regions.js';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import type { ExtensionOptions } from '../../domain/extension-options.js';
+import { addMonthsIso } from '../../domain/dates.js';
 import type { Provenance } from '../../domain/types.js';
 import type { Db } from '../../db/client.js';
 import { amountKind, contractAmount } from '../../domain/amounts.js';
@@ -165,13 +167,42 @@ SELECT
   c.id AS incumbent_id, c.name AS incumbent_name,
   ct.title AS contract_title, ct.value AS contract_value, ct.currency AS contract_currency,
   ct.end_date AS contract_end, ct.framework AS contract_framework,
-  s.code AS source_code, t.source_ref AS tender_source_ref, t.url AS tender_url
+  s.code AS source_code, t.source_ref AS tender_source_ref, t.url AS tender_url,
+  t.source_id, t.procedure_ref, t.extension_options
 ${RENEWAL_FROM}
 LEFT JOIN companies c ON c.id = fs.incumbent_company_id
 LEFT JOIN sources s ON s.id = t.source_id
 WHERE ${where.join('\n  AND ')}
 `;
   return { text, values: p.values };
+}
+
+/** What the other notices of the same procedures say about extensions, latest notice first. */
+export function buildProcedureExtensionQuery(procedureRefs: string[]): { text: string; values: unknown[] } {
+  const p = new Params();
+  const text = `
+SELECT t.source_id, t.procedure_ref, t.extension_options, t.source_ref, t.url
+FROM tenders t
+WHERE t.procedure_ref IN (${procedureRefs.map((ref) => p.push(ref)).join(', ')})
+  AND t.extension_options IS NOT NULL
+ORDER BY t.publication_date DESC NULLS LAST, t.id DESC
+`;
+  return { text, values: p.values };
+}
+
+/** Award rows whose own notice is silent take the extensions of their procedure. */
+async function fillExtensions(db: Db, rows: Array<Record<string, unknown>>): Promise<Array<Record<string, unknown>>> {
+  const silent = rows.filter((row) => row.extension_options == null && typeof row.procedure_ref === 'string');
+  if (silent.length === 0) return rows;
+  const query = buildProcedureExtensionQuery([...new Set(silent.map((row) => row.procedure_ref as string))]);
+  const found = (await db.query(query.text, query.values)).rows as Array<Record<string, unknown>>;
+  return rows.map((row) => {
+    if (row.extension_options != null || row.procedure_ref == null) return row;
+    const notice = found.find((n) => n.procedure_ref === row.procedure_ref && Number(n.source_id) === Number(row.source_id));
+    return notice
+      ? { ...row, extension_options: notice.extension_options, extension_source_ref: notice.source_ref, extension_url: notice.url }
+      : row;
+  });
 }
 
 export function buildRenewalCountQuery(q: RadarPreviewQuery): { text: string; values: unknown[] } {
@@ -253,6 +284,25 @@ function sourceUrl(code: string | null, sourceRef: string | null, stored: string
   return publicNoticeUrl(code, sourceRef, stored);
 }
 
+/**
+ * Extensions the source reports, or null when it does not. The latest end is
+ * calculated, and only when the notice states the length. It is left out when
+ * the end shown is already the 48-month framework limit.
+ */
+function mapExtension(row: Record<string, unknown>, source: string | null): Record<string, unknown> | null {
+  const options = row.extension_options as ExtensionOptions | null | undefined;
+  if (!options) return null;
+  const end = dateStr(row.contract_end);
+  const capped = (row.basis as { rule?: unknown } | null)?.rule === 'lcsp_48m_cap';
+  const sourceRef = ((row.extension_source_ref ?? row.tender_source_ref) as string) ?? null;
+  return {
+    ...options,
+    latest_end_date: end && options.extension_months && !capped ? addMonthsIso(end, options.extension_months) : null,
+    source_ref: sourceRef,
+    url: sourceUrl(source, sourceRef, ((row.extension_url ?? row.tender_url) as string) ?? null),
+  };
+}
+
 function mapRenewal(row: Record<string, unknown>): Record<string, unknown> {
   const source = (row.source_code as string) ?? null;
   const sourceRef = (row.tender_source_ref as string) ?? null;
@@ -284,6 +334,7 @@ function mapRenewal(row: Record<string, unknown>): Record<string, unknown> {
             currency: (row.contract_currency as string) ?? null,
             end_date: dateStr(row.contract_end),
             end_date_kind: (row.basis as { rule?: unknown } | null)?.rule === 'explicit_end_date' ? 'reported' : 'estimated',
+            extension: mapExtension(row, source),
             value_kind: amountKind(row.contract_framework === true || row.contract_framework === 't'),
             value_caveat:
               row.contract_framework === true || row.contract_framework === 't'
@@ -339,7 +390,7 @@ export async function radarPreviewData(
   if (tenderIds.length > 0) {
     const awardsQuery = buildRenewalPreviewQuery(q, tenderIds);
     const awards = await db.query(awardsQuery.text, awardsQuery.values);
-    renewalRows = collapseProcedures(awards.rows as Array<Record<string, unknown>>, tenderIds);
+    renewalRows = collapseProcedures(await fillExtensions(db, awards.rows as Array<Record<string, unknown>>), tenderIds);
   }
   const opportunityRows = opportunities.rows.map((row) => mapOpportunity(row as Record<string, unknown>));
   return {

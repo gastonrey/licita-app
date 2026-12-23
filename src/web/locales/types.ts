@@ -107,6 +107,10 @@ export interface Locale {
       openRadar: string;
       countMid: string;
       estimated: string;
+      extensionUntil: string;
+      extensionYes: string;
+      extensionMax: string;
+      extensionNone: string;
       awards: string;
       more: string;
       headers: {

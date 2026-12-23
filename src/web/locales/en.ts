@@ -55,7 +55,7 @@ export const en: Locale = {
       intro: 'Who holds them today, and for how much, with the evidence behind each renewal signal.',
       methodologySummary: 'How we calculate it',
       methodologyDetails:
-        'These are software and IT contracts (CPV 48 and 72) that end in 6 to 12 months, nearest first, with one row per procedure. Contracts under €15,000 or shorter than 6 months are left out when the source says so. An end date marked Estimated is calculated from the contract duration or, for a framework, the 48-month limit. Confidence is high, medium or low; low is an estimate from thin evidence, not a probability. If a value was not in the source, or was zero or negative, the cell says Not reported. A framework amount is a ceiling.',
+        'These are software and IT contracts (CPV 48 and 72) that end in 6 to 12 months, nearest first, with one row per procedure. Contracts under €15,000 or shorter than 6 months are left out when the source says so. An end date marked Estimated is calculated from the contract duration or, for a framework, the 48-month limit. When the source says a contract can be extended, we show it under the end date; the latest possible date is calculated, and shown only when the notice states the length. If nothing is shown, the source did not report it. Confidence is high, medium or low; low is an estimate from thin evidence, not a probability. If a value was not in the source, or was zero or negative, the cell says Not reported. A framework amount is a ceiling.',
       loading: 'Loading the index sample…',
       empty:
         'The index has no software or IT renewal signals in this window right now. No rows were invented.',
@@ -78,6 +78,10 @@ export const en: Locale = {
       openRadar: 'Open the radar with filters',
       countMid: 'of',
       estimated: 'Estimated',
+      extensionUntil: 'Can be extended until',
+      extensionYes: 'Can be extended',
+      extensionMax: 'max.',
+      extensionNone: 'No extensions',
       awards: 'awards in this procedure',
       more: 'more',
       headers: {
