@@ -298,6 +298,13 @@ Operational rules:
    and scheduled ingest lines (`scheduled ingest done` / `failed`).
 5. **Deploying updates.** `git pull` on the VM, then
    `docker compose -f docker-compose.prod.yml build && up -d migrate && up -d app`.
+   Restarting `app` kills a running ingest. The daily one starts at 04:00 UTC
+   and has taken until about 09:45 UTC. The Deploy workflow waits for it
+   (`scripts/wait-for-ingest.sh`, up to 5 h 40 min) and then deploys, or fails
+   without deploying. For an urgent fix, cancel the waiting run and start the
+   workflow by hand with `force` checked; the next daily ingest catches up. A
+   manual deploy on the VM does not wait: check first with
+   `docker compose -f docker-compose.prod.yml logs app --since 8h | grep 'scheduled ingest'`.
 
 ---
 
