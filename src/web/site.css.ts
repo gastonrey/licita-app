@@ -506,6 +506,20 @@ html.js-motion .reveal.is-visible .price-card:hover {
 }
 .skip-link:focus { left: var(--space-4); top: 4.75rem; }
 
+.checkout-return {
+  max-width: calc(var(--content-width) - 2 * var(--space-6));
+  margin: var(--space-6) auto;
+  padding: var(--space-6);
+  background: var(--surface-elevated);
+  border: 1px solid var(--color-border);
+  border-top: 3px solid var(--color-verified);
+  border-radius: var(--radius-default);
+}
+main > .checkout-return:first-child { margin-top: var(--space-6); }
+.checkout-return h2 { margin-top: 0; }
+.checkout-return p { max-width: 65ch; }
+@media (max-width: 80rem) { .checkout-return { margin-inline: var(--space-4); } }
+
 /* ========================================================================
    FULL-BLEED LANDING HERO (ONE COMPOSITION, STRICT HERO BUDGET)
    ======================================================================== */

@@ -70,6 +70,15 @@ export interface Locale {
     heroSubtitle: string;
     heroCtas: { demo: string; sample: string };
     heroCaption: string;
+    checkoutReturn: {
+      planTitle: string;
+      planBody: string;
+      planCta: string;
+      creditsTitle: string;
+      creditsBody: string;
+      creditsCta: string;
+      help: string;
+    };
     evidenceCard: {
       aria: string;
       title: string;

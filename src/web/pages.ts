@@ -902,7 +902,22 @@ function heroHorizonSvg(locale: LocaleCode): string {
 </figure>`;
 }
 
-function homePage(config: AppConfig, locale: LocaleCode, demoStatus = false, sampleHtml?: string, coverage = coverageOfferSentence(null, locale), roiHtml = roiSection(locale, null)): string {
+type CheckoutReturn = 'plan' | 'credits' | null;
+
+/** What a buyer sees on return from Creem. The webhook, not this page, confirms the payment. */
+function checkoutReturnNotice(l: LocaleCode, kind: CheckoutReturn): string {
+  if (!kind) return '';
+  const link = kind === 'plan' ? href(l, '/radar') : '/docs';
+  return `<section class="checkout-return" id="checkout-return" role="status">
+  <h2>${t(l, `home.checkoutReturn.${kind}Title`)}</h2>
+  <p>${t(l, `home.checkoutReturn.${kind}Body`)}</p>
+  <p>${t(l, 'home.checkoutReturn.help', { email: CONTACT_EMAIL })}</p>
+  <a class="btn btn-secondary" href="${link}">${t(l, `home.checkoutReturn.${kind}Cta`)}</a>
+</section>
+`;
+}
+
+function homePage(config: AppConfig, locale: LocaleCode, demoStatus = false, sampleHtml?: string, coverage = coverageOfferSentence(null, locale), roiHtml = roiSection(locale, null), checkoutReturn: CheckoutReturn = null): string {
   const l = locale;
   const path = href(l, '/');
   const vars = { email: CONTACT_EMAIL, year: String(new Date().getFullYear()) };
@@ -955,7 +970,7 @@ function homePage(config: AppConfig, locale: LocaleCode, demoStatus = false, sam
     l,
     t(l, 'home.title'),
     `
-<section class="landing-hero" aria-labelledby="hero-heading">
+${checkoutReturnNotice(l, checkoutReturn)}<section class="landing-hero" aria-labelledby="hero-heading">
   <div class="landing-hero-inner">
     <div class="hero-copy">
       <h1 id="hero-heading">${t(l, 'home.heroTitle')}</h1>
@@ -2396,6 +2411,12 @@ ${radarScript()}`,
  */
 export function registerWeb(app: FastifyInstance, config: AppConfig, db?: Db): void {
   const demoStatus = (req: FastifyRequest) => (req.query as { demo?: string }).demo === 'success';
+  // Creem adds subscription_id to the return URL only for plans.
+  const checkoutReturn = (req: FastifyRequest): CheckoutReturn => {
+    const q = req.query as { checkout?: string; subscription_id?: string };
+    if (q.checkout !== 'success') return null;
+    return q.subscription_id ? 'plan' : 'credits';
+  };
   const notFound = (locale: LocaleCode) => renderWeb404(config, locale);
   const redirectLegacyEn = (req: FastifyRequest, reply: { redirect: (url: string, code: number) => unknown }) => {
     const raw = req.url ?? '/en';
@@ -2410,11 +2431,11 @@ export function registerWeb(app: FastifyInstance, config: AppConfig, db?: Db): v
   app.get('/api/', async (_req, reply) => reply.redirect('/docs', 301));
   app.get('/', async (req, reply) => {
     const coverage = await liveOffer(config, 'en', db);
-    return reply.type('text/html; charset=utf-8').send(homePage(config, 'en', demoStatus(req), await homeSampleHtml('en', coverage, db), coverage, roiSection('en', await roiRow(db))));
+    return reply.type('text/html; charset=utf-8').send(homePage(config, 'en', demoStatus(req), await homeSampleHtml('en', coverage, db), coverage, roiSection('en', await roiRow(db)), checkoutReturn(req)));
   });
   app.get('/es', async (req, reply) => {
     const coverage = await liveOffer(config, 'es', db);
-    return reply.type('text/html; charset=utf-8').send(homePage(config, 'es', demoStatus(req), await homeSampleHtml('es', coverage, db), coverage, roiSection('es', await roiRow(db))));
+    return reply.type('text/html; charset=utf-8').send(homePage(config, 'es', demoStatus(req), await homeSampleHtml('es', coverage, db), coverage, roiSection('es', await roiRow(db)), checkoutReturn(req)));
   });
   app.get('/es/', async (req, reply) => {
     const qIndex = (req.url ?? '').indexOf('?');

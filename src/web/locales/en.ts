@@ -38,6 +38,17 @@ export const en: Locale = {
     heroCtas: { demo: 'Start free', sample: 'See the radar (sample)' },
     heroCaption:
       'Weekly email radar in about two minutes. No card. The table is a real sample of the index, not an illustration.',
+    checkoutReturn: {
+      planTitle: 'Thank you. We are activating your plan',
+      planBody:
+        'You will get a confirmation at the email you used at checkout, and the weekly radar will arrive there too. You do not need to set anything up.',
+      planCta: 'See the radar',
+      creditsTitle: 'Thank you. We are adding your credits',
+      creditsBody:
+        'If this is your first purchase, your API key is on its way to the email you used at checkout. Otherwise, keep using the key you have. Check your balance with <code>GET /v1/billing</code>.',
+      creditsCta: 'Read the docs',
+      help: 'Nothing after 10 minutes? Write to <a href="mailto:{email}">{email}</a>.',
+    },
     evidenceCard: {
       aria: 'One labeled row from the live index',
       title: 'One labeled row from the live index',

@@ -451,7 +451,7 @@ function bindExtraSignups(){
           body: JSON.stringify({
             email: f.email.value,
             credits: f.credits ? f.credits.value : '',
-            successUrl: location.origin + '/?checkout=success',
+            successUrl: location.origin + (document.documentElement.lang === 'es' ? '/es' : '/') + '?checkout=success',
             cancelUrl: location.origin + location.pathname + location.search
           })
         }).then(function(r){
@@ -476,7 +476,7 @@ function bindExtraSignups(){
             cpv: f.cpv ? f.cpv.value : '',
             region: f.region ? f.region.value : '',
             locale: document.documentElement.lang === 'es' ? 'es' : 'en',
-            successUrl: location.origin + '/?checkout=success',
+            successUrl: location.origin + (document.documentElement.lang === 'es' ? '/es' : '/') + '?checkout=success',
             cancelUrl: location.origin + location.pathname + location.search
           })
         }).then(function(r){
