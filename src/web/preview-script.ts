@@ -50,6 +50,10 @@ function euTendersLabels(el){
     retry: d.retry || 'Retry',
     countMid: d.countMid || 'of',
     estimated: d.estimated || 'Estimated',
+    extUntil: d.extUntil || 'Can be extended until',
+    extYes: d.extYes || 'Can be extended',
+    extMax: d.extMax || 'max.',
+    extNone: d.extNone || 'No extensions',
     awards: d.awards || 'awards in this procedure',
     more: d.more || 'more',
     sig: { duration_expiry: d.sigDuration || 'duration_expiry', framework_expiry: d.sigFramework || 'framework_expiry', recurrence: d.sigRecurrence || 'recurrence' },
@@ -76,6 +80,13 @@ function euTendersSource(row){
   var link = href && ref ? ' <a href="' + euTendersEsc(href) + '" rel="noreferrer">' + ref + '</a>' : (ref ? ' ' + ref : '');
   return badge + link;
 }
+function euTendersExtension(ext, labels){
+  if (!ext) return '';
+  var text = euTendersEsc(ext.allowed ? labels.extYes : labels.extNone);
+  if (ext.allowed && ext.latest_end_date) text = euTendersEsc(labels.extUntil) + ' ' + euTendersDay(ext.latest_end_date, labels.notReported);
+  else if (ext.allowed && ext.max_extensions) text += ' (' + euTendersEsc(labels.extMax) + ' ' + euTendersEsc(ext.max_extensions) + ')';
+  return '<span class="row-meta">' + text + '</span>';
+}
 function euTendersRenewalTable(rows, labels, heads){
   var head = '<table class="data-table stack"><caption class="visually-hidden">' + euTendersEsc(heads.caption || '') + '</caption><thead><tr>'
     + ['contract','buyer','holder','value','end','confidence','source','calculation'].map(function(key){
@@ -90,6 +101,7 @@ function euTendersRenewalTable(rows, labels, heads){
     var endDate = row.contract && row.contract.end_date;
     var endText = euTendersDay(endDate, labels.notReported);
     if (endDate && row.contract.end_date_kind === 'estimated') endText += '<span class="row-meta">' + euTendersEsc(labels.estimated) + '</span>';
+    endText += euTendersExtension(row.contract && row.contract.extension, labels);
     var procedure = row.procedure || {};
     var holderText = euTendersEsc(holder || labels.notReported);
     if (holder && procedure.suppliers > 1) holderText += '<span class="row-meta">+' + euTendersEsc(procedure.suppliers - 1) + ' ' + euTendersEsc(labels.more) + '</span>';

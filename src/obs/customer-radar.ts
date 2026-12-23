@@ -26,6 +26,12 @@ import type { NotifyLogger } from './notify.js';
 export const CUSTOMER_RADAR_LIMIT = 5;
 export const PAID_RADAR_LIMIT = 25;
 
+export interface RadarMailExtension {
+  allowed: boolean;
+  max_extensions: number | null;
+  latest_end_date: string | null;
+}
+
 export interface RadarMailRow {
   title: string | null;
   buyer: string | null;
@@ -36,6 +42,8 @@ export interface RadarMailRow {
   contractEnd: string | null;
   /** True when the end date was derived and not published by the source. */
   endEstimated?: boolean;
+  /** Extensions the source reports; null when it does not. */
+  extension?: RadarMailExtension | null;
   /** Company holding the contract today. */
   supplier?: string | null;
   /** Other companies awarded in the same procedure. */
@@ -199,6 +207,18 @@ function formatDay(iso: string | null, locale: MailLocale): string {
   return new Intl.DateTimeFormat(locale === 'es' ? 'es-ES' : 'en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(day);
 }
 
+function extensionLabel(extension: RadarMailExtension | null | undefined, locale: MailLocale): string {
+  const es = locale === 'es';
+  if (!extension) return es ? 'No consta' : 'Not reported';
+  if (!extension.allowed) return es ? 'ninguna' : 'none';
+  if (extension.latest_end_date) {
+    const day = formatDay(extension.latest_end_date, locale);
+    return es ? `posibles hasta el ${day} (calculado)` : `possible until ${day} (calculated)`;
+  }
+  const max = extension.max_extensions ? ` (${es ? 'máx.' : 'max.'} ${extension.max_extensions})` : '';
+  return `${es ? 'posibles' : 'possible'}${max}`;
+}
+
 export function customerRadarSubject(count: number, locale: MailLocale = 'en'): string {
   if (locale === 'es') {
     if (count === 0) return 'EU Tenders AI: no hay renovaciones de software e IT esta semana';
@@ -249,6 +269,7 @@ export function renderCustomerRadarEmail(input: {
       return `<li style="margin: 0 0 14px;">
 <strong>${title}</strong><br>
 ${locale === 'es' ? 'Fin del contrato' : 'Contract ends'}: ${escapeHtml(formatDay(row.contractEnd, locale))}${estimated}<br>
+${locale === 'es' ? 'Prórrogas' : 'Extensions'}: ${escapeHtml(extensionLabel(row.extension, locale))}<br>
 ${buyerLabel}: ${escapeHtml(row.buyer ?? missing)}<br>
 ${locale === 'es' ? 'Proveedor actual' : 'Current supplier'}: ${escapeHtml(row.supplier ?? missing)}${more}${awardsLine}<br>
 ${amountLabel}: ${escapeHtml(formatMoney(row.value, row.currency, locale, row.valueKind === 'ceiling'))}<br>
@@ -309,6 +330,7 @@ function mapRow(row: Record<string, unknown>): RadarMailRow {
     value_kind?: string | null;
     end_date?: string | null;
     end_date_kind?: string | null;
+    extension?: RadarMailExtension | null;
   } | null;
   return {
     title: contract?.title ?? null,
@@ -321,6 +343,7 @@ function mapRow(row: Record<string, unknown>): RadarMailRow {
     source: (row.source as string | null) ?? null,
     contractEnd: contract?.end_date ?? null,
     endEstimated: contract?.end_date_kind === 'estimated',
+    extension: contract?.extension ?? null,
     confidence: (row.confidence as string | null) ?? null,
     url: absoluteHttpUrl(row.url) ?? null,
     valueKind: contract?.value_kind ?? null,

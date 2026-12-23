@@ -19,9 +19,13 @@
 // equivalent to the SQL expression in SPEC §4 and portable to pg-mem.
 
 import type { Db } from '../db/client.js';
+import { addDaysIso, addMonthsIso } from '../domain/dates.js';
+import { parseExtensionOptions, type ExtensionOptions } from '../domain/extension-options.js';
 import type { NormalizedAward, TedNotice } from '../domain/types.js';
 import { resolveBuyer, resolveCompany } from './identity.js';
 import { matchNoticeAlerts } from '../api/routes/plans.js';
+
+export { addDaysIso, addMonthsIso };
 
 /** Row produced by parseTedNotice: the shared NormalizedAward contract plus
  *  the extra columns we persist (kept here, not in domain/types.ts). */
@@ -186,33 +190,6 @@ export function pickNif(identifiers: unknown): string | null {
     if (/^[A-Z]\d{7}[A-Z0-9]$/.test(s) || /^\d{8}[A-Z]$/.test(s)) return s;
   }
   return null;
-}
-
-/**
- * Add `months` to an ISO date, clamping to month end (2026-01-31 +1 → 2026-02-28).
- * Fractional months are supported: the fractional part is converted to days
- * (1 month = 30.4375 days) and applied via addDaysIso. This matters because
- * duration measures like "P207D" come in as ~6.8 months (monthsFromDuration);
- * feeding a raw fraction into month arithmetic produced invalid dates like
- * "2027-12.83-09".
- */
-export function addMonthsIso(iso: string, months: number): string {
-  const whole = Math.floor(months);
-  const fracDays = Math.round((months - whole) * 30.4375);
-  const [y, m, d] = iso.split('-').map(Number);
-  const total = m - 1 + whole;
-  const ny = y + Math.floor(total / 12);
-  const nm = ((total % 12) + 12) % 12 + 1;
-  const lastDay = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
-  const nd = Math.min(d, lastDay);
-  const base = `${ny}-${String(nm).padStart(2, '0')}-${String(nd).padStart(2, '0')}`;
-  return fracDays === 0 ? base : addDaysIso(base, fracDays);
-}
-
-export function addDaysIso(iso: string, days: number): string {
-  const t = Date.parse(`${iso}T00:00:00Z`);
-  if (Number.isNaN(t)) return iso; // never throw on upstream garbage
-  return new Date(t + days * 86_400_000).toISOString().slice(0, 10);
 }
 
 /** First NUTS code more granular than the country (ES300 over ESP). */
@@ -453,19 +430,24 @@ export function buildTenderUpsert(t: {
   deadline?: string | null;
   estimatedValue?: number | null;
   currency?: string | null;
+  /** TED procedure identifier, shared by the contract and award notices. */
+  procedureRef?: string | null;
+  extensionOptions?: ExtensionOptions | null;
 }): Sql {
   return {
     text: `INSERT INTO tenders(source_id, source_ref, notice_type, publication_date, buyer_id,
                title, description, cpv_main, cpv_all, nuts, url, raw,
-               procedure_type, deadline, estimated_value, currency)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+               procedure_type, deadline, estimated_value, currency,
+               procedure_ref, extension_options)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
            ON CONFLICT (source_id, source_ref) DO UPDATE SET
              notice_type = EXCLUDED.notice_type, publication_date = EXCLUDED.publication_date,
              buyer_id = EXCLUDED.buyer_id, title = EXCLUDED.title, description = EXCLUDED.description,
              cpv_main = EXCLUDED.cpv_main, cpv_all = EXCLUDED.cpv_all, nuts = EXCLUDED.nuts,
              url = EXCLUDED.url, raw = EXCLUDED.raw,
              procedure_type = EXCLUDED.procedure_type, deadline = EXCLUDED.deadline,
-             estimated_value = EXCLUDED.estimated_value, currency = EXCLUDED.currency
+             estimated_value = EXCLUDED.estimated_value, currency = EXCLUDED.currency,
+             procedure_ref = EXCLUDED.procedure_ref, extension_options = EXCLUDED.extension_options
            RETURNING id`,
     values: [
       t.sourceId,
@@ -484,6 +466,8 @@ export function buildTenderUpsert(t: {
       t.deadline ?? null,
       t.estimatedValue ?? null,
       t.currency ?? null,
+      t.procedureRef ?? null,
+      t.extensionOptions ? JSON.stringify(t.extensionOptions) : null,
     ],
   };
 }
@@ -722,6 +706,8 @@ export async function persistNotice(
         // totals are award values and stay on awards, not estimated_value.
         estimatedValue: isContractNotice ? first.value : null,
         currency: isContractNotice ? first.currency : null,
+        procedureRef: firstLangValue(notice['procedure-identifier']),
+        extensionOptions: parseExtensionOptions(notice['renewal-maximum-lot'], notice['renewal-description-lot']),
       }),
     );
     const tenderId = tenderRows[0].id as number;

@@ -398,11 +398,22 @@ function moneyCell(locale: LocaleCode, value: unknown, currency: unknown, ceilin
   return `${formatted} · ${locale === 'es' ? 'techo' : 'ceiling'}`;
 }
 
+function extensionNote(locale: LocaleCode, value: unknown): string {
+  const extension = value as { allowed?: boolean; max_extensions?: number | null; latest_end_date?: string | null } | null | undefined;
+  if (!extension) return '';
+  const label = (key: string) => t(locale, `home.renewalTable.extension${key}`);
+  let text = label('Yes');
+  if (!extension.allowed) text = label('None');
+  else if (extension.latest_end_date) text = `${label('Until')} ${dayLabel(locale, extension.latest_end_date)}`;
+  else if (extension.max_extensions) text += ` (${label('Max')} ${extension.max_extensions})`;
+  return `<span class="row-meta">${escapeAttr(text)}</span>`;
+}
+
 function ssrLiveSample(locale: LocaleCode, rows: Array<Record<string, unknown>>): string {
   const h = (key: string) => t(locale, `home.renewalTable.headers.${key}`);
   const body = rows
     .map((row) => {
-      const contract = row.contract as { title?: string | null; value?: number | null; currency?: string | null; value_kind?: string | null; end_date?: string | null; end_date_kind?: string | null } | null;
+      const contract = row.contract as { title?: string | null; value?: number | null; currency?: string | null; value_kind?: string | null; end_date?: string | null; end_date_kind?: string | null; extension?: unknown } | null;
       const buyer = row.buyer as { name?: string | null } | null;
       const holder = row.incumbent as { name?: string | null } | null;
       const title = contract?.title ?? String(row.signal_type ?? '');
@@ -411,7 +422,7 @@ function ssrLiveSample(locale: LocaleCode, rows: Array<Record<string, unknown>>)
       <td data-label="${escapeAttr(h('buyer'))}">${escapeAttr(buyer?.name ?? t(locale, 'home.renewalTable.notReported'))}</td>
       <td data-label="${escapeAttr(h('holder'))}">${escapeAttr(holder?.name ?? t(locale, 'home.renewalTable.notReported'))}</td>
       <td class="num" data-label="${escapeAttr(h('value'))}">${escapeAttr(moneyCell(locale, contract?.value, contract?.currency, contract?.value_kind === 'ceiling'))}</td>
-      <td data-label="${escapeAttr(h('end'))}">${escapeAttr(dayLabel(locale, contract?.end_date))}${contract?.end_date && contract.end_date_kind === 'estimated' ? `<span class="row-meta">${t(locale, 'home.renewalTable.estimated')}</span>` : ''}</td>
+      <td data-label="${escapeAttr(h('end'))}">${escapeAttr(dayLabel(locale, contract?.end_date))}${contract?.end_date && contract.end_date_kind === 'estimated' ? `<span class="row-meta">${t(locale, 'home.renewalTable.estimated')}</span>` : ''}${extensionNote(locale, contract?.extension)}</td>
       <td data-label="${escapeAttr(h('source'))}">${escapeAttr(String(row.source ?? '').toUpperCase() || t(locale, 'home.renewalTable.notReported'))}</td>
     </tr>`;
     })
@@ -581,6 +592,10 @@ function renewalShell(locale: LocaleCode, id: string, coverage: string, sampleHt
     data-h-value="${d('home.renewalTable.headers.value')}"
     data-h-end="${d('home.renewalTable.headers.end')}"
     data-estimated="${d('home.renewalTable.estimated')}"
+    data-ext-until="${d('home.renewalTable.extensionUntil')}"
+    data-ext-yes="${d('home.renewalTable.extensionYes')}"
+    data-ext-max="${d('home.renewalTable.extensionMax')}"
+    data-ext-none="${d('home.renewalTable.extensionNone')}"
     data-awards="${d('home.renewalTable.awards')}"
     data-more="${d('home.renewalTable.more')}"
     data-h-confidence="${d('home.renewalTable.headers.confidence')}"
@@ -2302,6 +2317,10 @@ ${acquisitionSection(l)}
  data-h-value="${d('home.renewalTable.headers.value')}"
  data-h-end="${d('home.renewalTable.headers.end')}"
  data-estimated="${d('home.renewalTable.estimated')}"
+ data-ext-until="${d('home.renewalTable.extensionUntil')}"
+ data-ext-yes="${d('home.renewalTable.extensionYes')}"
+ data-ext-max="${d('home.renewalTable.extensionMax')}"
+ data-ext-none="${d('home.renewalTable.extensionNone')}"
  data-awards="${d('home.renewalTable.awards')}"
  data-more="${d('home.renewalTable.more')}"
  data-h-confidence="${d('home.renewalTable.headers.confidence')}"
