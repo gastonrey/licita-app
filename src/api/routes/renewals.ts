@@ -3,7 +3,7 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { CONFIDENCE_RANK, renewalsQuerySchema, type RenewalsQuery } from '../validate.js';
 import { contractAmount, amountKind } from '../../domain/amounts.js';
-import { nutsCountryCode, regionCountryCodes, regionPlaceSql } from '../../domain/regions.js';
+import { regionCountryCodes, regionPlaceSql } from '../../domain/regions.js';
 import { dateStr, envelope, limitOffset, Params, validate, type RouteCtx } from './common.js';
 
 export const renewalsValidation = validate(renewalsQuerySchema, 'query');
@@ -103,12 +103,10 @@ export function buildRenewalsQuery(q: RenewalsQuery): { text: string; values: un
   }
   if (q.region) {
     // A renewal belongs to a region when the contract is performed there, the
-    // buyer is seated there, or the buyer's country is that NUTS country.
+    // buyer is seated there. Only a whole-country region also matches on the
+    // buyer's country: for a sub-region that would return the entire country.
     const push = (v: unknown): string => p.push(v);
-    // National portals store alpha-2 countries. Those only widen a whole-country
-    // region; a sub-region keeps its documented alpha-3 match.
-    const alpha3 = nutsCountryCode(q.region);
-    const countries = q.region.length === 2 ? regionCountryCodes(q.region) : alpha3 ? [alpha3] : [];
+    const countries = q.region.length === 2 ? regionCountryCodes(q.region) : [];
     const geography = [
       regionPlaceSql('tt.nuts', q.region, push),
       regionPlaceSql('b.nuts', q.region, push),

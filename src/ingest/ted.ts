@@ -27,6 +27,7 @@ export const TED_FIELDS = [
   'deadline-receipt-tender-time-lot',
   'buyer-name',
   'buyer-country',
+  'buyer-country-sub',
   'buyer-identifier',
   'winner-name',
   'winner-country',

@@ -38,7 +38,7 @@ describe('recomputeSignals atomicity on PostgreSQL', () => {
       `INSERT INTO companies(id, source_id, source_ref, name, name_norm, country)
        VALUES (1, 1, 'c1|ESP', 'Winner SA', 'c1', 'ESP')`,
     );
-    await db.query(`INSERT INTO cpvs(code) VALUES ('72200000')`);
+    await db.query(`INSERT INTO cpvs(code) VALUES ('72200000') ON CONFLICT DO NOTHING`);
     await db.query(
       `INSERT INTO tenders(id, source_id, source_ref, buyer_id, cpv_main, cpv_all)
        VALUES (1, 1, 't1', 1, '72200000', ARRAY['72200000'])`,

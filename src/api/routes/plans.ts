@@ -74,7 +74,8 @@ export const teamInviteSchema = z.object({
 export const teamInviteValidation = validate(teamInviteSchema, 'body');
 export const followSchema = z.object({
   buyer_id: z.coerce.number().int().positive().optional(),
-  cpv: z.string().trim().max(16).optional(),
+  // Stored codes carry no check digit.
+  cpv: z.string().trim().max(16).transform((s) => s.replace(/-\d$/, '')).optional(),
   contract_id: z.coerce.number().int().positive().optional(),
 });
 export const followValidation = validate(followSchema, 'body');

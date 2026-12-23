@@ -13,12 +13,9 @@ export function cpvInProductScope(codes: unknown[]): boolean {
   });
 }
 
+/** The code without its check digit ("72500000-0" → "72500000"), as TED stores it. */
 export function normalizeCpv(code: unknown): string | null {
-  const digits = cpvDigits(code);
-  if (!digits) return null;
-  const base = digits.slice(0, 8);
-  const check = String(code).match(/-(\d)\b/);
-  return check ? `${base}-${check[1]}` : base;
+  return cpvDigits(code)?.slice(0, 8) ?? null;
 }
 
 export function uniqueCpvs(codes: unknown[]): string[] {

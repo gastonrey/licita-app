@@ -5,10 +5,12 @@ import { z } from 'zod';
 
 // --- primitive field schemas -------------------------------------------------
 
-/** CPV code or prefix: 2–8 digits, optional "-digit" check suffix (SPEC §5). */
+/** CPV code or prefix: 2–8 digits, optional "-digit" check suffix (SPEC §5).
+ *  Codes are stored without the check digit, so it is accepted and dropped. */
 export const cpvSchema = z
   .string()
-  .regex(/^\d{2,8}(-\d)?$/, 'cpv must be 2-8 digits, optionally followed by -<digit> (e.g. "72" or "72000000-2")');
+  .regex(/^\d{2,8}(-\d)?$/, 'cpv must be 2-8 digits, optionally followed by -<digit> (e.g. "72" or "72000000-2")')
+  .transform((s) => s.replace(/-\d$/, ''));
 
 /** ISO calendar date YYYY-MM-DD. */
 export const isoDateSchema = z
@@ -67,7 +69,7 @@ export const renewalsQuerySchema = paginationSchema.extend({
   cpv: cpvSchema.optional(),
   buyer: textFragment('buyer').optional(),
   /** NUTS code or prefix: keeps signals whose contract is performed there or
-   *  whose buyer is seated in that NUTS country. */
+   *  whose buyer is seated there. */
   region: nutsSchema.optional(),
   window_months: z.coerce.number().int().min(1).max(36, 'window_months must be ≤ 36').default(12),
   min_confidence: z.enum(['low', 'medium', 'high']).default('low'),

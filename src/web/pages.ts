@@ -1452,7 +1452,7 @@ ${lines}
   from/to (publication date, YYYY-MM-DD), deadline_from/deadline_to (submission deadline, YYYY-MM-DD),
   type=award(default)|tender|contract, page, size (<=100)
 - GET /v1/renewals (and MCP get_renewals) accepts region (NUTS code or prefix, e.g. "DE", "ES61"):
-  keeps signals whose contract is performed there or whose buyer is seated in that NUTS area/country;
+  keeps signals whose contract is performed there or whose buyer is seated there (a two-letter country also matches the buyer's country);
   omit for all Europe. Rows carry buyer.country, buyer.nuts, incumbent.country and contract.nuts (nulls
   when the source did not publish them).
 - Company opportunities (GET /v1/companies/:id/opportunities and MCP get_company_opportunities) are
@@ -1760,7 +1760,7 @@ const SERVER_CARD_TOOLS: Array<{
         region: {
           type: 'string',
           description:
-            'NUTS code or prefix, e.g. "DE" or "ES61": keeps signals whose contract is performed there or whose buyer is seated in that country. Omit for all Europe.',
+            'NUTS code or prefix, e.g. "DE" or "ES61": keeps signals whose contract is performed there or whose buyer is seated there. A two-letter country also matches every buyer of that country. Omit for all Europe.',
         },
         window_months: { type: 'integer', minimum: 1, maximum: 36 },
         min_confidence: { type: 'string', enum: ['low', 'medium', 'high'] },

@@ -412,7 +412,7 @@ const TOOLS: Record<string, ToolDef> = {
   get_renewals: {
     endpointKey: 'GET /v1/renewals',
     description:
-      'Forecast signals for likely re-tenders. duration_expiry and framework_expiry are contract-end signals. recurrence is the buyer award pattern for a CPV division, not a contract expiry. Rows are ordered by that type, then window closeness, and carry buyer country/NUTS, incumbent country and contract place of performance (nuts). Zero or negative amounts are null; framework amounts are ceilings. Filters: cpv (prefix), buyer, region (NUTS code or prefix, e.g. "DE": contract performed there or buyer seated in that country), window_months (default 12, max 36), min_confidence=low|medium|high.',
+      'Forecast signals for likely re-tenders. duration_expiry and framework_expiry are contract-end signals. recurrence is the buyer award pattern for a CPV division, not a contract expiry. Rows are ordered by that type, then window closeness, and carry buyer country/NUTS, incumbent country and contract place of performance (nuts). Zero or negative amounts are null; framework amounts are ceilings. Filters: cpv (prefix), buyer, region (NUTS code or prefix, e.g. "DE": contract performed there or buyer seated there), window_months (default 12, max 36), min_confidence=low|medium|high.',
     hints: { readOnly: true, destructive: false, idempotent: true, openWorld: true },
     schema: {
       cpv: z.string().optional(),
@@ -421,7 +421,7 @@ const TOOLS: Record<string, ToolDef> = {
         .string()
         .optional()
         .describe(
-          'NUTS code or prefix, e.g. "DE" or "ES61": keeps signals whose contract is performed there or whose buyer is seated in that country. Omit for all Europe.',
+          'NUTS code or prefix, e.g. "DE" or "ES61": keeps signals whose contract is performed there or whose buyer is seated there. A two-letter country also matches every buyer of that country. Omit for all Europe.',
         ),
       window_months: z.number().int().min(1).max(36).default(12),
       min_confidence: z.enum(['low', 'medium', 'high']).default('low'),

@@ -239,7 +239,7 @@ export function parseTedNotice(notice: TedNotice): NormalizedAwardRow[] {
     sourceRef: `${normalizeName(buyerName)}|${typeof buyerCountry === 'string' ? buyerCountry : ''}`,
     name: buyerName,
     country: typeof buyerCountry === 'string' ? buyerCountry : null,
-    nuts: pickNuts(notice['place-of-performance']),
+    nuts: pickNuts(notice['buyer-country-sub']),
   };
 
   const cpvs = [
@@ -286,6 +286,7 @@ export function parseTedNotice(notice: TedNotice): NormalizedAwardRow[] {
     })(),
     publicationDate,
     buyer,
+    nuts: pickNuts(notice['place-of-performance']),
     title: firstLangValue(notice['title-proc']) ?? firstLangValue(notice['title-lot']),
     description: firstLangValue(notice['description-lot']),
     cpvs,
@@ -385,7 +386,7 @@ export function buildSourceInsert(code: string, name: string, baseUrl: string): 
 }
 
 export function buildCpvInsert(code: string): Sql {
-  // Labels stay null (SPEC: insert cpv rows with code only, labels nullable).
+  // Labels for CPV 48 and 72 come from migrations/022; other codes keep null.
   return { text: 'INSERT INTO cpvs(code) VALUES ($1) ON CONFLICT (code) DO NOTHING', values: [code] };
 }
 
@@ -398,13 +399,15 @@ export function buildBuyerUpsert(b: {
   nuts: string | null;
   nif?: string | null;
   raw: unknown;
+  /** Keep the stored region when this notice does not publish one. */
+  keepKnownNuts?: boolean;
 }): Sql {
   return {
     text: `INSERT INTO buyers(source_id, source_ref, name, name_norm, country, nuts, nif, raw)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
            ON CONFLICT (source_id, source_ref) DO UPDATE SET
              name = EXCLUDED.name, name_norm = EXCLUDED.name_norm,
-             country = EXCLUDED.country, nuts = EXCLUDED.nuts,
+             country = EXCLUDED.country, nuts = ${b.keepKnownNuts ? 'COALESCE(EXCLUDED.nuts, buyers.nuts)' : 'EXCLUDED.nuts'},
              nif = COALESCE(EXCLUDED.nif, buyers.nif), raw = EXCLUDED.raw
            RETURNING id`,
     values: [b.sourceId, b.sourceRef, b.name, b.nameNorm, b.country, b.nuts, b.nif ?? null, JSON.stringify(b.raw ?? null)],
@@ -711,7 +714,7 @@ export async function persistNotice(
         description: first.description,
         cpvMain,
         cpvAll: first.cpvs,
-        nuts: first.buyer.nuts,
+        nuts: first.nuts,
         url: first.url,
         raw: notice,
         deadline: first.deadline,

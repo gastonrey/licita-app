@@ -136,7 +136,7 @@ describe('parseTedNotice — fixture: recent ES IT award notices', () => {
   it('takes max submissions count and granular NUTS', () => {
     const rows = parseTedNotice(notices[2]); // Mesa de las Cortes de Aragón
     expect(rows[0].biddersCount).toBe(12); // max of ['12','0','0','2','12']
-    expect(rows[0].buyer.nuts).toBe('ES243');
+    expect(rows[0].nuts).toBe('ES243');
   });
 });
 
