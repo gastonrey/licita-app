@@ -9,6 +9,7 @@ import type { TedNotice } from '../../src/domain/types.js';
 import { buildRenewalsQuery } from '../../src/api/routes/renewals.js';
 import { followSchema } from '../../src/api/routes/plans.js';
 import { cpvSchema, renewalsQuerySchema } from '../../src/api/validate.js';
+import { resolveBuyer } from '../../src/ingest/identity.js';
 import { normalizeCpv, uniqueCpvs } from '../../src/ingest/national/scope.js';
 import { buildCpvInsert, parseTedNotice, persistNotice } from '../../src/ingest/normalize.js';
 import { TED_FIELDS } from '../../src/ingest/ted.js';
@@ -88,6 +89,14 @@ describe('PostgreSQL', () => {
     await persistNotice(db, 1, notice('2-2026', { 'buyer-country-sub': undefined }));
     expect((await db.query('SELECT nuts FROM buyers')).rows).toEqual([{ nuts: 'ES300' }]);
     expect((await db.query('SELECT DISTINCT nuts FROM tenders')).rows).toEqual([{ nuts: 'ES618' }]);
+  });
+
+  it('keeps the previous rule for other sources: the latest notice decides, even when null', async () => {
+    const save = (nuts: string | null): Promise<number> =>
+      resolveBuyer(db, { sourceId: 2, sourceCode: 'nat-pl', sourceRef: 'name:b|PL', name: 'B', country: 'PL', nuts, nif: null, raw: null });
+    await save('PL911');
+    await save(null);
+    expect((await db.query('SELECT nuts FROM buyers')).rows).toEqual([{ nuts: null }]);
   });
 
   it('refills a cleared seat on a buyer matched by tax id, and never overwrites a known one', async () => {

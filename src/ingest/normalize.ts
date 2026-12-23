@@ -399,13 +399,15 @@ export function buildBuyerUpsert(b: {
   nuts: string | null;
   nif?: string | null;
   raw: unknown;
+  /** Keep the stored region when this notice does not publish one. */
+  keepKnownNuts?: boolean;
 }): Sql {
   return {
     text: `INSERT INTO buyers(source_id, source_ref, name, name_norm, country, nuts, nif, raw)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
            ON CONFLICT (source_id, source_ref) DO UPDATE SET
              name = EXCLUDED.name, name_norm = EXCLUDED.name_norm,
-             country = EXCLUDED.country, nuts = COALESCE(EXCLUDED.nuts, buyers.nuts),
+             country = EXCLUDED.country, nuts = ${b.keepKnownNuts ? 'COALESCE(EXCLUDED.nuts, buyers.nuts)' : 'EXCLUDED.nuts'},
              nif = COALESCE(EXCLUDED.nif, buyers.nif), raw = EXCLUDED.raw
            RETURNING id`,
     values: [b.sourceId, b.sourceRef, b.name, b.nameNorm, b.country, b.nuts, b.nif ?? null, JSON.stringify(b.raw ?? null)],

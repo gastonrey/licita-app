@@ -222,6 +222,7 @@ export async function resolveBuyer(
       nuts: input.nuts,
       nif,
       raw: input.raw,
+      keepKnownNuts: input.sourceCode === 'ted',
     }),
   );
   return rows[0].id as number;
