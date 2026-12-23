@@ -1101,8 +1101,8 @@ ${homeScript()}`,
 }
 
 
-const DOCS_CURL_SEARCH = `# 1. Buy a prepaid credit pack ($5, $10 or $25) by card via Creem -> checkout URL
-curl -s -X POST 'http://localhost:3000/v1/creem/checkout' \\
+const docsCurlSamples = (base: string): string => `# 1. Buy a prepaid credit pack ($5, $10 or $25) by card via Creem -> checkout URL
+curl -s -X POST '${absoluteUrl(base, '/v1/creem/checkout')}' \\
   -H 'content-type: application/json' \\
   -d '{"email":"you@example.com","credits":"10"}'
 # -> 303 {"data":{"url":"https://checkout.creem.io/..."}}
@@ -1111,12 +1111,12 @@ curl -s -X POST 'http://localhost:3000/v1/creem/checkout' \\
 #    (signature-verified); credits are added and your API key is emailed.
 
 # 3. Call any priced endpoint with the API key emailed after payment
-curl -s 'http://localhost:3000/v1/search?q=software&type=award' \\
+curl -s '${absoluteUrl(base, '/v1/search?q=software&type=award')}' \\
   -H "x-client-key: lct_<your key>"
 # -> {"data":[...],"meta":{"paid":true,"price_usd":"0.02",...}}
 
 # 4. Check your prepaid balance at any time (free)
-curl -s 'http://localhost:3000/v1/billing' -H "x-client-key: lct_<your key>"`;
+curl -s '${absoluteUrl(base, '/v1/billing')}' -H "x-client-key: lct_<your key>"`;
 
 function docsPage(config: AppConfig, coverage = coverageOfferSentence(null, 'en')): string {
   const radarNet = PUBLIC_PLAN_EUR.radarMonthly;
@@ -1179,7 +1179,7 @@ atomically debits the amount from your balance.</li>
 <li>Check your balance with <code>GET /v1/billing</code> and the same header. Insufficient balance
 returns <code>402</code> with a hint to buy more credits via <code>POST /v1/creem/checkout</code>.</li>
 </ol>
-<pre>${DOCS_CURL_SEARCH}</pre>
+<pre>${escapeAttr(docsCurlSamples(config.baseUrl || 'http://localhost:3000'))}</pre>
 
 <h2>Billing — prepaid credits &amp; the Creem MoR subscription arm</h2>
 <p>Prepaid <strong>credit packs</strong> ($5/$10/$25, one-time card purchase via Creem) cover paid API
@@ -1235,11 +1235,11 @@ a $5/$10/$25 pack and <code>billing_get_balance</code> to read the balance.</p>
 <pre># tools/list then e.g.
 {"jsonrpc":"2.0","id":1,"method":"tools/call",
  "params":{"name":"search_tenders",
-           "arguments":{"q":"software","type":"award","client_key":"lct_<your key>"}}}
+           "arguments":{"q":"software","type":"award","client_key":"lct_&lt;your key&gt;"}}}
 # open tenders in the next 6 months, all Europe in one shot (no region):
 {"jsonrpc":"2.0","id":2,"method":"tools/call",
  "params":{"name":"search_tenders",
-           "arguments":{"type":"tender","cpv":"72","deadline_from":"2026-12-18","deadline_to":"2027-06-18","client_key":"lct_<your key>"}}}</pre>
+           "arguments":{"type":"tender","cpv":"72","deadline_from":"2026-12-18","deadline_to":"2027-06-18","client_key":"lct_&lt;your key&gt;"}}}</pre>
 
 <h2>Discovery — pricing &amp; the server card</h2>
 <ul>

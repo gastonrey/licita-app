@@ -244,6 +244,7 @@ code, .mono {
   color: var(--color-ink);
   padding: 0.15em 0.4em;
   border-radius: var(--radius-xs);
+  overflow-wrap: anywhere;
 }
 pre {
   background: var(--surface-obsidian);
