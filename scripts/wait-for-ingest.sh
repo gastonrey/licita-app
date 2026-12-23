@@ -16,7 +16,7 @@ MAX_FAILURES=5
 # Advisory lock taken by src/ingest/lock.ts.
 SQL="SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND classid = 4277 AND objid = 1 AND objsubid = 2 AND granted"
 
-FORCE_HINT="To deploy anyway: cancel this run, then start the Deploy workflow by hand with 'force' checked."
+FORCE_HINT="To deploy anyway: cancel this run and any queued one, then start the Deploy workflow by hand with 'force' checked."
 
 running_ingests() {
   ssh -o ConnectTimeout=15 -o ServerAliveInterval=15 "${VM_USER}@${VM_HOST}" \

@@ -6,7 +6,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { Db } from '../../src/db/client.js';
+import { createDb, type Db } from '../../src/db/client.js';
 import { runIngestOnce } from '../../src/ingest/cli.js';
 import { withIngestLock } from '../../src/ingest/lock.js';
 import { startEmbeddedTestDb, type EmbeddedTestDb } from './embeddedtestdb.js';
@@ -57,8 +57,17 @@ describe('ingest lock (PostgreSQL)', () => {
     expect(await running(pg.db)).toBe(0);
   }, 30_000);
 
+  it('does not hold up a shutdown: the pool closes while an ingest is still running', async () => {
+    const pool = createDb(makeTestConfig({ databaseUrl: `postgres://licita:licita@127.0.0.1:${PORT}/licita` }));
+    await withIngestLock(pool, async () => {
+      await pool.end();
+      expect(await running(pg.db)).toBe(1);
+    });
+    expect(await running(pg.db)).toBe(0);
+  }, 5_000);
+
   it('never blocks an ingest when the lock cannot be taken', async () => {
-    const broken = { connect: () => Promise.reject(new Error('no connection')) } as unknown as Db;
+    const broken = { options: { host: '127.0.0.1', port: 1 } } as unknown as Db;
     expect(await withIngestLock(broken, async () => 'ran')).toBe('ran');
   });
 });
