@@ -129,7 +129,7 @@ export interface CreditDebitResult {
  * B1.3 seam (fiat-revenue-rails): keys with the lct_ prefix (trial/pro
  * api_clients rows) are handled by a quota-governed branch that runs BEFORE
  * the credit UPDATE:
- *  - active row (not expired, calls_remaining >= cost) → atomically decrement
+ *  - active row (not expired, calls_remaining >= 1 for kind='trial') → atomically decrement
  *    by 1, record a provider 'trial' payment row (0.00), return the hash-on-log
  *    label as clientKey (Decision 6 — never the raw secret);
  *  - exhausted/expired row → { ok:false, errorCode:'trial_exhausted', kind,
@@ -201,7 +201,11 @@ export async function tryCreditDebit(
               hint: `Upgrade: see ${baseUrl}/pricing or POST /v1/creem/checkout`,
             });
             const expired = r.expires_at !== null && new Date(r.expires_at).getTime() <= Date.now();
-            const active = !expired && r.calls_remaining !== null && r.calls_remaining >= costCents;
+            // Trial quota is counted in calls, not cents: one accepted request
+            // consumes exactly 1 call even when the endpoint price is 25¢.
+            // Other quota-governed kinds keep the historical cents comparison.
+            const minRemaining = r.kind === 'trial' ? 1 : costCents;
+            const active = !expired && r.calls_remaining !== null && r.calls_remaining >= minRemaining;
             if (!active) {
               await client.query('ROLLBACK');
               return expired
@@ -216,7 +220,7 @@ export async function tryCreditDebit(
                SET calls_remaining = calls_remaining - 1
                WHERE key_hash = $1 AND calls_remaining >= $2
                RETURNING id`,
-              [hashKey(clientKey), costCents],
+              [hashKey(clientKey), minRemaining],
             );
             if (updated.rows.length === 0) {
               // lost a concurrent race for the last affordable call

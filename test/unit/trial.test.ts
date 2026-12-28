@@ -12,6 +12,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildServer } from '../../src/api/server.js';
 import { hashKey } from '../../src/pay/keys.js';
+import { tryCreditDebit } from '../../src/pay/middleware.js';
 import { trialRequestSchema } from '../../src/api/routes/trial.js';
 import { classifyRateLimit } from '../../src/api/ratelimit-policy.js';
 import { makeTestDb, countRows } from './testdb.js';
@@ -270,6 +271,32 @@ describe('trial keys on plan and priced endpoints', () => {
       headers: { 'x-client-key': key },
     });
     expect(res.statusCode).toBe(200);
+    await app.close();
+    await db.end();
+  });
+
+  it('debits one call on GET /v1/renewals even when the endpoint costs 25 cents', async () => {
+    // GET /v1/renewals uses count(*) OVER(), which pg-mem cannot run, and a 500
+    // refunds the trial call. Exercise tryCreditDebit directly at the 25-cent price.
+    const db = await makeTestDb();
+    const app = await buildServer(makeTestConfig({ trialEnabled: true }), db);
+    const key = await issueTrial(app, 'renewals-trial@example.com');
+    await db.query(`UPDATE api_clients SET calls_remaining = 5 WHERE lower(email) = 'renewals-trial@example.com'`);
+
+    const ok = await tryCreditDebit(db, 'GET /v1/renewals', '0.25', key, 'https://licita.test', true);
+    expect(ok.ok).toBe(true);
+    expect(ok.provider).toBe('trial');
+    expect(Number((await clientRow(db, 'renewals-trial@example.com'))[0].calls_remaining)).toBe(4);
+
+    await db.query(`UPDATE api_clients SET calls_remaining = 1 WHERE lower(email) = 'renewals-trial@example.com'`);
+    const last = await tryCreditDebit(db, 'GET /v1/renewals', '0.25', key, 'https://licita.test', true);
+    expect(last.ok).toBe(true);
+    expect(Number((await clientRow(db, 'renewals-trial@example.com'))[0].calls_remaining)).toBe(0);
+
+    const exhausted = await tryCreditDebit(db, 'GET /v1/renewals', '0.25', key, 'https://licita.test', true);
+    expect(exhausted.ok).toBe(false);
+    expect(exhausted.errorCode).toBe('trial_exhausted');
+    expect(Number((await clientRow(db, 'renewals-trial@example.com'))[0].calls_remaining)).toBe(0);
     await app.close();
     await db.end();
   });

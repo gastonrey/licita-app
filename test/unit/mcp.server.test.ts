@@ -587,7 +587,7 @@ describe('MCP trial api_clients seam (B1.4)', () => {
 
   it('exhausted trial client_key → trial_exhausted error result, log 403, quota untouched, no debit', async () => {
     const key = generateKey();
-    await seedTrial(key, { callsRemaining: 1 }); // cost 2¢ > remaining 1 → shortfall
+    await seedTrial(key, { callsRemaining: 0 }); // trial quota is in calls: exhausted only at 0
 
     const res = (await client.callTool({
       name: 'get_tender',
@@ -603,7 +603,7 @@ describe('MCP trial api_clients seam (B1.4)', () => {
 
     await waitForLogs(1);
     const quota = await db.query(`SELECT calls_remaining FROM api_clients WHERE key_hash = $1`, [hashKey(key)]);
-    expect(quota.rows).toEqual([{ calls_remaining: 1 }]);
+    expect(quota.rows).toEqual([{ calls_remaining: 0 }]);
     const payCount = await db.query(`SELECT count(*)::int AS n FROM payments`);
     expect(payCount.rows).toEqual([{ n: 0 }]);
     const logRows = await db.query(

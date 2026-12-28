@@ -671,7 +671,7 @@ describe('paymentPreHandler trial-clients seam (B1.3)', () => {
 
     it('consecutive calls exhaust the trial quota → 403 trial_exhausted/quota_exhausted, no double-spend', async () => {
       const key = generateKey();
-      await seedTrialClient(key, { callsRemaining: 1 }); // cost 2¢ > remaining 1 → shortfall
+      await seedTrialClient(key, { callsRemaining: 0 }); // trial quota is in calls: exhausted only at 0
 
       const res = await app.inject({
         method: 'GET',
@@ -685,7 +685,7 @@ describe('paymentPreHandler trial-clients seam (B1.3)', () => {
       expect(res.json().error.hint).toContain('https://licita.test/pricing');
       // not a payment gate: quota gate → 403, never 402
       const quota = await db.query(`SELECT calls_remaining FROM api_clients WHERE key_hash = $1`, [hashKey(key)]);
-      expect(quota.rows).toEqual([{ calls_remaining: 1 }]); // unchanged
+      expect(quota.rows).toEqual([{ calls_remaining: 0 }]); // unchanged
       const rows = await db.query(`SELECT COUNT(*)::int AS n FROM payments`);
       expect(rows.rows).toEqual([{ n: 0 }]);
     });
