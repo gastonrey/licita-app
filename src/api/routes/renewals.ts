@@ -152,6 +152,7 @@ export function mapRenewalRow(r: Record<string, unknown>): Record<string, unknow
     window_end: dateStr(r.window_end),
     confidence: (r.confidence as string) ?? null,
     basis: r.basis ?? null,
+    provenance: ((r.basis as { provenance?: unknown } | null)?.provenance as Record<string, unknown> | undefined) ?? null,
     computed_at: r.computed_at ? new Date(r.computed_at as string).toISOString() : null,
     buyer:
       r.buyer_id != null

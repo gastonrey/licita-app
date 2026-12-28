@@ -6,15 +6,40 @@
 // unambiguous and agrees with the published number. Anything else stays null:
 // the reader still gets the original text.
 
+export type ClauseDocumentType = 'pcap' | 'ppt' | 'formalizacion' | 'additional' | 'general';
+
+/** Auditable provenance for a clause extracted from an official tender PDF. */
+export interface ClauseProvenance {
+  document_url: string;
+  document_type: ClauseDocumentType;
+  document_name?: string | null;
+  page: number | null;
+  /** Literal normalized excerpt from the official document (<= 240 chars). */
+  clause_quote: string;
+}
+
+/** Contract timing extracted directly from an official PCAP / formalization PDF. */
+export interface PdfTimingEvidence {
+  start_date: string | null;
+  end_date: string | null;
+  duration_months: number | null;
+  starts_from_formalization?: boolean;
+  provenance: ClauseProvenance;
+}
+
 export interface ExtensionOptions {
-  /** False only when the notice reports zero extensions and no text about them. */
-  allowed: boolean;
+  /** False when extensions are explicitly disallowed, true when allowed, null when only PDF timing was extracted. */
+  allowed: boolean | null;
   /** Maximum number of extensions, when it is one plausible number. */
   max_extensions: number | null;
   /** Longest total extension in months, when the text states it clearly. */
   extension_months: number | null;
   /** The notice's own words. */
   text: string | null;
+  /** Auditable provenance when extracted from an official PDF document. */
+  provenance?: ClauseProvenance | null;
+  /** Contract duration / start / end evidence extracted from an official PDF document. */
+  pdf_timing?: PdfTimingEvidence | null;
 }
 
 /** Above this the number is a length typed in the wrong field (12, 24, 36...). */

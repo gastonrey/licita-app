@@ -19,7 +19,8 @@
     "smoke": "tsx scripts/smoke-agent.ts",
     "test": "vitest run -c test/vitest.config.ts",
     "test:api-smoke": "vitest run -c test/vitest.smoke.config.ts",
-    "test:integration": "vitest run -c test/vitest.integration.config.ts"
+    "test:integration": "vitest run -c test/vitest.integration.config.ts",
+    "enrich:placsp-pdf": "tsx src/ingest/placsp-pdf-cli.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.30.0",

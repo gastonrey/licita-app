@@ -53,10 +53,12 @@ export const radarPreviewQuerySchema = z.object({
     .int()
     .refine((n) => n === 6 || n === 12, 'window_months must be 6 or 12')
     .default(12),
-  min_confidence: z.enum(['low', 'medium', 'high']).optional(),
+  min_confidence: z.enum(['low', 'medium', 'high']).default('medium'),
 });
 
-export type RadarPreviewQuery = z.infer<typeof radarPreviewQuerySchema>;
+export type RadarPreviewQuery = Omit<z.infer<typeof radarPreviewQuerySchema>, 'min_confidence'> & {
+  min_confidence?: 'low' | 'medium' | 'high';
+};
 export const radarPreviewValidation = validate(radarPreviewQuerySchema, 'query');
 
 /** @deprecated use renewalHorizonIso. Kept as the name the preview filter reports. */
@@ -144,10 +146,10 @@ function renewalWhere(q: RadarPreviewQuery, p: Params): string[] {
     likeClause('fs.cpv', prefixesFor(q.cpv), p),
     `(${p.push(q.buyer ?? '')} = '' OR lower(coalesce(b.name, '')) LIKE '%' || lower(${p.push(q.buyer ?? '')}) || '%')`,
     ...regionClause("coalesce(t.nuts, b.nuts, '')", q.region, p),
-    ...(q.min_confidence && q.min_confidence !== 'low'
+    ...((q.min_confidence ?? 'medium') !== 'low'
       ? [
           `CASE fs.confidence WHEN 'high' THEN 3 WHEN 'medium' THEN 2 WHEN 'low' THEN 1 ELSE 0 END >= ${p.push(
-            CONFIDENCE_RANK[q.min_confidence],
+            CONFIDENCE_RANK[q.min_confidence ?? 'medium'],
           )}`,
         ]
       : []),
@@ -306,6 +308,7 @@ function sourceUrl(code: string | null, sourceRef: string | null, stored: string
 function mapExtension(row: Record<string, unknown>, source: string | null): Record<string, unknown> | null {
   const options = row.extension_options as ExtensionOptions | null | undefined;
   if (!options) return null;
+  if (options.allowed === null && options.extension_months === null && options.text === null) return null;
   const end = dateStr(row.contract_end);
   const capped = (row.basis as { rule?: unknown } | null)?.rule === 'lcsp_48m_cap';
   const sourceRef = ((row.extension_source_ref ?? row.tender_source_ref) as string) ?? null;
@@ -315,6 +318,14 @@ function mapExtension(row: Record<string, unknown>, source: string | null): Reco
     source_ref: sourceRef,
     url: sourceUrl(source, sourceRef, ((row.extension_url ?? row.tender_url) as string) ?? null),
   };
+}
+
+function extractClauseProvenance(row: Record<string, unknown>): Record<string, unknown> | null {
+  const basis = row.basis as { provenance?: Record<string, unknown> } | null | undefined;
+  if (basis?.provenance && typeof basis.provenance === 'object') return basis.provenance;
+  const opts = row.extension_options as ExtensionOptions | null | undefined;
+  const prov = opts?.pdf_timing?.provenance ?? opts?.provenance ?? null;
+  return prov ? { ...prov } : null;
 }
 
 function mapRenewal(row: Record<string, unknown>): Record<string, unknown> {
@@ -361,6 +372,7 @@ function mapRenewal(row: Record<string, unknown>): Record<string, unknown> {
     url: sourceUrl(source, sourceRef, (row.tender_url as string) ?? null),
     basis: row.basis ?? null,
     calculation: calculationFromBasis(row.basis),
+    provenance: extractClauseProvenance(row),
   };
 }
 
@@ -415,6 +427,7 @@ export async function radarPreviewData(
       buyer: q.buyer ?? null,
       region: q.region ?? null,
       window_months: q.window_months,
+      min_confidence: q.min_confidence ?? 'medium',
       window_start: radarWindow(q.window_months).from,
       window_end: windowCutoffIso(q.window_months),
     },

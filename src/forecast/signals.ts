@@ -20,7 +20,7 @@
 // is low/medium/high — heuristic evidence, never a calibrated probability.
 
 import type { Db } from '../db/client.js';
-import type { ExtensionOptions } from '../domain/extension-options.js';
+import type { ClauseProvenance, ExtensionOptions } from '../domain/extension-options.js';
 import {
   FRAMEWORK_MAX_MONTHS,
   RENEWAL_WINDOW_DAYS,
@@ -152,12 +152,18 @@ export interface ContractSignalRow {
   tender_source_ref: string | null; // tender publication ref
 }
 
+function pdfProvenanceOf(ext: ExtensionOptions | null | undefined): ClauseProvenance | null {
+  if (!ext || typeof ext !== 'object') return null;
+  return ext.pdf_timing?.provenance ?? ext.provenance ?? null;
+}
+
 function contractBasis(
   row: ContractSignalRow,
   rule: string,
   endDate: string,
   confidenceRule: string,
 ): Record<string, unknown> {
+  const provenance = pdfProvenanceOf(row.extension_options);
   return {
     basis_version: BASIS_VERSION,
     rule,
@@ -172,6 +178,7 @@ function contractBasis(
     incumbent_company_id: row.company_id,
     source_ref: row.source_ref,
     tender_source_ref: row.tender_source_ref,
+    ...(provenance ? { provenance } : {}),
   };
 }
 
@@ -181,6 +188,16 @@ const CONFIDENCE_RULES = {
     'high: the award notice carried an explicit end date and explicit extension terms',
   explicit_start_and_duration:
     'medium: the notice published both an explicit start date and contract duration',
+  pdf_explicit_end_date:
+    'medium: official tender PDF states an explicit contract end date',
+  pdf_explicit_end_date_with_extensions:
+    'high: official tender PDF states an explicit contract end date and explicit extension terms',
+  pdf_explicit_start_and_duration:
+    'medium: official tender PDF states an explicit start date and contract duration',
+  pdf_explicit_start_and_duration_with_extensions:
+    'high: official tender PDF states an explicit start date, contract duration, and explicit extension terms',
+  pdf_verified_duration_and_extensions:
+    'medium: official tender PDF verifies formalization-anchored duration and explicit extension terms',
   derived_from_duration:
     'low: end date derived from contract duration; the notice had no explicit end date',
   lcsp_cap:
@@ -217,92 +234,52 @@ export function contractSignals(row: ContractSignalRow): SignalInsert[] {
     incumbent_company_id: row.company_id,
     contract_id: row.contract_id,
   };
+  const classifyDated = (
+    endDate: string,
+    isFramework: boolean,
+  ): { rule: string; confidence: Confidence; confidenceRule: string; effectiveEnd: string } => {
+    const explicitEnd = row.explicit_end_date !== null;
+    const hasPublishedDuration = isFramework
+      ? row.duration_months !== null && row.duration_months <= FRAMEWORK_MAX_MONTHS
+      : row.duration_months !== null;
+    const explicitStartAndDur = !explicitEnd && hasPublishedDuration && Boolean(row.explicit_start_date);
+    const fullExt = hasExplicitExtensionTerms(row.extension_options);
+    const pdfTiming = row.extension_options?.pdf_timing ?? null;
+    const effectiveDur = pdfTiming?.duration_months ?? row.duration_months;
+    if (explicitEnd) {
+      return { rule: 'explicit_end_date', confidence: fullExt ? 'high' : 'medium', confidenceRule: fullExt ? CONFIDENCE_RULES.explicit_end_date_with_extensions : CONFIDENCE_RULES.explicit_end_date, effectiveEnd: endDate };
+    }
+    if (pdfTiming?.end_date) {
+      return { rule: 'pdf_explicit_end_date', confidence: fullExt ? 'high' : 'medium', confidenceRule: fullExt ? CONFIDENCE_RULES.pdf_explicit_end_date_with_extensions : CONFIDENCE_RULES.pdf_explicit_end_date, effectiveEnd: pdfTiming.end_date };
+    }
+    if (explicitStartAndDur) {
+      return { rule: 'explicit_start_and_duration', confidence: 'medium', confidenceRule: CONFIDENCE_RULES.explicit_start_and_duration, effectiveEnd: endDate };
+    }
+    if (pdfTiming?.start_date && effectiveDur !== null) {
+      return { rule: 'pdf_explicit_start_and_duration', confidence: fullExt ? 'high' : 'medium', confidenceRule: fullExt ? CONFIDENCE_RULES.pdf_explicit_start_and_duration_with_extensions : CONFIDENCE_RULES.pdf_explicit_start_and_duration, effectiveEnd: endDate };
+    }
+    if (pdfTiming?.starts_from_formalization && effectiveDur !== null && fullExt) {
+      return { rule: 'pdf_verified_duration_and_extensions', confidence: 'medium', confidenceRule: CONFIDENCE_RULES.pdf_verified_duration_and_extensions, effectiveEnd: endDate };
+    }
+    if (hasPublishedDuration) {
+      return { rule: 'derived_from_duration', confidence: 'low', confidenceRule: CONFIDENCE_RULES.derived_from_duration, effectiveEnd: endDate };
+    }
+    return { rule: isFramework ? `lcsp_${FRAMEWORK_MAX_MONTHS}m_cap` : 'derived_from_duration', confidence: 'low', confidenceRule: isFramework ? CONFIDENCE_RULES.lcsp_cap : CONFIDENCE_RULES.derived_from_duration, effectiveEnd: endDate };
+  };
+
   if (row.framework) {
     if (row.end_date) {
-      const explicitEnd = row.explicit_end_date !== null;
-      const hasPublishedDuration =
-        row.duration_months !== null && row.duration_months <= FRAMEWORK_MAX_MONTHS;
-      const explicitStartAndDur = !explicitEnd && hasPublishedDuration && Boolean(row.explicit_start_date);
-      let rule: string;
-      let confidence: Confidence;
-      let confidenceRule: string;
-      if (explicitEnd) {
-        const fullExt = hasExplicitExtensionTerms(row.extension_options);
-        rule = 'explicit_end_date';
-        confidence = fullExt ? 'high' : 'medium';
-        confidenceRule = fullExt
-          ? CONFIDENCE_RULES.explicit_end_date_with_extensions
-          : CONFIDENCE_RULES.explicit_end_date;
-      } else if (explicitStartAndDur) {
-        rule = 'explicit_start_and_duration';
-        confidence = 'medium';
-        confidenceRule = CONFIDENCE_RULES.explicit_start_and_duration;
-      } else if (hasPublishedDuration) {
-        rule = 'derived_from_duration';
-        confidence = 'low';
-        confidenceRule = CONFIDENCE_RULES.derived_from_duration;
-      } else {
-        rule = `lcsp_${FRAMEWORK_MAX_MONTHS}m_cap`;
-        confidence = 'low';
-        confidenceRule = CONFIDENCE_RULES.lcsp_cap;
-      }
-      out.push({
-        ...base,
-        signal_type: 'framework_expiry',
-        window_start: addDaysIso(row.end_date, -RENEWAL_WINDOW_DAYS),
-        window_end: addDaysIso(row.end_date, RENEWAL_WINDOW_DAYS),
-        confidence,
-        basis: contractBasis(row, rule, row.end_date, confidenceRule),
-      });
+      const { rule, confidence, confidenceRule, effectiveEnd } = classifyDated(row.end_date, true);
+      out.push({ ...base, signal_type: 'framework_expiry', window_start: addDaysIso(effectiveEnd, -RENEWAL_WINDOW_DAYS), window_end: addDaysIso(effectiveEnd, RENEWAL_WINDOW_DAYS), confidence, basis: contractBasis(row, rule, effectiveEnd, confidenceRule) });
     } else if (row.award_date) {
       const end = addMonthsIso(row.award_date, FRAMEWORK_MAX_MONTHS);
-      out.push({
-        ...base,
-        signal_type: 'framework_expiry',
-        window_start: addDaysIso(end, -RENEWAL_WINDOW_DAYS),
-        window_end: addDaysIso(end, RENEWAL_WINDOW_DAYS),
-        confidence: 'low',
-        basis: contractBasis(
-          row,
-          `lcsp_${FRAMEWORK_MAX_MONTHS}m_cap`,
-          end,
-          CONFIDENCE_RULES.lcsp_cap,
-        ),
-      });
+      out.push({ ...base, signal_type: 'framework_expiry', window_start: addDaysIso(end, -RENEWAL_WINDOW_DAYS), window_end: addDaysIso(end, RENEWAL_WINDOW_DAYS), confidence: 'low', basis: contractBasis(row, `lcsp_${FRAMEWORK_MAX_MONTHS}m_cap`, end, CONFIDENCE_RULES.lcsp_cap) });
     }
     return out;
   }
   if (row.end_date) {
-    const explicitEnd = row.explicit_end_date !== null;
-    const explicitStartAndDur =
-      !explicitEnd && Boolean(row.explicit_start_date) && row.duration_months !== null;
-    let rule: string;
-    let confidence: Confidence;
-    let confidenceRule: string;
-    if (explicitEnd) {
-      const fullExt = hasExplicitExtensionTerms(row.extension_options);
-      rule = 'explicit_end_date';
-      confidence = fullExt ? 'high' : 'medium';
-      confidenceRule = fullExt
-        ? CONFIDENCE_RULES.explicit_end_date_with_extensions
-        : CONFIDENCE_RULES.explicit_end_date;
-    } else if (explicitStartAndDur) {
-      rule = 'explicit_start_and_duration';
-      confidence = 'medium';
-      confidenceRule = CONFIDENCE_RULES.explicit_start_and_duration;
-    } else {
-      rule = 'derived_from_duration';
-      confidence = 'low';
-      confidenceRule = CONFIDENCE_RULES.derived_from_duration;
-    }
-    out.push({
-      ...base,
-      signal_type: 'duration_expiry',
-      window_start: addDaysIso(row.end_date, -RENEWAL_WINDOW_DAYS),
-      window_end: addDaysIso(row.end_date, RENEWAL_WINDOW_DAYS),
-      confidence,
-      basis: contractBasis(row, rule, row.end_date, confidenceRule),
-    });
+    const { rule, confidence, confidenceRule, effectiveEnd } = classifyDated(row.end_date, false);
+    out.push({ ...base, signal_type: 'duration_expiry', window_start: addDaysIso(effectiveEnd, -RENEWAL_WINDOW_DAYS), window_end: addDaysIso(effectiveEnd, RENEWAL_WINDOW_DAYS), confidence, basis: contractBasis(row, rule, effectiveEnd, confidenceRule) });
   }
   return out;
 }

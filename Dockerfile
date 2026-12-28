@@ -8,6 +8,7 @@ COPY scripts ./scripts
 RUN npx tsc -p tsconfig.json
 
 FROM node:20-alpine AS runtime
+RUN apk add --no-cache poppler-utils
 WORKDIR /app
 ENV NODE_ENV=production
 COPY package.json package-lock.json ./

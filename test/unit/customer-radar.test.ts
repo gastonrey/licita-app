@@ -69,7 +69,7 @@ async function dbWithLeads(now = new Date('2026-10-25T12:00:00Z')) {
   await db.query(
     `INSERT INTO forecast_signals (id, buyer_id, cpv, incumbent_company_id, contract_id, signal_type, window_start, window_end, confidence, basis) VALUES
       (1, 1, '72000000', 1, 1, 'duration_expiry', $1, $2, 'medium', '{"rule":"explicit_end_date"}'::jsonb),
-      (2, 2, '48000000', NULL, 2, 'duration_expiry', $3, $4, 'low', '{"rule":"explicit_end_date"}'::jsonb),
+      (2, 2, '48000000', NULL, 2, 'duration_expiry', $3, $4, 'medium', '{"rule":"explicit_end_date"}'::jsonb),
       (3, 2, '45000000', NULL, NULL, 'duration_expiry', $1, $2, 'low', '{"rule":"explicit_end_date"}'::jsonb)`,
     [isoInDays(30), isoInDays(120), isoInDays(40), isoInDays(130)],
   );

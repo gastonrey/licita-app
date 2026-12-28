@@ -91,7 +91,7 @@ describe('extensions on the radar (PostgreSQL)', () => {
     const { rows } = await pg.db.query(`SELECT id FROM sources WHERE code = 'ted'`);
     for (const n of notices) await persistNotice(pg.db, Number(rows[0].id), n);
     await recomputeSignals(pg.db);
-    const data = await radarPreviewData(pg.db, { window_months: 12 });
+    const data = await radarPreviewData(pg.db, { window_months: 12, min_confidence: 'low' });
     const list = (data.renewals as { rows: Array<{ contract: Record<string, unknown> }> }).rows;
     expect(list).toHaveLength(1);
     return list[0].contract;

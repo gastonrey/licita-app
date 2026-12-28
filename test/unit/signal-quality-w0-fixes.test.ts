@@ -267,7 +267,10 @@ describe('W0 Fix 4 — National feed duration and date parsing', () => {
 
 describe('W0 Fix 5 — Radar min_confidence filter', () => {
   it('validates min_confidence and adds SQL filter for medium/high', () => {
-    const qLow = radarPreviewQuerySchema.parse({});
+    const qDefault = radarPreviewQuerySchema.parse({});
+    expect(qDefault.min_confidence).toBe('medium');
+    expect(buildRenewalCountQuery(qDefault).text).toContain('CASE fs.confidence');
+    const qLow = radarPreviewQuerySchema.parse({ min_confidence: 'low' });
     expect(buildRenewalCountQuery(qLow).text).not.toContain('CASE fs.confidence');
 
     const qMed = radarPreviewQuerySchema.parse({ min_confidence: 'medium' });
