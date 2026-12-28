@@ -45,8 +45,8 @@ export function parseNlTenderNed(record: Record<string, unknown>): NationalNotic
     currency: null,
     procedureType: codeOf(record.procedureCode),
     durationMonths: null,
-    startDate: null,
-    endDate: null,
+    startDate: isoDate(record.aanvangOpdrachtDatum),
+    endDate: isoDate(record.voltooiingOpdrachtDatum),
     awards: [],
     raw: record,
   };

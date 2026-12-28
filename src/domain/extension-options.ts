@@ -81,30 +81,155 @@ function lotTexts(value: unknown): string[] {
   return key ? [...new Set(list(map[key]))] : [];
 }
 
+const EXTENSION_KEYWORD =
+  /\b(prorrog\w*|renew\w*|exten\w*|prolong\w*|verlanger\w*|forlang\w*|opsjon\w*|optie\w*|verleng\w*|przedluz\w*|proroga\w*|reconduction\w*)\b/;
+
+const NEGATED_EXTENSION =
+  /\b(no (?:se (?:contempla|preve|admite|permite|podra)|habra|hay|cabe|es)(?:\s+\w+){0,2}\s+prorrog\w*|sin (?:posibilidad de )?prorrog\w*|no (?:renewal|extension)s?\b|not (?:renewable|extendable)\b|aucune (?:prolongation|reconduction)\b|keine verlangerung\b)/;
+
+function truncateText(text: string): string | null {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  return trimmed.length > TEXT_LIMIT ? `${trimmed.slice(0, TEXT_LIMIT - 1).trimEnd()}…` : trimmed;
+}
+
+export function hasExtensionKeyword(text: string): boolean {
+  const body = plain(text);
+  return EXTENSION_KEYWORD.test(body) && !NEGATED_EXTENSION.test(body);
+}
+
+function inferMaxExtensionsFromText(text: string): number | null {
+  const body = plain(text).split(/\b(?:siempre que|preaviso|antelacion|previo aviso)\b/)[0];
+  const matches = [
+    ...body.matchAll(/(\d+) (?:posibles? |eventuales? |unicas? |sucesiv[ao]s? )?(?:prorrogas?|renovaciones?|renewals?|extensions?)/g),
+    ...body.matchAll(/en (\d+) ocasiones/g),
+  ].map((m) => Number(m[1]));
+  const distinct = [...new Set(matches)].filter((n) => Number.isInteger(n) && n > 0 && n <= MAX_PLAUSIBLE_EXTENSIONS);
+  return distinct.length === 1 ? distinct[0] : null;
+}
+
+function inferMonthsFromFreeText(text: string, max: number | null): number | null {
+  if (max !== null) {
+    const es = extensionMonths(text, max);
+    if (es !== null) return es;
+  }
+  const body = plain(text).split(/\b(?:siempre que|preaviso|antelacion|previo aviso)\b/)[0];
+  if (AMBIGUOUS.test(body)) return null;
+  const singleEs = [...body.matchAll(/prorrogar(?:se)? (?:por |hasta )?(?:un periodo maximo de )?(\d+) (mes|ano)(?:es|s)?\b/g)];
+  if (singleEs.length === 1) {
+    const m = Number(singleEs[0][1]) * (singleEs[0][2] === 'mes' ? 1 : 12);
+    return m > 0 && m <= MAX_EXTENSION_MONTHS ? m : null;
+  }
+  const singleEn = [...body.matchAll(/(?:renewal|extension) (?:length |period )?(?:is |of |up to )?(\d+) (month|year)s?\b/g)];
+  if (singleEn.length === 1) {
+    const m = Number(singleEn[0][1]) * (singleEn[0][2] === 'month' ? 1 : 12);
+    const total = max !== null && max > 1 ? m * max : m;
+    return total > 0 && total <= MAX_EXTENSION_MONTHS ? total : null;
+  }
+  return null;
+}
+
+/**
+ * Parse extension options from free-text sources such as TED option-description-lot
+ * or PLACSP CODICE cac:ContractExtension.
+ */
+export function parseFreeTextExtensionOptions(
+  rawTexts: string[],
+  opts: { maxExtensions?: number | null; extensionMonths?: number | null; requireKeyword?: boolean } = {},
+): ExtensionOptions | null {
+  const uniqueTexts = [...new Set(rawTexts.map((t) => t.trim()).filter(Boolean))];
+  const explicitMax =
+    typeof opts.maxExtensions === 'number' && Number.isInteger(opts.maxExtensions) && opts.maxExtensions >= 0
+      ? opts.maxExtensions
+      : null;
+  const explicitMonths =
+    typeof opts.extensionMonths === 'number' &&
+    Number.isFinite(opts.extensionMonths) &&
+    opts.extensionMonths > 0 &&
+    opts.extensionMonths <= MAX_EXTENSION_MONTHS
+      ? opts.extensionMonths
+      : null;
+
+  if (uniqueTexts.length === 0 && explicitMax === null && explicitMonths === null) return null;
+
+  const negated = uniqueTexts.length > 0 && uniqueTexts.every((t) => NEGATED_EXTENSION.test(plain(t)));
+  if (negated || (explicitMax === 0 && uniqueTexts.every((t) => !hasExtensionKeyword(t)))) {
+    return {
+      allowed: false,
+      max_extensions: 0,
+      extension_months: null,
+      text: truncateText(uniqueTexts.join(' / ')),
+    };
+  }
+
+  const relevant = opts.requireKeyword ? uniqueTexts.filter(hasExtensionKeyword) : uniqueTexts;
+  if (relevant.length === 0 && explicitMax === null && explicitMonths === null) return null;
+
+  const plausibleMax =
+    explicitMax !== null && explicitMax > 0 && explicitMax <= MAX_PLAUSIBLE_EXTENSIONS
+      ? explicitMax
+      : (() => {
+          const inferred = relevant.map(inferMaxExtensionsFromText).filter((n): n is number => n !== null);
+          return inferred.length > 0 && inferred.every((n) => n === inferred[0]) ? inferred[0] : null;
+        })();
+
+  const months =
+    explicitMonths ??
+    (() => {
+      const inferred = relevant.map((t) => inferMonthsFromFreeText(t, plausibleMax)).filter((n): n is number => n !== null);
+      return inferred.length > 0 && inferred.every((n) => n === inferred[0]) ? inferred[0] : null;
+    })();
+
+  return {
+    allowed: true,
+    max_extensions: plausibleMax,
+    extension_months: months,
+    text: truncateText(relevant.join(' / ')),
+  };
+}
+
 /**
  * Null means the notice does not say, or says something this contract cannot be
  * tied to: lots that differ on whether they can be extended, or zero extensions
  * next to a text that describes one.
+ *
+ * When option-description-lot is provided and carries renewal/extension language,
+ * it is used as a fallback if renewal-maximum-lot / renewal-description-lot are
+ * absent or silent.
  */
-export function parseExtensionOptions(maximum: unknown, description: unknown): ExtensionOptions | null {
+export function parseExtensionOptions(
+  maximum: unknown,
+  description: unknown,
+  optionDescription?: unknown,
+): ExtensionOptions | null {
   const reported = (Array.isArray(maximum) ? maximum : [maximum])
     .filter((v) => (typeof v === 'string' && v.trim() !== '') || typeof v === 'number')
     .map(Number);
-  if (reported.length === 0 || reported.some((n) => !Number.isInteger(n) || n < 0)) return null;
+  const optionTexts = lotTexts(optionDescription);
+
+  if (reported.length === 0) {
+    const descTexts = lotTexts(description);
+    return parseFreeTextExtensionOptions([...descTexts, ...optionTexts], { requireKeyword: true });
+  }
+  if (reported.some((n) => !Number.isInteger(n) || n < 0)) return null;
   const texts = lotTexts(description);
   if (reported.every((n) => n === 0)) {
-    return texts.length > 0 ? null : { allowed: false, max_extensions: 0, extension_months: null, text: null };
+    if (texts.length > 0) return null;
+    const fromOption = parseFreeTextExtensionOptions(optionTexts, { requireKeyword: true });
+    if (fromOption) return fromOption;
+    return { allowed: false, max_extensions: 0, extension_months: null, text: null };
   }
   if (reported.includes(0)) return null;
 
   const [first] = reported;
   const max = reported.every((n) => n === first) && first <= MAX_PLAUSIBLE_EXTENSIONS ? first : null;
-  const lengths = max === null ? [] : texts.map((text) => extensionMonths(text, max));
-  const joined = texts.join(' / ');
+  const effectiveTexts = texts.length > 0 ? texts : optionTexts.filter(hasExtensionKeyword);
+  const lengths = max === null ? [] : effectiveTexts.map((text) => extensionMonths(text, max));
+  const joined = effectiveTexts.join(' / ');
   return {
     allowed: true,
     max_extensions: max,
     extension_months: lengths.length > 0 && lengths.every((n) => n === lengths[0]) ? lengths[0] : null,
-    text: joined === '' ? null : joined.length > TEXT_LIMIT ? `${joined.slice(0, TEXT_LIMIT - 1).trimEnd()}…` : joined,
+    text: truncateText(joined),
   };
 }

@@ -1,4 +1,5 @@
 import type { NationalAward, NationalNotice } from './types.js';
+import { monthsFromDuration } from '../normalize.js';
 import { amount, countryIso2, cpvInProductScope, isoDate, text, uniqueCpvs } from './scope.js';
 
 function parties(value: unknown): Array<Record<string, unknown>> {
@@ -57,7 +58,7 @@ export function parsePtBase(record: Record<string, unknown>): NationalNotice | n
     estimatedValue: amount(record.precoBaseProcedimento) ?? amount(record.precoEstimadoProc),
     currency: 'EUR',
     procedureType: text(record.tipoprocedimento),
-    durationMonths: null,
+    durationMonths: monthsFromDuration(record.prazoExecucao, 'DAY'),
     startDate: awardDate,
     endDate: isoDate(record.dataFechoContrato),
     awards,

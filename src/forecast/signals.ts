@@ -20,6 +20,7 @@
 // is low/medium/high — heuristic evidence, never a calibrated probability.
 
 import type { Db } from '../db/client.js';
+import type { ExtensionOptions } from '../domain/extension-options.js';
 import {
   FRAMEWORK_MAX_MONTHS,
   RENEWAL_WINDOW_DAYS,
@@ -143,8 +144,10 @@ export interface ContractSignalRow {
   end_date: string | null; // derived end on contracts
   award_date: string | null;
   explicit_end_date: string | null; // awards.end_date (from the notice)
+  explicit_start_date?: string | null; // explicit start date published in notice
   start_date: string | null; // contracts.start_date
   duration_months: number | null; // contracts.duration_months
+  extension_options?: ExtensionOptions | null; // tenders.extension_options
   source_ref: string; // award notice ref
   tender_source_ref: string | null; // tender publication ref
 }
@@ -174,12 +177,37 @@ function contractBasis(
 
 const CONFIDENCE_RULES = {
   explicit_end_date: 'medium: the award notice carried an explicit end date',
+  explicit_end_date_with_extensions:
+    'high: the award notice carried an explicit end date and explicit extension terms',
+  explicit_start_and_duration:
+    'medium: the notice published both an explicit start date and contract duration',
   derived_from_duration:
     'low: end date derived from contract duration; the notice had no explicit end date',
   lcsp_cap:
     `low: LCSP ${FRAMEWORK_MAX_MONTHS}-month framework cap from award date; ` +
     'the notice had no explicit end date',
 } as const;
+
+function hasExplicitExtensionTerms(ext: ExtensionOptions | null | undefined): boolean {
+  if (!ext || typeof ext !== 'object') return false;
+  return ext.allowed === false || (typeof ext.extension_months === 'number' && ext.extension_months > 0);
+}
+
+export function extractRawStartDate(rawStart: unknown): string | null {
+  if (rawStart === null || rawStart === undefined) return null;
+  if (typeof rawStart === 'string') return isoDate(rawStart);
+  if (Array.isArray(rawStart)) {
+    for (const item of rawStart) {
+      const d = extractRawStartDate(item);
+      if (d) return d;
+    }
+    return null;
+  }
+  if (typeof rawStart === 'object' && '#text' in (rawStart as Record<string, unknown>)) {
+    return isoDate((rawStart as Record<string, unknown>)['#text']);
+  }
+  return null;
+}
 
 export function contractSignals(row: ContractSignalRow): SignalInsert[] {
   const out: SignalInsert[] = [];
@@ -191,19 +219,40 @@ export function contractSignals(row: ContractSignalRow): SignalInsert[] {
   };
   if (row.framework) {
     if (row.end_date) {
-      const explicit = row.explicit_end_date !== null;
+      const explicitEnd = row.explicit_end_date !== null;
+      const hasPublishedDuration =
+        row.duration_months !== null && row.duration_months <= FRAMEWORK_MAX_MONTHS;
+      const explicitStartAndDur = !explicitEnd && hasPublishedDuration && Boolean(row.explicit_start_date);
+      let rule: string;
+      let confidence: Confidence;
+      let confidenceRule: string;
+      if (explicitEnd) {
+        const fullExt = hasExplicitExtensionTerms(row.extension_options);
+        rule = 'explicit_end_date';
+        confidence = fullExt ? 'high' : 'medium';
+        confidenceRule = fullExt
+          ? CONFIDENCE_RULES.explicit_end_date_with_extensions
+          : CONFIDENCE_RULES.explicit_end_date;
+      } else if (explicitStartAndDur) {
+        rule = 'explicit_start_and_duration';
+        confidence = 'medium';
+        confidenceRule = CONFIDENCE_RULES.explicit_start_and_duration;
+      } else if (hasPublishedDuration) {
+        rule = 'derived_from_duration';
+        confidence = 'low';
+        confidenceRule = CONFIDENCE_RULES.derived_from_duration;
+      } else {
+        rule = `lcsp_${FRAMEWORK_MAX_MONTHS}m_cap`;
+        confidence = 'low';
+        confidenceRule = CONFIDENCE_RULES.lcsp_cap;
+      }
       out.push({
         ...base,
         signal_type: 'framework_expiry',
         window_start: addDaysIso(row.end_date, -RENEWAL_WINDOW_DAYS),
         window_end: addDaysIso(row.end_date, RENEWAL_WINDOW_DAYS),
-        confidence: explicit ? 'medium' : 'low',
-        basis: contractBasis(
-          row,
-          explicit ? 'explicit_end_date' : `lcsp_${FRAMEWORK_MAX_MONTHS}m_cap`,
-          row.end_date,
-          explicit ? CONFIDENCE_RULES.explicit_end_date : CONFIDENCE_RULES.lcsp_cap,
-        ),
+        confidence,
+        basis: contractBasis(row, rule, row.end_date, confidenceRule),
       });
     } else if (row.award_date) {
       const end = addMonthsIso(row.award_date, FRAMEWORK_MAX_MONTHS);
@@ -224,19 +273,35 @@ export function contractSignals(row: ContractSignalRow): SignalInsert[] {
     return out;
   }
   if (row.end_date) {
-    const explicit = row.explicit_end_date !== null;
+    const explicitEnd = row.explicit_end_date !== null;
+    const explicitStartAndDur =
+      !explicitEnd && Boolean(row.explicit_start_date) && row.duration_months !== null;
+    let rule: string;
+    let confidence: Confidence;
+    let confidenceRule: string;
+    if (explicitEnd) {
+      const fullExt = hasExplicitExtensionTerms(row.extension_options);
+      rule = 'explicit_end_date';
+      confidence = fullExt ? 'high' : 'medium';
+      confidenceRule = fullExt
+        ? CONFIDENCE_RULES.explicit_end_date_with_extensions
+        : CONFIDENCE_RULES.explicit_end_date;
+    } else if (explicitStartAndDur) {
+      rule = 'explicit_start_and_duration';
+      confidence = 'medium';
+      confidenceRule = CONFIDENCE_RULES.explicit_start_and_duration;
+    } else {
+      rule = 'derived_from_duration';
+      confidence = 'low';
+      confidenceRule = CONFIDENCE_RULES.derived_from_duration;
+    }
     out.push({
       ...base,
       signal_type: 'duration_expiry',
       window_start: addDaysIso(row.end_date, -RENEWAL_WINDOW_DAYS),
       window_end: addDaysIso(row.end_date, RENEWAL_WINDOW_DAYS),
-      confidence: explicit ? 'medium' : 'low',
-      basis: contractBasis(
-        row,
-        explicit ? 'explicit_end_date' : 'derived_from_duration',
-        row.end_date,
-        explicit ? CONFIDENCE_RULES.explicit_end_date : CONFIDENCE_RULES.derived_from_duration,
-      ),
+      confidence,
+      basis: contractBasis(row, rule, row.end_date, confidenceRule),
     });
   }
   return out;
@@ -378,10 +443,17 @@ export async function recomputeSignals(db: Db): Promise<RecomputeResult> {
           `SELECT c.id AS contract_id, c.buyer_id, c.company_id, c.cpv, c.framework,
                   c.end_date, c.start_date, c.duration_months,
                   a.award_date, a.end_date AS explicit_end_date, a.source_ref,
-                  t.source_ref AS tender_source_ref
+                  t.source_ref AS tender_source_ref, t.extension_options,
+                  CASE
+                    WHEN s.code = 'ted' THEN t.raw->'contract-duration-start-date-lot'
+                    WHEN s.code = 'placsp' THEN t.raw->'entry'->'cac-place-ext:ContractFolderStatus'->'cac:ProcurementProject'->'cac:PlannedPeriod'->'cbc:StartDate'
+                    WHEN s.code = 'nl' THEN t.raw->'aanvangOpdrachtDatum'
+                    ELSE NULL
+                  END AS raw_start_date
            FROM contracts c
            JOIN awards a ON a.id = c.award_id
            JOIN tenders t ON t.id = a.tender_id
+           LEFT JOIN sources s ON s.id = t.source_id
            WHERE c.dup_of IS NULL`,
         )
       ).rows as Array<Record<string, unknown>>
@@ -394,11 +466,13 @@ export async function recomputeSignals(db: Db): Promise<RecomputeResult> {
       end_date: toIsoDate(r.end_date),
       award_date: toIsoDate(r.award_date),
       explicit_end_date: toIsoDate(r.explicit_end_date),
+      explicit_start_date: extractRawStartDate(r.raw_start_date),
       start_date: toIsoDate(r.start_date),
       duration_months:
         r.duration_months === null || r.duration_months === undefined
           ? null
           : Number(r.duration_months),
+      extension_options: (r.extension_options as ExtensionOptions | null) ?? null,
       source_ref: String(r.source_ref),
       tender_source_ref: (r.tender_source_ref as string | null) ?? null,
     })) as ContractSignalRow[];

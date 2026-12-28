@@ -49,6 +49,14 @@ export interface TedNotice {
   'received-submissions-type-val'?: Array<number | string>;
   'framework-agreement-lot'?: Array<boolean | string>;
   'duration-period-value-lot'?: Array<number | string>;
+  'duration-period-unit-lot'?: string[];
+  'contract-duration-start-date-lot'?: string[];
+  'contract-duration-end-date-lot'?: string[];
+  'identifier-lot'?: string[] | string;
+  'result-lot-identifier'?: string[] | string;
+  'renewal-maximum-lot'?: Array<number | string> | number | string;
+  'renewal-description-lot'?: unknown;
+  'option-description-lot'?: unknown;
   'dispatch-date'?: string[];
   'deadline'?: string[];
   'deadline-receipt-tender-date-lot'?: string[];

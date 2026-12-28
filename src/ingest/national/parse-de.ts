@@ -1,3 +1,4 @@
+import { monthsFromDuration } from '../normalize.js';
 import type { NationalAward, NationalNotice } from './types.js';
 import {
   amount,
@@ -102,7 +103,7 @@ export function parseDeExport(tables: ExportTables): NationalNotice[] {
       estimatedValue: amount(purpose?.estimatedValue),
       currency: text(purpose?.estimatedValueCurrency) ?? currency,
       procedureType: text(procedure?.procedureType),
-      durationMonths: null,
+      durationMonths: monthsFromDuration(duration?.durationPeriod, duration?.durationPeriodUnit),
       startDate: isoDate(duration?.durationStartDate),
       endDate: isoDate(duration?.durationEndDate),
       awards: keptAwards,

@@ -24,6 +24,7 @@
 //   We stay polite with >= 500ms between requests (see placsp.ts).
 
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
+import { parseFreeTextExtensionOptions, type ExtensionOptions } from '../domain/extension-options.js';
 import {
   isoDate,
   moneyAmount,
@@ -208,6 +209,7 @@ export interface PlacspNormalizedDoc {
   startDate: string | null;
   endDate: string | null;
   url: string | null;
+  extensionOptions: ExtensionOptions | null;
   awards: PlacspAwardRow[];
   raw: unknown;
 }
@@ -268,6 +270,27 @@ function cpvCodes(scope: unknown): string[] {
  * fabricates. Awards are emitted only for TenderResults whose ResultCode is
  * an awarded/formalized code (see AWARDED_RESULT_CODES).
  */
+function parsePlacspExtension(extNode: unknown): ExtensionOptions | null {
+  if (!extNode || typeof extNode !== 'object') return null;
+  const maxNum = num(txt(child(extNode, 'cbc:MaximumNumberNumeric')));
+  const period = child(extNode, 'cac:OptionValidityPeriod');
+  const renewal = child(extNode, 'cac:Renewal');
+  const renewalPeriod = child(renewal, 'cac:Period');
+  const texts = [
+    txt(child(extNode, 'cbc:OptionsDescription')),
+    txt(child(period, 'cbc:Description')),
+    txt(child(renewalPeriod, 'cbc:Description')),
+  ].filter((t): t is string => t !== null);
+  const explicitMonths =
+    durationMonths(child(period, 'cbc:DurationMeasure')) ??
+    durationMonths(child(renewalPeriod, 'cbc:DurationMeasure'));
+  return parseFreeTextExtensionOptions(texts, {
+    maxExtensions: maxNum !== null && Number.isInteger(maxNum) ? maxNum : null,
+    extensionMonths: explicitMonths,
+    requireKeyword: false,
+  });
+}
+
 export function parsePlacspEntry(entry: PlacspFeedEntry): PlacspNormalizedDoc | null {
   const s = entry.statusNode;
   const folderId = txt(child(s, 'cbc:ContractFolderID'));
@@ -376,6 +399,9 @@ export function parsePlacspEntry(entry: PlacspFeedEntry): PlacspNormalizedDoc | 
     startDate: isoDate(txt(child(planned, 'cbc:StartDate'))),
     endDate: isoDate(txt(child(planned, 'cbc:EndDate'))),
     url: entry.url,
+    extensionOptions: parsePlacspExtension(
+      child(project, 'cac:ContractExtension') ?? child(child(s, 'cac:TenderingTerms'), 'cac:ContractExtension'),
+    ),
     awards,
     raw: { feed: entry.feed, entry_id: entry.entryId, updated: entry.updated, entry: entry.raw },
   };

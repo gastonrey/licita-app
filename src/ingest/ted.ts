@@ -50,6 +50,9 @@ export const TED_FIELDS = [
   'procedure-identifier',
   'renewal-maximum-lot',
   'renewal-description-lot',
+  'option-description-lot',
+  'identifier-lot',
+  'result-lot-identifier',
 ] as const;
 
 export interface TedHarvestOptions {

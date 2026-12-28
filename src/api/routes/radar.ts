@@ -53,6 +53,7 @@ export const radarPreviewQuerySchema = z.object({
     .int()
     .refine((n) => n === 6 || n === 12, 'window_months must be 6 or 12')
     .default(12),
+  min_confidence: z.enum(['low', 'medium', 'high']).optional(),
 });
 
 export type RadarPreviewQuery = z.infer<typeof radarPreviewQuerySchema>;
@@ -125,6 +126,12 @@ JOIN awards a ON a.id = ct.award_id
 JOIN tenders t ON t.id = a.tender_id
 LEFT JOIN buyers b ON b.id = fs.buyer_id`;
 
+const CONFIDENCE_RANK: Record<'low' | 'medium' | 'high', number> = {
+  low: 1,
+  medium: 2,
+  high: 3,
+};
+
 function renewalWhere(q: RadarPreviewQuery, p: Params): string[] {
   const { from, to } = radarWindow(q.window_months);
   return [
@@ -137,6 +144,13 @@ function renewalWhere(q: RadarPreviewQuery, p: Params): string[] {
     likeClause('fs.cpv', prefixesFor(q.cpv), p),
     `(${p.push(q.buyer ?? '')} = '' OR lower(coalesce(b.name, '')) LIKE '%' || lower(${p.push(q.buyer ?? '')}) || '%')`,
     ...regionClause("coalesce(t.nuts, b.nuts, '')", q.region, p),
+    ...(q.min_confidence && q.min_confidence !== 'low'
+      ? [
+          `CASE fs.confidence WHEN 'high' THEN 3 WHEN 'medium' THEN 2 WHEN 'low' THEN 1 ELSE 0 END >= ${p.push(
+            CONFIDENCE_RANK[q.min_confidence],
+          )}`,
+        ]
+      : []),
   ];
 }
 

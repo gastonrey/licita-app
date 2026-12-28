@@ -126,6 +126,7 @@ export async function persistPlacspDoc(
         deadline: doc.deadline,
         estimatedValue: doc.estimatedValue,
         currency: doc.budgetCurrency,
+        extensionOptions: doc.extensionOptions,
       }),
     );
     const tenderId = tenderRows[0].id as number;

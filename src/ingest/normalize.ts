@@ -255,6 +255,42 @@ export function parseTedNotice(notice: TedNotice): NormalizedAwardRow[] {
     return typeof c === 'string' ? c : null;
   })();
 
+  const lotIds = asArray(notice['identifier-lot']).filter((v): v is string => typeof v === 'string');
+  const resultLotIds = asArray(notice['result-lot-identifier']).filter((v): v is string => typeof v === 'string');
+  const fwLots = asArray(notice['framework-agreement-lot']);
+  const durVals = asArray(notice['duration-period-value-lot']);
+  const durUnits = asArray(notice['duration-period-unit-lot']);
+  const startDates = asArray(notice['contract-duration-start-date-lot']);
+  const endDates = asArray(notice['contract-duration-end-date-lot']);
+
+  const lotIndexFor = (winnerIdx: number, winnerCount: number, arrLen: number): number => {
+    if (arrLen <= 0) return -1;
+    if (arrLen === 1) return 0;
+    if (resultLotIds.length === winnerCount && lotIds.length === arrLen) {
+      const mapped = lotIds.indexOf(resultLotIds[winnerIdx]);
+      if (mapped >= 0) return mapped;
+    }
+    if (arrLen === winnerCount) return winnerIdx;
+    return 0;
+  };
+
+  const lotFieldsFor = (winnerIdx: number, winnerCount: number) => {
+    const fwIdx = lotIndexFor(winnerIdx, winnerCount, fwLots.length);
+    const durIdx = lotIndexFor(winnerIdx, winnerCount, durVals.length);
+    const unitIdx = lotIndexFor(winnerIdx, winnerCount, durUnits.length);
+    const startIdx = lotIndexFor(winnerIdx, winnerCount, startDates.length);
+    const endIdx = lotIndexFor(winnerIdx, winnerCount, endDates.length);
+    return {
+      framework: fwIdx >= 0 ? isFrameworkFlag(fwLots[fwIdx]) : isFrameworkFlag(notice['framework-agreement-lot']),
+      durationMonths: monthsFromDuration(
+        durIdx >= 0 ? durVals[durIdx] : undefined,
+        unitIdx >= 0 ? durUnits[unitIdx] : undefined,
+      ),
+      startDate: startIdx >= 0 ? isoDate(startDates[startIdx]) : null,
+      endDate: endIdx >= 0 ? isoDate(endDates[endIdx]) : null,
+    };
+  };
+
   const base = {
     sourceRef,
     noticeType: ((): string | null => {
@@ -268,13 +304,7 @@ export function parseTedNotice(notice: TedNotice): NormalizedAwardRow[] {
     description: firstLangValue(notice['description-lot']),
     cpvs,
     awardDate,
-    framework: isFrameworkFlag(notice['framework-agreement-lot']),
-    durationMonths: monthsFromDuration(
-      asArray(notice['duration-period-value-lot'])[0],
-      asArray(notice['duration-period-unit-lot'])[0],
-    ),
-    startDate: isoDate(asArray(notice['contract-duration-start-date-lot'])[0]),
-    endDate: isoDate(asArray(notice['contract-duration-end-date-lot'])[0]),
+    ...lotFieldsFor(0, Math.max(winners.length, 1)),
     deadline: parseTedDeadline(
       asArray(notice['deadline-receipt-tender-date-lot'])[0],
       asArray(notice['deadline-receipt-tender-time-lot'])[0],
@@ -288,6 +318,7 @@ export function parseTedNotice(notice: TedNotice): NormalizedAwardRow[] {
       ? [{ ...base, winner: null, winnerNif: null, value, currency, biddersCount }]
       : winners.map((winner, i) => ({
           ...base,
+          ...lotFieldsFor(i, winners.length),
           winner,
           winnerNif: winners.length === 1 ? winnerNif : null,
           // Notice-level totals are only attributable with a single winner.
@@ -707,7 +738,7 @@ export async function persistNotice(
         estimatedValue: isContractNotice ? first.value : null,
         currency: isContractNotice ? first.currency : null,
         procedureRef: firstLangValue(notice['procedure-identifier']),
-        extensionOptions: parseExtensionOptions(notice['renewal-maximum-lot'], notice['renewal-description-lot']),
+        extensionOptions: parseExtensionOptions(notice['renewal-maximum-lot'], notice['renewal-description-lot'], notice['option-description-lot']),
       }),
     );
     const tenderId = tenderRows[0].id as number;
