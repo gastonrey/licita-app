@@ -164,7 +164,13 @@ SELECT a.tender_id, min(ct.end_date) AS first_end
 ${RENEWAL_FROM}
 WHERE ${renewalWhere(q, p).join('\n  AND ')}
 GROUP BY a.tender_id
-ORDER BY first_end, a.tender_id
+ORDER BY
+  CASE WHEN bool_or(
+    fs.basis->'provenance' IS NOT NULL
+    OR t.extension_options->'provenance' IS NOT NULL
+    OR t.extension_options->'pdf_timing'->'provenance' IS NOT NULL
+  ) THEN 0 ELSE 1 END,
+  first_end, a.tender_id
 LIMIT ${limit}
 `;
   return { text, values: p.values };
