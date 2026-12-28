@@ -19,7 +19,7 @@ async function get(url: string) {
 
 describe('landing page redesign — structure, design system, and a11y contracts', () => {
   it('loads expressive typography (no Inter/Roboto/Arial defaults) and defines CSS design tokens', async () => {
-    const home = await get('/');
+    const home = await get('/es');
     expect(home.statusCode).toBe(200);
     expect(home.body).toContain('Newsreader');
     expect(home.body).toContain('Public+Sans');
@@ -40,70 +40,46 @@ describe('landing page redesign — structure, design system, and a11y contracts
     expect(css).not.toMatch(/--font-(display|heading|body):[^;]*(Inter|Roboto|Arial)/i);
   });
 
-  it('enforces full-bleed hero budget: brand, one headline, one support sentence, one CTA group, one SVG visual, zero overlays', async () => {
+  it('keeps the early-access hero to one headline, one support sentence, and one primary form', async () => {
     for (const url of ['/', '/es']) {
       const res = await get(url);
       expect(res.statusCode, url).toBe(200);
       const dom = new JSDOM(res.body);
       const doc = dom.window.document;
 
-      expect(doc.body.classList.contains('page-home'), `${url} page-home class`).toBe(true);
-      const hero = doc.querySelector('section.landing-hero');
-      expect(hero, `${url} full-bleed hero`).not.toBeNull();
-
-      // Exactly one h1, one subtitle, one CTA group, one dominant SVG visual, and no kicker above the headline.
+      expect(doc.body.classList.contains('early-access-landing'), url + ' early-access class').toBe(true);
+      const hero = doc.querySelector('section.ea-hero');
+      expect(hero, url + ' early-access hero').not.toBeNull();
       expect(hero!.querySelectorAll('h1').length).toBe(1);
-      expect(hero!.querySelector('.hero-brand, .hero-audience'), `${url} no kicker above h1`).toBeNull();
-      expect(hero!.querySelectorAll('.hero-subtitle').length).toBe(1);
-      expect(hero!.querySelectorAll('.hero-ctas').length).toBe(1);
-      expect(hero!.querySelectorAll('.hero-ctas a').length).toBe(2);
-      expect(hero!.querySelector('.hero-visual svg'), `${url} hero dominant SVG visual`).not.toBeNull();
-
-      // Caption is intentional; no overlay pills/badges on hero media.
-      expect(hero!.querySelector('.hero-caption'), `${url} hero caption`).not.toBeNull();
-      expect(hero!.querySelector('.badge, .chip, .tag'), `${url} no overlay badges/chips in hero`).toBeNull();
+      expect(hero!.querySelector('.hero-brand, .hero-audience, .eyebrow'), url + ' no kicker above h1').toBeNull();
+      expect(hero!.querySelectorAll('.ea-subtitle').length).toBe(1);
+      expect(hero!.querySelector('#ea-video'), url + ' video stage').not.toBeNull();
+      expect(hero!.querySelector('form.ea-form button.ea-submit'), url + ' overlay form').not.toBeNull();
+      expect(hero!.querySelector('.badge, .chip, .tag'), url + ' no overlay badges/chips in hero').toBeNull();
       dom.window.close();
     }
   });
 
-  it('presents one job per section in both locales: renewal horizon, 3-step workflow, evidence, plans, signup, FAQ, API one-liner', async () => {
-    const cases = [
-      {
-        url: '/es',
-        workflowHeading: 'De señal a oferta en tres pasos',
-        apiInline: '¿Integras con agentes? REST + MCP →',
-        steps: ['01', '02', '03'],
-      },
-      {
-        url: '/',
-        workflowHeading: 'From signal to bid in three steps',
-        apiInline: 'Integrate with agents? REST + MCP →',
-        steps: ['01', '02', '03'],
-      },
-    ] as const;
-
-    for (const c of cases) {
-      const res = await get(c.url);
+  it('presents the early-access sections in both locales: form, walkthrough, locked preview, channels', async () => {
+    for (const url of ['/', '/es']) {
+      const res = await get(url);
       const dom = new JSDOM(res.body);
       const doc = dom.window.document;
-
-      expect(doc.querySelector('#renovaciones'), `${c.url} renewal section`).not.toBeNull();
-      expect(doc.querySelector('.band-workflow'), `${c.url} workflow band`).not.toBeNull();
-      expect(doc.body.textContent).toContain(c.workflowHeading);
-      const stepNums = [...doc.querySelectorAll('.workflow-step .step-num')].map((el) => el.textContent?.trim());
-      expect(stepNums).toEqual(c.steps);
-
-      expect(doc.querySelector('.band-evidence'), `${c.url} evidence band`).not.toBeNull();
-      expect(doc.querySelector('.source-ledger'), `${c.url} hairline source ledger (no chip clutter)`).not.toBeNull();
-      expect(doc.querySelector('.band-api'), `${c.url} no full API band`).toBeNull();
-      expect(doc.body.textContent).toContain(c.apiInline);
-      expect(doc.querySelector('.api-inline a[href$="/developers"]')).not.toBeNull();
-      expect(doc.querySelector('#alta'), `${c.url} signup band`).not.toBeNull();
-      expect(doc.querySelector('#planes'), `${c.url} plans band`).not.toBeNull();
-      expect(doc.querySelector('.faq-list'), `${c.url} faq band`).not.toBeNull();
-
+      expect(doc.querySelector('#alta form#early-access-form'), url + ' signup').not.toBeNull();
+      expect(doc.querySelector('#demo-stage video'), url + ' walkthrough').not.toBeNull();
+      expect(doc.querySelector('#signals table.ea-table'), url + ' preview').not.toBeNull();
+      expect(doc.querySelector('#mcp'), url + ' mcp').not.toBeNull();
+      expect(doc.querySelector('.ea-channels'), url + ' channels').not.toBeNull();
+      expect(doc.querySelector('.band-workflow')).toBeNull();
+      expect(doc.querySelector('#planes')).toBeNull();
       dom.window.close();
     }
+    const es = await get('/es');
+    expect(es.body).toContain('Ver con audio · 0:46');
+    expect(es.body).toContain('Adjudicatario actual');
+    const en = await get('/');
+    expect(en.body).toContain('Watch with sound · 0:46');
+    expect(en.body).toContain('Current incumbent');
   });
 
   it('includes at least 3 intentional CSS motions, reduced-motion guard, focus-visible, and mobile responsive rules', async () => {
@@ -117,23 +93,28 @@ describe('landing page redesign — structure, design system, and a11y contracts
     expect(css).toContain('.landing-hero');
   });
 
-  it('keeps secondary pages free of page-home full-bleed overrides', async () => {
-    for (const url of ['/pricing', '/radar', '/developers', '/docs']) {
+  it('redirects retired secondary marketing pages and keeps dark docs', async () => {
+    for (const [url, target] of [['/pricing', '/'], ['/radar', '/'], ['/developers', '/']] as const) {
       const res = await get(url);
-      expect(res.statusCode, url).toBe(200);
-      expect(res.body, url).not.toContain('<body class="page-home">');
+      expect(res.statusCode, url).toBe(302);
+      expect(res.headers.location, url).toBe(target);
     }
+    const docs = await get('/docs');
+    expect(docs.statusCode).toBe(200);
+    expect(docs.body).toContain('docs-page');
+    expect(docs.body).not.toContain('<body class="page-home">');
   });
-
   it('prevents mobile table horizontal overflow, serves /favicon.ico cleanly, styles form tones, and closes mobile nav on Escape', async () => {
     const fav = await get('/favicon.ico');
     expect(fav.statusCode).toBe(204);
 
-    const home = await get('/');
+    const home = await get('/es');
     expect(home.body).toContain('rel="icon"');
     expect(home.body).toContain("e.key==='Escape'");
-    expect(home.body).toContain("aria-invalid");
-    expect(home.body).toMatch(/dataset\.tone\s*=\s*['"]error['"]/);
+    expect(home.body).toContain('early-access-status');
+    const radar = await get('/es/radar');
+    expect(radar.statusCode).toBe(302);
+    expect(radar.headers.location).toBe('/es');
 
     const css = (await get('/styles.css')).body;
     expect(css).toContain('clip-path: inset(50%)');

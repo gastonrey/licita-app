@@ -451,40 +451,13 @@ describe('plan welcome email', () => {
 });
 
 describe('pricing form', () => {
-  it('posts the selected CPV, region and locale with a plan checkout', async () => {
+  it('redirects the retired pricing form instead of posting a plan checkout', async () => {
     const web = Fastify({ logger: false });
     registerWeb(web, config);
     const page = await web.inject({ method: 'GET', url: '/es/pricing?plan=radar&interval=annual' });
     await web.close();
-    const requests: Array<{ url: string; body: Record<string, unknown> }> = [];
-    const dom = new JSDOM(page.body, {
-      url: 'https://eutendersai.com/es/pricing?plan=radar&interval=annual',
-      runScripts: 'dangerously',
-      beforeParse(window) {
-        Object.assign(window, {
-          fetch: async (url: string, init?: { body?: string }) => {
-            if (init?.body) requests.push({ url, body: JSON.parse(init.body) });
-            return { ok: false, status: 500, json: async () => ({}) };
-          },
-        });
-      },
-    });
-    const { document, Event } = dom.window;
-    const form = document.querySelector<HTMLFormElement>('form[data-checkout="1"]')!;
-    const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
-    // Browsers expose fields as form.<name>; jsdom does not.
-    for (const name of ['email', 'cpv', 'region', 'plan', 'interval']) {
-      Object.defineProperty(form, name, { value: field(name) });
-    }
-    field('email').value = 'buyer@example.com';
-    field('cpv').value = '48';
-    field('region').value = 'ES30';
-    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    await vi.waitFor(() => expect(requests.some((r) => r.url === '/v1/creem/checkout')).toBe(true));
-    dom.window.close();
-    expect(requests.find((r) => r.url === '/v1/creem/checkout')!.body).toMatchObject({
-      email: 'buyer@example.com', plan: 'radar', interval: 'annual', cpv: '48', region: 'ES30', locale: 'es',
-    });
+    expect(page.statusCode).toBe(302);
+    expect(page.headers.location).toBe('/es');
   });
 });
 

@@ -56,143 +56,38 @@ describe('forms, inputs, selects, buttons, and radar control row — UX/UI contr
     expect(css).toMatch(/\.radar-filters\s+\.btn\s*\{[^}]*margin:\s*0;/s);
   });
 
-  it('structures radar filter fields and signup forms cleanly across /, /radar, and /pricing in both locales', async () => {
-    for (const url of ['/radar', '/es/radar']) {
+  it('redirects retired radar and pricing pages instead of serving old signup forms', async () => {
+    for (const [url, target] of [['/radar', '/'], ['/es/radar', '/es'], ['/pricing', '/'], ['/es/pricing', '/es']] as const) {
       const res = await get(url);
-      expect(res.statusCode, url).toBe(200);
-      const dom = new JSDOM(res.body);
-      const doc = dom.window.document;
-
-      const form = doc.querySelector('form#radar-filters.radar-filters');
-      expect(form, `${url} radar filters form`).not.toBeNull();
-      expect((form!.querySelector('select[name="cpv"]') as HTMLSelectElement).value, `${url} default CPV`).toBe('72');
-      const fields = form!.querySelectorAll(':scope > label.filter-field');
-      expect(fields.length, `${url} 4 labeled filter fields`).toBe(4);
-      expect(form!.querySelector(':scope > button.btn[type="submit"]'), `${url} submit button`).not.toBeNull();
-
-      // Signup section on /radar uses the same polished split-cta + cta-form-shell layout.
-      expect(doc.querySelector('#alta .split-cta .cta-form-shell form#radar-signup'), `${url} framed signup`).not.toBeNull();
-      dom.window.close();
-    }
-
-    for (const url of ['/', '/es', '/pricing', '/es/pricing', '/radar', '/es/radar']) {
-      const res = await get(url);
-      expect(res.statusCode, url).toBe(200);
-      const dom = new JSDOM(res.body);
-      const doc = dom.window.document;
-
-      const signup = doc.querySelector('form.signup-form');
-      expect(signup, `${url} signup form`).not.toBeNull();
-      expect(signup!.querySelector('.form-field input[type="email"]'), `${url} email field`).not.toBeNull();
-      expect(signup!.querySelector('.form-row-split select[name="cpv"]'), `${url} split CPV select`).not.toBeNull();
-      expect((signup!.querySelector('.form-row-split select[name="cpv"]') as HTMLSelectElement).value, `${url} default CPV`).toBe('72');
-      expect(signup!.querySelector('.form-row-split select[name="region"]'), `${url} split region select`).not.toBeNull();
-      expect(doc.querySelector('#alta .cta-form-shell'), `${url} cta-form-shell`).not.toBeNull();
-      dom.window.close();
+      expect(res.statusCode, url).toBe(302);
+      expect(res.headers.location, url).toBe(target);
     }
   });
-
-  it('gives secondary signup forms (pricing and radar) the same aria-busy, aria-invalid, and status tone states', async () => {
-    for (const url of ['/pricing', '/radar']) {
+  it('redirects retired secondary signup pages', async () => {
+    for (const [url, target] of [['/radar', '/'], ['/es/radar', '/es'], ['/pricing', '/'], ['/es/pricing', '/es']] as const) {
       const res = await get(url);
-      expect(res.statusCode, url).toBe(200);
-      expect(res.body, `${url} sets pending tone`).toContain("m.dataset.tone = 'pending'");
-      expect(res.body, `${url} sets ok tone`).toContain("m.dataset.tone = 'ok'");
-      expect(res.body, `${url} sets error tone`).toContain("m.dataset.tone = 'error'");
-      expect(res.body, `${url} sets aria-busy`).toContain("f.setAttribute('aria-busy', 'true')");
-      expect(res.body, `${url} sets aria-invalid`).toContain("f.email.setAttribute('aria-invalid', 'true')");
+      expect(res.statusCode, url).toBe(302);
+      expect(res.headers.location, url).toBe(target);
     }
   });
-
-  it('formats plan-interest and weekly radar success messages with real values across EU regions', async () => {
-    const makeDom = (html: string, url: string) =>
-      new JSDOM(html, {
-        url,
-        runScripts: 'dangerously',
-        pretendToBeVisual: true,
-        beforeParse(window) {
-          (window as unknown as { fetch: unknown }).fetch = async () => ({
-            ok: true,
-            status: 201,
-            json: async () => ({ ok: true }),
-          });
-        },
-      });
-
-    const planPage = await get('/es/pricing?plan=radar&interval=annual');
-    const planDom = makeDom(planPage.body, 'http://localhost/es/pricing?plan=radar&interval=annual');
-    const planForm = planDom.window.document.getElementById('plan-signup') as HTMLFormElement;
-    const planEmail = planForm.querySelector('input[name="email"]') as HTMLInputElement;
-    planEmail.value = 'buyer@example.com';
-    Object.defineProperty(planForm, 'email', { value: planEmail, configurable: true });
-    planForm.dispatchEvent(new planDom.window.Event('submit', { bubbles: true, cancelable: true }));
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    const planMsg = planDom.window.document.getElementById('plan-message')?.textContent ?? '';
-    expect(planMsg).toContain('buyer@example.com');
-    expect(planMsg).toContain('Radar');
-    expect(planMsg).not.toContain('{');
-    planDom.window.close();
-
-    const homePage = await get('/es');
-    const homeDom = makeDom(homePage.body, 'http://localhost/es');
-    const homeForm = homeDom.window.document.getElementById('demo-request') as HTMLFormElement;
-    const homeEmail = homeForm.querySelector('input[name="email"]') as HTMLInputElement;
-    const homeRegion = homeForm.querySelector('select[name="region"]') as HTMLSelectElement;
-    const homeCpv = homeForm.querySelector('select[name="cpv"]') as HTMLSelectElement;
-    homeEmail.value = 'home@example.com';
-    homeRegion.value = 'FR';
-    Object.defineProperty(homeForm, 'email', { value: homeEmail, configurable: true });
-    Object.defineProperty(homeForm, 'region', { value: homeRegion, configurable: true });
-    Object.defineProperty(homeForm, 'cpv', { value: homeCpv, configurable: true });
-    homeForm.dispatchEvent(new homeDom.window.Event('submit', { bubbles: true, cancelable: true }));
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    const homeSuccess = homeDom.window.document.querySelector('.signup-success')?.textContent ?? '';
-    expect(homeSuccess).toContain('home@example.com');
-    expect(homeSuccess).toContain('Francia');
-    expect(homeSuccess).not.toContain('{');
-    homeDom.window.close();
+  it('redirects retired plan-interest and radar signup pages', async () => {
+    for (const [url, target] of [['/radar', '/'], ['/es/radar', '/es'], ['/pricing', '/'], ['/es/pricing', '/es']] as const) {
+      const res = await get(url);
+      expect(res.statusCode, url).toBe(302);
+      expect(res.headers.location, url).toBe(target);
+    }
   });
-
-  it('loads the radar preview with CPV 72 by default when no query is present', async () => {
+  it('redirects the retired radar preview page', async () => {
     const radar = await get('/radar');
-    let requested = '';
-    const dom = new JSDOM(radar.body, {
-      url: 'http://localhost/radar',
-      runScripts: 'dangerously',
-      pretendToBeVisual: true,
-      beforeParse(window) {
-        (window as unknown as { fetch: unknown }).fetch = async (url: string) => {
-          requested = String(url);
-          return {
-            ok: true,
-            status: 200,
-            json: async () => ({
-              data: { renewals: { rows: [], shown: 0, total: 0 }, opportunities: { rows: [], shown: 0, total: 0 } },
-            }),
-          };
-        };
-      },
-    });
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(requested).toContain('/v1/radar/preview?');
-    expect(requested).toContain('cpv=72');
-    expect(requested).toContain('window_months=12');
-    expect((dom.window.document.querySelector('#radar-filters select[name="cpv"]') as HTMLSelectElement).value).toBe('72');
-    dom.window.close();
+    expect(radar.statusCode).toBe(302);
+    expect(radar.headers.location).toBe('/');
   });
-
-  it('styles pricing interval toggles as a non-wrapping structured segmented control and prevents numeric table wrap', async () => {
+  it('keeps pricing interval CSS and redirects the retired radar table script', async () => {
     const css = (await get('/styles.css')).body;
     expect(css).toMatch(/\.plan-intervals\s*\{[^}]*display:\s*grid;/s);
-    expect(css).toMatch(/\.plan-intervals\s*\{[^}]*grid-template-columns:\s*1fr;/s);
-    expect(css).toMatch(/\.plan-intervals\s+a[^{]*\{[^}]*white-space:\s*nowrap;/s);
-    expect(css).toMatch(/\.plan-intervals\s+a[^{]*\{[^}]*text-decoration:\s*none;/s);
-    expect(css).toMatch(/td\.num,\s*th\.num\s*\{[^}]*white-space:\s*nowrap;/s);
-
     const radar = await get('/radar');
-    expect(radar.body).toContain("euTendersCell(heads.value, amount, 'num')");
+    expect(radar.statusCode).toBe(302);
   });
-
   it('includes choreographed stagger entrances, blur-to-crisp motion, autofill protection, fading hairlines, and scroll-elevated header', async () => {
     const css = (await get('/styles.css')).body;
     expect(css).toContain('@keyframes statusSlideIn');

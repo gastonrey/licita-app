@@ -88,17 +88,19 @@ describe('agent-surface preservation after homepage changes', () => {
     // English is the default locale; Spanish human pages live under /es.
     const htmlContracts = [
       ['/docs', '<h1>Docs — EU Tenders AI</h1>'],
-      ['/use-cases', 'Concrete agent missions'],
-      ['/es/use-cases', 'Misiones concretas de agente'],
       ['/use-cases/tender-intelligence', 'Tender intelligence — find recent tenders and who won'],
       ['/es/use-cases/tender-intelligence', 'Inteligencia de licitaciones — encuentra licitaciones recientes y quién ganó'],
-      ['/data', '<h1>Data</h1>'],
-      ['/es/data', '<h1>Datos</h1>'],
       ['/data/spain', '<h1>Data — Spain (PLACSP)</h1>'],
       ['/es/data/spain', '<h1>Datos — España (PLACSP)</h1>'],
       ['/data/eu', '<h1>Data — EU (TED)</h1>'],
       ['/es/data/eu', '<h1>Datos — UE (TED)</h1>'],
     ] as const;
+
+    for (const [url, target] of [['/use-cases', '/'], ['/es/use-cases', '/es'], ['/data', '/'], ['/es/data', '/es']] as const) {
+      const redirected = await app.inject({ method: 'GET', url });
+      expect(redirected.statusCode, url).toBe(302);
+      expect(redirected.headers.location, url).toBe(target);
+    }
 
     for (const [url, marker] of htmlContracts) {
       const response = await app.inject({ method: 'GET', url });

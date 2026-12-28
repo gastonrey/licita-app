@@ -62,9 +62,10 @@ export const SIGNUP_REGION_OPTIONS: readonly SignupRegionOption[] = [
   { code: 'SE', es: 'Suecia', en: 'Sweden', group: 'eu' },
 ];
 
-export const DEMO_REGION_CODE_SET: ReadonlySet<string> = new Set(
-  SIGNUP_REGION_OPTIONS.map((option) => option.code),
-);
+export const DEMO_REGION_CODE_SET: ReadonlySet<string> = new Set([
+  'ES',
+  ...SIGNUP_REGION_OPTIONS.map((option) => option.code),
+]);
 
 /** NUTS 2024 country prefix → ISO 3166-1 alpha-3 (the code buyers.country stores). */
 const NUTS_COUNTRY_ALPHA3: Readonly<Record<string, string>> = {

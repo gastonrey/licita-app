@@ -11,6 +11,11 @@ import { absoluteUrl, type AppConfig } from '../config.js';
 import { creditPackProductId, planProductId, type CreemInterval } from '../pay/creem.js';
 import { registerDevFaucet } from '../pay/devProvider.js';
 import { HUMAN_CSS } from './site.css.js';
+import {
+  loadEarlyAccessPreviewRows,
+  registerMediaRoutes,
+  renderEarlyAccessBody,
+} from './early-access.js';
 import { t, href, otherLocale, languageName, bareHumanPath, type LocaleCode } from './i18n.js';
 import type { TrustPageSlug } from './locales/types.js';
 import { homeScript, radarScript, signupScript } from './preview-script.js';
@@ -179,11 +184,11 @@ ${jsonLd}
 </head>
 <body${bodyAttr}>
 ${consentBanner(locale)}
-${nav(locale, opts.path ?? '/', opts.switcher !== false, opts.switchSearch ?? '')}
+${nav(locale, opts.path ?? '/', opts.switcher !== false, opts.switchSearch ?? '', opts.bodyClass ?? '')}
 <main id="main-content" tabindex="-1">
 ${body}
 </main>
-${footer(locale)}
+${footer(locale, opts.bodyClass ?? '')}
 ${trackingBoot(opts.config)}
 <script>(function(){var h=document.querySelector('.site-header');if(h){var onScroll=function(){h.classList.toggle('is-scrolled',window.scrollY>12);};onScroll();window.addEventListener('scroll',onScroll,{passive:true});}var b=document.getElementById('burger'),n=document.getElementById('primary-nav');if(b&&n){function setOpen(o){n.classList.toggle('open',o);b.setAttribute('aria-expanded',o?'true':'false');b.textContent=o?'✕':'☰';}b.addEventListener('click',function(){setOpen(!n.classList.contains('open'));});document.addEventListener('keydown',function(e){if(e.key==='Escape'&&n.classList.contains('open')){setOpen(false);b.focus();}});}document.querySelectorAll('a.lang-switch').forEach(function(a){a.addEventListener('click',function(e){if(!location.hash)return;e.preventDefault();var href=a.getAttribute('href')||'/';var hash=location.hash;location.href=href.split('#')[0]+hash;});});if(location.hash==='#alta'){var email=document.getElementById('demo-request-email')||document.querySelector('#alta input[type=email]');if(email)setTimeout(function(){email.focus();},0);}document.querySelectorAll('a[href*="#alta"]').forEach(function(a){a.addEventListener('click',function(){setTimeout(function(){var email=document.getElementById('demo-request-email')||document.querySelector('#alta input[type=email]');if(email)email.focus();},0);});});})();</script>
 </body></html>`;
@@ -196,7 +201,9 @@ const BRAND_MARK_SVG = `<svg class="brand-mark" width="22" height="22" viewBox="
  * `path` is the page's own route (used to keep the locale switcher on the
  * same page); `withSwitch` renders the path-preserving `.lang-switch` link.
  */
-function nav(locale: LocaleCode, path: string, withSwitch: boolean, search = ''): string {
+function nav(locale: LocaleCode, path: string, withSwitch: boolean, search = '', bodyClass = ''): string {
+  const minimal = bodyClass.includes('early-access-landing') && !bodyClass.includes('docs-page');
+  const docsNav = bodyClass.includes('docs-page');
   const l = locale;
   const target = otherLocale(l);
   const bare = bareHumanPath(path);
@@ -209,6 +216,32 @@ function nav(locale: LocaleCode, path: string, withSwitch: boolean, search = '')
   const normalized = path.split('?')[0] || '/';
   const onHome = normalized === '/' || normalized === '/es' || normalized === homePath;
   const homeCurrent = onHome ? ' aria-current="page"' : '';
+  if (docsNav) {
+    return `<a class="skip-link" href="#main-content">${t(l, 'nav.skipToContent')}</a>
+<header class="site-header site-header-minimal">
+<div class="header-bar">
+<a class="site-brand" href="/">${BRAND_MARK_SVG}<span>${t(l, 'nav.brand')}</span></a>
+<nav class="site-nav ea-header-nav" id="primary-nav" aria-label="${t(l, 'nav.navLabel')}"><a href="/">Early Access</a><a href="/docs" aria-current="page">Docs</a></nav>
+<div class="header-actions">
+<span class="header-cta"><a class="btn btn-sm" href="/#alta">Request access</a></span>
+</div>
+</div>
+</header>`;
+  }
+  if (minimal) {
+    const signals = l === 'es' ? 'Señales' : 'Signals';
+    const access = l === 'es' ? 'Trial gratis 14 días' : 'Start 14-day trial';
+    return `<a class="skip-link" href="#main-content">${t(l, 'nav.skipToContent')}</a>
+<header class="site-header site-header-minimal">
+<div class="header-bar">
+<a class="site-brand" href="${homePath}">${BRAND_MARK_SVG}<span>${t(l, 'nav.brand')}</span></a>
+<nav class="site-nav ea-header-nav" id="primary-nav" aria-label="${t(l, 'nav.navLabel')}"><a href="#demo-stage">Demo</a><a href="#signals">${signals}</a><a href="#mcp">MCP</a></nav>
+<div class="header-actions">${switcher}
+<span class="header-cta"><a class="btn btn-sm" href="#alta">${access}</a></span>
+</div>
+</div>
+</header>`;
+  }
   return `<a class="skip-link" href="#main-content">${t(l, 'nav.skipToContent')}</a>
 <header class="site-header">
 <div class="header-bar">
@@ -312,7 +345,31 @@ function safeCalendarUrl(config: AppConfig): string {
 }
 
 /** Footer Alfa (paper) — shared across every public page. */
-function footer(locale: LocaleCode): string {
+function footer(locale: LocaleCode, bodyClass = ''): string {
+  if (bodyClass.includes('early-access-landing') || bodyClass.includes('docs-page')) {
+    const l = locale;
+    const year = String(new Date().getFullYear());
+    const privacy = l === 'es' ? 'Privacidad' : 'Privacy';
+    const terms = l === 'es' ? 'Términos' : 'Terms';
+    return `<footer class="site-footer site-footer-minimal">
+<div class="footer-top footer-minimal-row">
+  <div>
+    <div class="footer-brand">${t(l, 'nav.brand')}</div>
+    <p class="footer-desc"><a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a></p>
+  </div>
+  <nav class="footer-minimal-links" aria-label="Legal">
+    <a href="${href(l, '/privacy')}">${privacy}</a>
+    <a href="${href(l, '/terms')}">${terms}</a>
+    <a href="/docs">MCP Docs</a>
+    <button type="button" class="footer-link-btn" data-consent-open>${t(l, 'consent.settings')}</button>
+  </nav>
+</div>
+<div class="footer-bottom">
+  <span>${t(l, 'footer.copyright', { year })}</span>
+</div>
+<p class="footer-disclaimer">${t(l, 'footer.disclaimer')}</p>
+</footer>`;
+  }
   const l = locale;
   const year = String(new Date().getFullYear());
   return `<footer class="site-footer">
@@ -1299,6 +1356,7 @@ read key. These plan routes do not debit prepaid API credits. Team read access i
       description:
         'How to call the EU Tenders AI tender API: discovery order, prepaid credits by card via Creem, MCP tools and response conventions.',
       switcher: false,
+      bodyClass: 'early-access-landing docs-page',
     },
   );
 }
@@ -2429,13 +2487,47 @@ export function registerWeb(app: FastifyInstance, config: AppConfig, db?: Db): v
 
   app.get('/api', async (_req, reply) => reply.redirect('/docs', 301));
   app.get('/api/', async (_req, reply) => reply.redirect('/docs', 301));
+  registerMediaRoutes(app);
+
   app.get('/', async (req, reply) => {
-    const coverage = await liveOffer(config, 'en', db);
-    return reply.type('text/html; charset=utf-8').send(homePage(config, 'en', demoStatus(req), await homeSampleHtml('en', coverage, db), coverage, roiSection('en', await roiRow(db)), checkoutReturn(req)));
+    const preview = await loadEarlyAccessPreviewRows(db);
+    const mcpEndpoint = absoluteUrl(config.apiBaseUrl ?? config.baseUrl, '/mcp') || 'https://api.eutendersai.com/mcp';
+    const body = renderEarlyAccessBody({
+      locale: 'en',
+      demoStatus: demoStatus(req),
+      checkoutBanner: checkoutReturnNotice('en', checkoutReturn(req)),
+      rows: preview.rows,
+      live: preview.live,
+      mcpEndpoint,
+    });
+    const html = page('en', 'Early Access — EU Public IT Renewal Radar', body, {
+      config,
+      path: '/',
+      bodyClass: 'early-access-landing',
+      description:
+        'Deterministic renewal radar for EU software & IT teams (CPV 48 & 72). Start a 14-day free trial without a card for verified medium/high signals and MCP.',
+    });
+    return reply.type('text/html; charset=utf-8').send(html);
   });
   app.get('/es', async (req, reply) => {
-    const coverage = await liveOffer(config, 'es', db);
-    return reply.type('text/html; charset=utf-8').send(homePage(config, 'es', demoStatus(req), await homeSampleHtml('es', coverage, db), coverage, roiSection('es', await roiRow(db)), checkoutReturn(req)));
+    const preview = await loadEarlyAccessPreviewRows(db);
+    const mcpEndpoint = absoluteUrl(config.apiBaseUrl ?? config.baseUrl, '/mcp') || 'https://api.eutendersai.com/mcp';
+    const body = renderEarlyAccessBody({
+      locale: 'es',
+      demoStatus: demoStatus(req),
+      checkoutBanner: checkoutReturnNotice('es', checkoutReturn(req)),
+      rows: preview.rows,
+      live: preview.live,
+      mcpEndpoint,
+    });
+    const html = page('es', 'Acceso anticipado — Radar de renovaciones IT', body, {
+      config,
+      path: '/es',
+      bodyClass: 'early-access-landing',
+      description:
+        'Radar determinista de renovaciones para equipos de software, IT y ciberseguridad (CPV 48 y 72). Solicita acceso anticipado al resumen del lunes o a MCP.',
+    });
+    return reply.type('text/html; charset=utf-8').send(html);
   });
   app.get('/es/', async (req, reply) => {
     const qIndex = (req.url ?? '').indexOf('?');
@@ -2449,12 +2541,8 @@ export function registerWeb(app: FastifyInstance, config: AppConfig, db?: Db): v
   app.get('/docs', async (_req, reply) =>
     reply.type('text/html; charset=utf-8').send(docsPage(config, await liveOffer(config, 'en', db))),
   );
-  app.get('/use-cases', async (_req, reply) =>
-    reply.type('text/html; charset=utf-8').send(useCasesIndex(config, 'en')),
-  );
-  app.get('/es/use-cases', async (_req, reply) =>
-    reply.type('text/html; charset=utf-8').send(useCasesIndex(config, 'es')),
-  );
+  app.get('/use-cases', async (_req, reply) => reply.redirect('/', 302));
+  app.get('/es/use-cases', async (_req, reply) => reply.redirect('/es', 302));
   app.get('/use-cases/:slug', async (req, reply) => {
     const slug = (req.params as { slug: string }).slug;
     const html = useCasePage(config, 'en', slug);
@@ -2467,12 +2555,8 @@ export function registerWeb(app: FastifyInstance, config: AppConfig, db?: Db): v
     if (!html) return reply.code(404).type('text/html; charset=utf-8').send(notFound('es'));
     return reply.type('text/html; charset=utf-8').send(html);
   });
-  app.get('/data', async (_req, reply) =>
-    reply.type('text/html; charset=utf-8').send(dataPage(config, 'en', 'overview', await liveOffer(config, 'en', db))),
-  );
-  app.get('/es/data', async (_req, reply) =>
-    reply.type('text/html; charset=utf-8').send(dataPage(config, 'es', 'overview', await liveOffer(config, 'es', db))),
-  );
+  app.get('/data', async (_req, reply) => reply.redirect('/', 302));
+  app.get('/es/data', async (_req, reply) => reply.redirect('/es', 302));
   app.get('/data/spain', async (_req, reply) => reply.type('text/html; charset=utf-8').send(dataPage(config, 'en', 'spain')));
   app.get('/es/data/spain', async (_req, reply) => reply.type('text/html; charset=utf-8').send(dataPage(config, 'es', 'spain')));
   app.get('/data/eu', async (_req, reply) => reply.type('text/html; charset=utf-8').send(dataPage(config, 'en', 'eu')));
@@ -2489,12 +2573,12 @@ export function registerWeb(app: FastifyInstance, config: AppConfig, db?: Db): v
       return reply.type('text/html; charset=utf-8').send(trustPage(config, 'es', slug, extra, coverage));
     });
   }
-  app.get('/pricing', async (req, reply) => reply.type('text/html; charset=utf-8').send(pricingPage(config, 'en', chosenPlan(req), chosenInterval(req), await liveOffer(config, 'en', db))));
-  app.get('/es/pricing', async (req, reply) => reply.type('text/html; charset=utf-8').send(pricingPage(config, 'es', chosenPlan(req), chosenInterval(req), await liveOffer(config, 'es', db))));
-  app.get('/radar', async (_req, reply) => reply.type('text/html; charset=utf-8').send(radarPage(config, 'en', await liveOffer(config, 'en', db), roiSection('en', await roiRow(db)))));
-  app.get('/es/radar', async (_req, reply) => reply.type('text/html; charset=utf-8').send(radarPage(config, 'es', await liveOffer(config, 'es', db), roiSection('es', await roiRow(db)))));
-  app.get('/developers', async (_req, reply) => reply.type('text/html; charset=utf-8').send(developersPage(config, 'en')));
-  app.get('/es/developers', async (_req, reply) => reply.type('text/html; charset=utf-8').send(developersPage(config, 'es')));
+  app.get('/pricing', async (_req, reply) => reply.redirect('/', 302));
+  app.get('/es/pricing', async (_req, reply) => reply.redirect('/es', 302));
+  app.get('/radar', async (_req, reply) => reply.redirect('/', 302));
+  app.get('/es/radar', async (_req, reply) => reply.redirect('/es', 302));
+  app.get('/developers', async (_req, reply) => reply.redirect('/', 302));
+  app.get('/es/developers', async (_req, reply) => reply.redirect('/es', 302));
   app.get('/en', redirectLegacyEn);
   app.get('/en/', redirectLegacyEn);
   app.get('/en/*', redirectLegacyEn);

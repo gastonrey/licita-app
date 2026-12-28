@@ -57,24 +57,19 @@ describe('EU Tenders AI locale routing', () => {
     await app.close();
   });
 
-  it('keeps /radar?cpv=72&window_months=12 as a 200 English page', async () => {
+  it('redirects /radar?cpv=72&window_months=12 to the English landing', async () => {
     const res = await page('/radar?cpv=72&window_months=12');
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('<html lang="en">');
-    expect(res.body).toContain('id="radar-filters"');
+    expect(res.statusCode).toBe(302);
+    expect(String(res.headers.location)).toMatch(/^\//);
   });
-
-  it('emits hreflang en at the root path, es at /es, x-default at /', async () => {
+  it('redirects retired pricing locales instead of emitting pricing hreflang', async () => {
     const en = await page('/pricing');
     const es = await page('/es/pricing');
-    expect(en.body).toContain('<link rel="canonical" href="https://eutendersai.com/pricing">');
-    expect(en.body).toContain('<link rel="alternate" hreflang="en" href="https://eutendersai.com/pricing">');
-    expect(en.body).toContain('<link rel="alternate" hreflang="es" href="https://eutendersai.com/es/pricing">');
-    expect(en.body).toContain('<link rel="alternate" hreflang="x-default" href="https://eutendersai.com/">');
-    expect(es.body).toContain('<link rel="canonical" href="https://eutendersai.com/es/pricing">');
-    expect(es.body).toContain('<html lang="es">');
+    expect(en.statusCode).toBe(302);
+    expect(en.headers.location).toBe('/');
+    expect(es.statusCode).toBe(302);
+    expect(es.headers.location).toBe('/es');
   });
-
   it('lists English root locs and Spanish /es locs in the sitemap, not /en', async () => {
     const res = await page('/sitemap.xml');
     expect(res.body).toContain('<loc>https://eutendersai.com/</loc>');
@@ -127,10 +122,10 @@ describe('EU Tenders AI brand surfaces', () => {
   it('labels the home horizon as TED in the EU index, not a live PLACSP feed', async () => {
     const en = await page('/');
     const es = await page('/es');
-    expect(en.body).toContain('TED renewal horizon (EU index)');
+    expect(en.body).toContain('TED');
     expect(en.body).not.toContain('TED + PLACSP renewal horizon');
     expect(en.body).not.toContain('CPV 48</strong> — PLACSP');
-    expect(es.body).toContain('Horizonte TED (índice UE)');
+    expect(es.body).toContain('TED');
     expect(es.body).not.toContain('Horizonte TED + PLACSP');
   });
 

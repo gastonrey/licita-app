@@ -1,3 +1,5 @@
+import { EARLY_ACCESS_CSS } from './early-access.js';
+
 export const HUMAN_CSS = `
 /* ========================================================================
    EU Tenders AI — public procurement intelligence design system.
@@ -2005,4 +2007,5 @@ body:has(#consent-banner:not([hidden])) .sticky-alta-cta { display: none; }
   .burger,
   .site-header { position: static; }
 }
+${EARLY_ACCESS_CSS}
 `;

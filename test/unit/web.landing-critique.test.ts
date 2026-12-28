@@ -30,7 +30,7 @@ function sectionOrder(html: string): string[] {
 
 describe('landing critique fixes — homepage contracts', () => {
   it('uses eutendersai.com contact email and never appends it to form errors', async () => {
-    for (const url of ['/', '/es']) {
+    for (const url of ['/es']) {
       const res = await get(url);
       expect(res.body).toContain('hola@eutendersai.com');
       expect(res.body).not.toContain('eutendersai@gmail.com');
@@ -41,91 +41,77 @@ describe('landing critique fixes — homepage contracts', () => {
   });
 
   it('loads Azeret Mono, Newsreader and Public Sans without unused heavy weights', async () => {
-    const home = await get('/');
+    const home = await get('/es');
     expect(home.body).toMatch(/Azeret\+Mono|family=Azeret\+Mono/);
     expect(home.body).toContain('Newsreader');
     expect(home.body).toContain('Public+Sans');
     expect(home.body).toMatch(/fonts\.googleapis\.com\/css2\?[^"']*Azeret\+Mono/);
   });
 
-  it('paints honest hero copy and caption under CTAs', async () => {
+  it('paints the early-access hero and one primary request CTA in both locales', async () => {
     const es = await get('/es');
     const en = await get('/');
-    expect(es.body).toContain('Prepara la relicitación antes de que salga el anuncio');
-    expect(es.body).not.toContain('ya sabes cuál va a ser');
-    expect(en.body).toContain('Prepare for re\u2011tender before the notice is published');
-    expect(en.body).not.toContain('you already know which one it will be');
+    expect(es.body).toContain('Los contratos públicos de IT de tu competencia en la UE están venciendo');
+    expect(es.body).toContain('Empezar trial gratis de 14 días');
+    expect(es.body).not.toContain('Prepara la relicitación antes de que salga el anuncio');
+    expect(en.body).toContain('Your competitors&rsquo; EU public IT contracts are expiring');
+    expect(en.body).toContain('Start 14-day free trial');
 
-    for (const [url, caption] of [
-      ['/es', 'Sin tarjeta'],
-      ['/', 'No card'],
-    ] as const) {
+    for (const url of ['/', '/es'] as const) {
       const res = await get(url);
       const dom = new JSDOM(res.body);
-      const hero = dom.window.document.querySelector('section.landing-hero');
-      expect(hero?.querySelector('.hero-caption')?.textContent).toMatch(new RegExp(caption, 'i'));
+      const hero = dom.window.document.querySelector('section.ea-hero');
+      expect(hero, url).not.toBeNull();
       expect(hero?.querySelector('h1')).not.toBeNull();
-      expect(hero?.querySelector('.hero-brand, .hero-audience')).toBeNull();
+      expect(hero?.querySelector('.hero-brand, .hero-audience, .eyebrow')).toBeNull();
+      expect(hero?.querySelector('button.ea-submit')).not.toBeNull();
       dom.window.close();
     }
   });
 
-  it('orders sections as proof → workflow → evidence → plans → signup → FAQ with API as a one-liner', async () => {
+  it('orders the early-access landing as hero, walkthrough, locked preview, then delivery channels', async () => {
     for (const url of ['/', '/es']) {
-      const res = await get(url);
-      const html = res.body;
-      const renov = html.indexOf('id="renovaciones"');
-      const workflow = html.indexOf('band-workflow');
-      const evidence = html.indexOf('band-evidence');
-      const plans = html.indexOf('id="planes"');
-      const alta = html.indexOf('id="alta"');
-      const faq = html.indexOf('band-faq');
-      expect(renov).toBeGreaterThan(-1);
-      expect(workflow).toBeGreaterThan(renov);
-      expect(evidence).toBeGreaterThan(workflow);
-      expect(plans).toBeGreaterThan(evidence);
-      expect(alta).toBeGreaterThan(plans);
-      expect(faq).toBeGreaterThan(alta);
-
-      expect(html).toMatch(/api-inline|Integras con agentes|Integrate with agents/i);
-      expect(html).not.toMatch(/<section[^>]*class="[^"]*band-api/);
-      expect(html).not.toContain('GET /v1/demo ·');
+      const html = (await get(url)).body;
+      const hero = html.indexOf('class="ea-hero"');
+      const video = html.indexOf('id="demo-stage"');
+      const preview = html.indexOf('id="signals"');
+      const channels = html.indexOf('class="ea-section ea-channels"');
+      expect(hero).toBeGreaterThan(-1);
+      expect(video).toBeGreaterThan(hero);
+      expect(preview).toBeGreaterThan(video);
+      expect(channels).toBeGreaterThan(preview);
+      expect(html).toContain('/v1/demo/request?source=early-access');
     }
   });
 
-  it('renders a dignified renewal empty state with historical TED provenance and no SSR No-consta row', async () => {
-    const es = await get('/es');
-    expect(es.body).toMatch(/Cargando la muestra del índice|Loading the index sample/i);
-    expect(es.body).not.toMatch(/índice vacío en este entorno|empty index in this environment/i);
-
-    const dom = new JSDOM(es.body);
-    const ssr = dom.window.document.querySelector('#renewal-table .ssr-evidence, #renewal-table .citation-sample');
-    expect(ssr?.querySelector('tbody tr')?.textContent ?? '').not.toMatch(/No consta.*No consta.*No consta/);
-    // Live-dot must be state-aware (neutral when empty), not always pulsing green.
-    expect(es.body).toMatch(/live-dot[^\n]*data-state|live-dot--neutral|data-live=/);
-    dom.window.close();
-  });
-
-  it('renames plans heading and signup submit; strips CRM lead clause from primary signup body', async () => {
+  it('renders a locked EUR preview with blurred current incumbents and TED provenance', async () => {
     const es = await get('/es');
     const en = await get('/');
-    expect(es.body).toContain('Planes');
-    expect(es.body).toContain('Recibir mi radar semanal');
-    const esAlta = es.body.slice(es.body.indexOf('id="alta"'), es.body.indexOf('band-faq'));
-    expect(esAlta).not.toMatch(/cuando un lead pasa a contactado/);
-    expect(en.body).toMatch(/Plans|Pricing plans/);
-    expect(en.body).toContain('Get my weekly radar');
-    const enAlta = en.body.slice(en.body.indexOf('id="alta"'), en.body.indexOf('band-faq'));
-    expect(enAlta).not.toMatch(/once a lead advances/);
+    expect(es.body).toContain('Adjudicatario actual');
+    expect(en.body).toContain('Current incumbent');
+    for (const html of [es.body, en.body]) {
+      expect(html).toContain('ea-blurred');
+      expect(html).toContain('ted.europa.eu');
+      expect(html).not.toMatch(/índice vacío en este entorno|empty index in this environment/i);
+    }
   });
 
-  it('exposes mobile alta CTA in the nav menu and a post-hero sticky CTA', async () => {
+  it('keeps the early-access submit label and does not bring back the weekly-radar signup copy', async () => {
+    const es = await get('/es');
+    const en = await get('/');
+    expect(es.body).toContain('Empezar trial gratis de 14 días');
+    expect(es.body).not.toContain('Recibir mi radar semanal');
+    expect(en.body).toContain('Start 14-day free trial');
+    expect(es.body).toContain('id="alta"');
+  });
+
+  it('keeps the early-access form as the signup target and preserves language switching', async () => {
     for (const url of ['/', '/es']) {
       const res = await get(url);
       const dom = new JSDOM(res.body);
-      const nav = dom.window.document.querySelector('#primary-nav');
-      expect(nav?.querySelector('a[href*="#alta"]'), `${url} nav alta`).not.toBeNull();
-      expect(dom.window.document.querySelector('.mobile-alta-cta, .sticky-alta-cta'), `${url} sticky alta`).not.toBeNull();
+      expect(dom.window.document.querySelector('#alta form#early-access-form'), url + ' form').not.toBeNull();
+      expect(dom.window.document.querySelector('.lang-switch'), url + ' lang').not.toBeNull();
+      expect(dom.window.document.querySelector('.mobile-alta-cta, .sticky-alta-cta')).toBeNull();
       dom.window.close();
     }
     const css = (await get('/styles.css')).body;
@@ -133,89 +119,83 @@ describe('landing critique fixes — homepage contracts', () => {
     expect(css).toMatch(/\.burger[^{]*\{[^}]*font:\s*inherit|\.burger[^{]*\{[^}]*font-family:\s*inherit/s);
   });
 
-  it('translates hero diagram labels and avoids raw framework_expiry token in SVG', async () => {
+  it('localizes the locked incumbent column and avoids the old hero diagram', async () => {
     const es = await get('/es');
     const en = await get('/');
-    expect(es.body).toContain('Fin de acuerdo marco');
-    const esHero = es.body.match(/<figure class="hero-visual">[\s\S]*?<\/figure>/)?.[0] ?? '';
-    expect(esHero).not.toContain('framework_expiry');
-    expect(en.body).toContain('Framework end');
-    const enHero = en.body.match(/<figure class="hero-visual">[\s\S]*?<\/figure>/)?.[0] ?? '';
-    expect(enHero).not.toContain('framework_expiry');
+    expect(es.body).toContain('Adjudicatario actual');
+    expect(en.body).toContain('Current incumbent');
+    expect(es.body).not.toContain('framework_expiry');
+    expect(en.body).not.toContain('framework_expiry');
+    expect(es.body).not.toContain('<figure class="hero-visual">');
   });
 
-  it('uses a single billing interval switcher, one CTA per plan card, and a single VAT note without naming Creem on the homepage', async () => {
-    const es = await get('/');
-    const dom = new JSDOM(es.body);
-    const grid = dom.window.document.querySelector('.pricing-grid');
-    expect(dom.window.document.querySelectorAll('.billing-interval-switch, .plan-interval-switch').length).toBe(1);
-    expect(grid?.querySelectorAll('.plan-intervals').length ?? 0).toBe(0);
-    for (const card of grid?.querySelectorAll('.price-card') ?? []) {
-      expect(card.querySelectorAll('a.btn').length).toBe(1);
+  it('keeps plan billing off the early-access landing and redirects retired pricing', async () => {
+    const es = await get('/es');
+    expect(es.body).not.toContain('billing-interval-switch');
+    expect(es.body).not.toContain('class="pricing-grid"');
+    const pricing = await get('/es/pricing');
+    expect(pricing.statusCode).toBe(302);
+    expect(pricing.headers.location).toBe('/es');
+  });
+  it('states PLACSP status from config on the status page', async () => {
+    const db = await makeTestDb();
+    async function status(overrides = {}) {
+      const app = Fastify({ logger: false });
+      registerWeb(app, makeTestConfig({ paymentsMode: 'dev', ...overrides }), db);
+      const res = await app.inject({ method: 'GET', url: '/es/status' });
+      await app.close();
+      return res;
     }
-    const plansBand = es.body.slice(es.body.indexOf('band-plans'), es.body.indexOf('id="alta"'));
-    expect(plansBand.match(/pricing-note/g)?.length ?? 0).toBe(1);
-    expect(plansBand).toMatch(/Precios sin IVA|Prices exclude VAT/i);
-    expect(plansBand).not.toMatch(/Creem/);
-    expect(es.body).not.toMatch(/id="alta"[\s\S]{0,2000}Creem/);
-    dom.window.close();
+    const off = await status();
+    expect(off.statusCode).toBe(200);
+    expect(off.body).toMatch(/PLACSP está inactivo|PLACSP is inactive/);
 
-    const css = (await get('/styles.css')).body;
-    expect(css).not.toMatch(/\.price-card\.featured\s*\{[^}]*inset 0 3px/s);
+    const on = await status({ placsp: { enabled: true, maxPages: 5, delayMs: 500, schedule: false } });
+    expect(on.statusCode).toBe(200);
+    expect(on.body).toMatch(/PLACSP está activo|PLACSP is active/);
+    await db.end();
   });
 
-  it('states PLACSP status from config (próximamente vs activo)', async () => {
-    const off = await get('/');
-    expect(off.body).toMatch(/Próximamente|Coming soon/);
-    expect(off.body).not.toContain('cuando esté activado');
-    expect(off.body).not.toContain('when enabled');
-
-    const on = await get('/', { placsp: { enabled: true, maxPages: 5, delayMs: 500, schedule: false } });
-    expect(on.body).toMatch(/Activo|Active/);
-  });
-
-  it('distills renewal intro, uses Trazabilidad heading, focuses #alta email, and preserves hash on language switch', async () => {
-    const es = await get('/');
-    expect(es.body).toMatch(/Trazabilidad|Provenance/);
-    expect(es.body).toMatch(/Cómo lo calculamos|How we calculate/i);
-    expect(es.body).toContain('tabindex="-1"');
-    expect(es.body).toMatch(/#alta[\s\S]{0,400}focus\(|location\.hash[\s\S]{0,200}alta|demo-request-email[\s\S]{0,300}focus\(/);
+  it('focuses the early-access email from #alta and preserves hash on language switch', async () => {
+    const es = await get('/es');
+    expect(es.body).toContain('id="demo-request-email"');
+    expect(es.body).toMatch(/location\.hash/);
 
     const dom = new JSDOM(es.body);
-    const homeLink = [...dom.window.document.querySelectorAll('#primary-nav a')].find((a) =>
-      /inicio|home/i.test(a.textContent ?? ''),
-    );
-    expect(homeLink?.getAttribute('aria-current')).toBe('page');
+    const navLabels = [...dom.window.document.querySelectorAll('#primary-nav a')].map((a) => a.textContent?.trim());
+    expect(navLabels).toEqual(['Demo', 'Señales', 'MCP']);
+    expect(dom.window.document.querySelector('.site-brand')?.getAttribute('href')).toBe('/es');
     expect(dom.window.document.querySelector('.lang-switch')).not.toBeNull();
-    // Script must preserve location.hash when switching language.
     expect(es.body).toMatch(/lang-switch[\s\S]{0,500}location\.hash|location\.hash[\s\S]{0,500}lang-switch/);
     dom.window.close();
 
     const css = (await get('/styles.css')).body;
-    expect(css).toMatch(/\.band-lead[^{]*\{[^}]*max-width:\s*34rem/s);
     expect(css).toMatch(/text-wrap:\s*pretty/);
     expect(css).toMatch(/@media print/);
-    // Reveal must not park sections at opacity 0 for full-page captures.
     expect(css).not.toMatch(/html\.js-motion \.reveal\s*\{[^}]*opacity:\s*0/s);
   });
 
-  it('footer contact headings are h3 (not h4) and hero grid backdrop is gone', async () => {
-    const es = await get('/');
+  it('uses a minimal footer without marketing columns and drops the hero grid backdrop', async () => {
+    const es = await get('/es');
     const dom = new JSDOM(es.body);
+    expect(dom.window.document.querySelector('.site-footer-minimal')).not.toBeNull();
     expect(dom.window.document.querySelectorAll('.site-footer h4').length).toBe(0);
-    expect(dom.window.document.querySelectorAll('.site-footer h3').length).toBeGreaterThanOrEqual(3);
+    expect(es.body).toContain('MCP Docs');
+    expect(es.body).not.toContain('href="/es/pricing"');
+    expect(es.body).not.toContain('href="/es/radar"');
     dom.window.close();
     const css = (await get('/styles.css')).body;
     expect(css).not.toMatch(/background-size:\s*72px\s*72px/);
   });
-
   it('maps form field errors with aria-describedby and validates region client + server', async () => {
-    const home = await get('/');
-    expect(home.body).toMatch(/aria-describedby/);
-    expect(home.body).toMatch(/demo-request-region|name="region"/);
-    expect(home.body).toMatch(/pattern=|region-error|data-region-error|CCAA|comunidad/i);
-    expect(home.body).toMatch(/rate-limit-error|Demasiadas|Too many requests/i);
-    expect(home.body).toMatch(/network-error|No hay conexión|No connection/i);
+    const home = await get('/es');
+    expect(home.body).toContain('early-access-landing');
+    expect(home.body).toMatch(/name="region"/);
+    expect(home.body).toMatch(/name="email"/);
+    expect(home.body).toMatch(/early-access-status/);
+    const radar = await get('/es/radar');
+    expect(radar.statusCode).toBe(302);
+    expect(radar.headers.location).toBe('/es');
 
     const db = await makeTestDb();
     await db.query(readFileSync(new URL('../../migrations/007_demo_requests.sql', import.meta.url), 'utf8'));

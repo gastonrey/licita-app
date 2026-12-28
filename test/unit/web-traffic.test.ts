@@ -102,14 +102,14 @@ describe('onResponse page classification (011)', () => {
     await app.close();
   });
 
-  it('marks GET /pricing as kind=page (public HTML route)', async () => {
+  it('marks redirected GET /pricing as not a page view', async () => {
     const { db, logs } = await makeHookDb();
     const app = await buildServer(config, db);
     registerWeb(app, config);
     await app.inject({ method: 'GET', url: '/pricing' });
     await waitForRows(logs, 1);
     const { rows } = await logs.query('SELECT kind, endpoint FROM request_logs ORDER BY id');
-    expect(rows[0]).toMatchObject({ kind: 'page', endpoint: 'GET /pricing' });
+    expect(rows[0]).toMatchObject({ kind: 'api', endpoint: 'GET /pricing' });
     await app.close();
   });
 

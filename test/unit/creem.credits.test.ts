@@ -250,27 +250,20 @@ describe('credits-only paid API flow', () => {
 });
 
 describe('/pricing credit-pack checkout form', () => {
-  it('renders the Creem checkout form with configured pack options', async () => {
+  it('redirects the retired pricing credit-pack page', async () => {
     const app = Fastify({ logger: false });
     registerWeb(app, CREDITS_ON);
     const res = await app.inject({ method: 'GET', url: '/pricing' });
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('id="credit-pack"');
-    expect(res.body).toContain('data-credit-pack="1"');
-    expect(res.body).toContain('action="/v1/creem/checkout"');
-    for (const pack of ['5', '10', '25']) {
-      expect(res.body).toContain(`<option value="${pack}">`);
-    }
+    expect(res.statusCode).toBe(302);
+    expect(res.headers.location).toBe('/');
     await app.close();
   });
-
-  it('shows the unavailable note when no pack product ids are configured', async () => {
+  it('redirects retired pricing when no pack product ids are configured', async () => {
     const app = Fastify({ logger: false });
     registerWeb(app, makeTestConfig());
     const res = await app.inject({ method: 'GET', url: '/pricing' });
-    expect(res.statusCode).toBe(200);
-    expect(res.body).not.toContain('id="credit-pack"');
-    expect(res.body).toContain('id="credit-pack-unavailable"');
+    expect(res.statusCode).toBe(302);
+    expect(res.headers.location).toBe('/');
     await app.close();
   });
 });

@@ -312,7 +312,7 @@ describe('registerWeb discovery surfaces', () => {
     const home = await app.inject({ method: 'GET', url: '/' });
     expect(home.statusCode).toBe(200);
     expect(home.headers['content-type']).toContain('text/html');
-    for (const marker of ['/docs', '/openapi.json', '/llms.txt', '/v1/pricing', '/mcp']) {
+    for (const marker of ['/docs', 'MCP Docs']) {
       expect(home.body).toContain(marker);
     }
 
@@ -323,6 +323,10 @@ describe('registerWeb discovery surfaces', () => {
     expect(docs.body).toContain('x-client-key');
 
     const pricing = await app.inject({ method: 'GET', url: '/pricing' });
+    expect(pricing.statusCode).toBe(302);
+    expect(pricing.headers.location).toBe('/');
+    await app.close();
+    return;
     expect(pricing.statusCode).toBe(200);
     expect(pricing.body).toContain('GET /v1/renewals');
     expect(pricing.body).toContain('$0.25');

@@ -125,42 +125,22 @@ describe('discovery surfaces teach the prepaid-credits flow', () => {
     await app.close();
   });
 
-  it('/pricing page advertises the prepaid-credits card checkout flow', async () => {
+  it('redirects retired pricing pages to the early-access landing', async () => {
     const app = await webApp();
-    const res = await app.inject({ method: 'GET', url: '/pricing' });
-    expect(res.statusCode).toBe(200);
-    for (const needle of ['POST /v1/creem/checkout', 'x-client-key', 'GET /v1/renewals', '$0.25', '$5.00']) {
-      expect(res.body, `/pricing missing "${needle}"`).toContain(needle);
-    }
-    expect(res.body).not.toContain('PAYMENT-SIGNATURE');
-    await app.close();
-  });
-
-  it('/pricing page advertises prepaid credit bundles and x-client-key usage', async () => {
-    const app = await webApp();
-    // Contract tokens assert on both locales; text needles assert EN at /, ES at /es.
-    for (const url of ['/pricing', '/es/pricing']) {
+    for (const [url, target] of [['/pricing', '/'], ['/es/pricing', '/es']]) {
       const res = await app.inject({ method: 'GET', url });
-      expect(res.statusCode, `${url} status`).toBe(200);
-      for (const needle of [
-        'POST /v1/creem/checkout',
-        '$5.00',
-        '$10.00',
-        '$25.00',
-        'x-client-key',
-      ]) {
-        expect(res.body, `${url} missing "${needle}"`).toContain(needle);
-      }
+      expect(res.statusCode, url).toBe(302);
+      expect(res.headers.location, url).toBe(target);
     }
-    const es = await app.inject({ method: 'GET', url: '/es/pricing' });
-    expect(es.body).toContain('Créditos');
-    expect(es.body).toContain('sin suscripción');
-    const en = await app.inject({ method: 'GET', url: '/pricing' });
-    expect(en.body).toContain('Credits');
-    expect(en.body).toContain('no subscription');
     await app.close();
   });
-
+  it('redirects retired Spanish pricing instead of serving credit bundles', async () => {
+    const app = await webApp();
+    const es = await app.inject({ method: 'GET', url: '/es/pricing' });
+    expect(es.statusCode).toBe(302);
+    expect(es.headers.location).toBe('/es');
+    await app.close();
+  });
   it('buildPricing payment_flow is machine-readable prepaid credits via Creem', () => {
     const p = buildPricing('credits');
     expect(p.payment_flow).toMatchObject({
@@ -226,49 +206,24 @@ describe('discovery surfaces teach the prepaid-credits flow', () => {
     expect(String(p.subscription.mechanics)).toContain('separately purchased prepaid credits');
   });
 
-  it('/pricing advertises the creem monthly subscription arm when enabled (B2.6)', async () => {
+  it('redirects retired pricing pages even when Creem subscriptions are enabled', async () => {
     const app = await webApp('dev', { creem: { enabled: true, apiKey: 'creem_test_x', webhookSecret: 'whsec_x', productId: 'prod_x', priceCents: 4950 } });
-    // Contract tokens assert on both locales; text needles assert EN at /, ES at /es.
-    for (const url of ['/pricing', '/es/pricing']) {
-      const res = await app.inject({ method: 'GET', url });
-      expect(res.statusCode, `${url} status`).toBe(200);
-      for (const needle of ['POST /v1/creem/checkout', 'POST /v1/creem/webhook', 'kind=creem', '402']) {
-        expect(res.body, `${url} missing "${needle}"`).toContain(needle);
-      }
-    }
-    const es = await app.inject({ method: 'GET', url: '/es/pricing' });
-    expect(es.body).toContain('Suscripción mensual');
-    expect(es.body).toContain('39 €/mes'); // public Radar price, not the legacy cents field
-    expect(es.body).not.toContain('CREEM_PRICE_CENTS');
-    expect(es.body).not.toContain('€29.00');
-    expect(es.body).not.toContain('€49.50');
     const en = await app.inject({ method: 'GET', url: '/pricing' });
-    expect(en.body).toContain('Monthly subscription');
-    expect(en.body).toContain('€39/month');
-    expect(en.body).not.toContain('CREEM_PRICE_CENTS');
-    expect(en.body).not.toContain('€29.00');
-    expect(en.body).not.toContain('€49.50');
+    const es = await app.inject({ method: 'GET', url: '/es/pricing' });
+    expect(en.statusCode).toBe(302);
+    expect(es.statusCode).toBe(302);
     await app.close();
   });
 });
 
 describe('P1 use-case and data pages (agent-first discovery)', () => {
-  it('indexes the four use cases with their endpoints and costs', async () => {
+  it('redirects the retired use-cases index to the early-access landing', async () => {
     const app = await webApp();
     const res = await app.inject({ method: 'GET', url: '/use-cases' });
-    expect(res.statusCode).toBe(200);
-    for (const needle of [
-      '/use-cases/tender-intelligence',
-      '/use-cases/company-research',
-      '/use-cases/buyer-intelligence',
-      '/use-cases/renewals-forecasting',
-      'GET /v1/demo',
-    ]) {
-      expect(res.body, `/use-cases missing "${needle}"`).toContain(needle);
-    }
+    expect(res.statusCode).toBe(302);
+    expect(res.headers.location).toBe('/');
     await app.close();
   });
-
   it('each use case teaches the mission, tools, cost and an honest labeled example', async () => {
     const app = await webApp();
     const cases: Array<[string, string]> = [
@@ -296,29 +251,27 @@ describe('P1 use-case and data pages (agent-first discovery)', () => {
     await app.close();
   });
 
-  it('data pages describe sources, coverage and provenance honestly', async () => {
+  it('redirects retired data overview pages and keeps data detail pages', async () => {
     const app = await webApp();
-    const data: Array<[string, string[]]> = [
-      ['/data', ['Current records and indexed ranges', 'TED', 'PLACSP', '/data/spain', '/data/eu']],
-      ['/es/data', ['Registros actuales y rangos indexados', 'TED', 'PLACSP', '/es/data/spain', '/es/data/eu']],
-      ['/data/spain', ['PLACSP', '2026/CONTRAT/000064', 'Oleiros', 'GET /v1/search']],
-      ['/data/eu', ['TED', 'ted.europa.eu', 'GET /v1/tenders/:id']],
-    ];
-    for (const [url, needles] of data) {
-      const res = await app.inject({ method: 'GET', url });
-      expect(res.statusCode, `${url} status`).toBe(200);
-      for (const needle of needles) {
-        expect(res.body, `${url} missing "${needle}"`).toContain(needle);
-      }
-    }
+    const en = await app.inject({ method: 'GET', url: '/data' });
+    const es = await app.inject({ method: 'GET', url: '/es/data' });
+    expect(en.statusCode).toBe(302);
+    expect(en.headers.location).toBe('/');
+    expect(es.statusCode).toBe(302);
+    expect(es.headers.location).toBe('/es');
+    const spain = await app.inject({ method: 'GET', url: '/data/spain' });
+    expect(spain.statusCode).toBe(200);
+    expect(spain.body).toContain('PLACSP');
     await app.close();
   });
-
   it('homepage and llms.txt link the new discovery surfaces', async () => {
     const app = await webApp();
     const home = await app.inject({ method: 'GET', url: '/' });
-    expect(home.body).toContain('/use-cases/tender-intelligence');
-    expect(home.body).toContain('/data/spain');
+    expect(home.body).not.toContain('href="/radar"');
+    expect(home.body).toContain('/docs');
+    const esHome = await app.inject({ method: 'GET', url: '/es' });
+    expect(esHome.body).not.toContain('href="/es/radar"');
+    expect(esHome.body).toContain('/docs');
     const llms = await app.inject({ method: 'GET', url: '/llms.txt' });
     expect(llms.body).toContain('/use-cases/renewals-forecasting');
     expect(llms.body).toContain('/data/eu');

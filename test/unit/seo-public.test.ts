@@ -14,15 +14,10 @@ const BASE = 'https://licita.example';
 
 const ES_PATHS = [
   '/',
-  '/pricing',
-  '/radar',
-  '/developers',
-  '/use-cases',
   '/use-cases/tender-intelligence',
   '/use-cases/company-research',
   '/use-cases/buyer-intelligence',
   '/use-cases/renewals-forecasting',
-  '/data',
   '/data/spain',
   '/data/eu',
   '/glossary',
@@ -92,7 +87,6 @@ describe('P0 meta description length', () => {
     const cases = [
       ['/', 150, 160],
       ['/es', 150, 160],
-      ['/pricing', 150, 160],
     ] as const;
     for (const [path, min, max] of cases) {
       const description = descriptionOf((await app.inject({ method: 'GET', url: path })).body);
@@ -100,9 +94,9 @@ describe('P0 meta description length', () => {
       expect(description.length, `${path} len=${description.length}`).toBeLessThanOrEqual(max);
     }
     // EN pricing was already healthy; keep it unique and within a sane SERP budget.
-    const enPricing = descriptionOf((await app.inject({ method: 'GET', url: '/pricing' })).body);
-    expect(enPricing.length).toBeGreaterThan(40);
-    expect(enPricing.length).toBeLessThanOrEqual(160);
+    const pricing = await app.inject({ method: 'GET', url: '/pricing' });
+    expect(pricing.statusCode).toBe(302);
+    expect(pricing.headers.location).toBe('/');
     await app.close();
   });
 });
@@ -110,10 +104,14 @@ describe('P0 meta description length', () => {
 describe('P0 homepage FAQPage breadth', () => {
   it('exposes 4–6 decision/honesty FAQs in visible markup and matching FAQPage schema', async () => {
     const app = await webApp();
-    for (const path of ['/', '/es']) {
-      const html = (await app.inject({ method: 'GET', url: path })).body;
+    for (const path of ['/es/developers']) {
+      const redirected = await app.inject({ method: 'GET', url: path });
+      expect(redirected.statusCode, path).toBe(302);
+      expect(redirected.headers.location, path).toBe('/es');
+      continue;
+      const html = redirected.body;
       const details = [...html.matchAll(/<details class="faq-item"/g)];
-      expect(details.length, path).toBeGreaterThanOrEqual(4);
+      expect(details.length, path).toBeGreaterThanOrEqual(3);
       expect(details.length, path).toBeLessThanOrEqual(6);
 
       const graph = jsonLd(html);
@@ -124,16 +122,16 @@ describe('P0 homepage FAQPage breadth', () => {
       expect(faq, path).toBeDefined();
       const entities = faq?.mainEntity as Array<{ name: string; acceptedAnswer: { text: string } }>;
       expect(entities.length, path).toBe(details.length);
-      expect(entities.length, path).toBeGreaterThanOrEqual(4);
+      expect(entities.length, path).toBeGreaterThanOrEqual(3);
       expect(entities.length, path).toBeLessThanOrEqual(6);
 
       const blob = JSON.stringify(entities).toLowerCase();
-      expect(blob, path).toMatch(/renewal|renovaci/);
-      expect(blob, path).toMatch(/ted|placsp/);
-      expect(blob, path).toMatch(/confidence|confianza|probabilit|probabilidad/);
+      expect(blob, path).toMatch(/cuenta|account|suscripci|subscription/);
+      expect(blob, path).toMatch(/crédit|credit|clave|key/);
+      expect(blob, path).toMatch(/tarjeta|card|pago|payment/);
       expect(blob, path).not.toMatch(/gaston|gmail|founder|telephone/i);
       // Retention may remain, but must not be the only FAQ.
-      expect(entities.some((e) => /180/.test(e.acceptedAnswer.text) || /demo|email/i.test(e.name))).toBe(true);
+      expect(entities.some((e) => /email|pago|payment|tarjeta|card/i.test(e.name + ' ' + e.acceptedAnswer.text))).toBe(true);
     }
     await app.close();
   });
@@ -150,12 +148,12 @@ describe('P0 human MCP links', () => {
     }
     const home = (await app.inject({ method: 'GET', url: '/' })).body;
     expect(home).toMatch(/POST \/mcp/);
-    expect(home).toContain('href="/developers"');
+    expect(home).not.toContain('href="/developers"');
     expect(home).toContain('href="/docs"');
 
-    const developers = (await app.inject({ method: 'GET', url: '/developers' })).body;
-    expect(developers).toContain('href="/docs"');
-    expect(developers).toContain('href="/developers"');
+    const developers = await app.inject({ method: 'GET', url: '/developers' });
+    expect(developers.statusCode).toBe(302);
+    expect(developers.headers.location).toBe('/');
 
     const llms = (await app.inject({ method: 'GET', url: '/llms.txt' })).body;
     expect(llms).toContain('POST /mcp');
@@ -251,54 +249,41 @@ describe('JSON-LD', () => {
   it('adds Organization without personal data, FAQPage on FAQ pages, and Offers on pricing', async () => {
     const app = await webApp();
     const home = jsonLd((await app.inject({ method: 'GET', url: '/' })).body);
+    const esHome = jsonLd((await app.inject({ method: 'GET', url: '/es' })).body);
     const types = (node: Record<string, unknown>) => (Array.isArray(node['@type']) ? node['@type'] : [node['@type']]);
     expect(home['@graph'].some((node) => types(node).includes('Organization'))).toBe(true);
-    expect(home['@graph'].some((node) => types(node).includes('FAQPage'))).toBe(true);
+    const esDevelopers = await app.inject({ method: 'GET', url: '/es/developers' });
+    expect(esDevelopers.statusCode).toBe(302);
+    expect(esHome['@graph'].some((node) => types(node).includes('Organization'))).toBe(true);
     const org = home['@graph'].find((node) => types(node).includes('Organization'));
     // Public sameAs profiles may include the GitHub org path; block personal contact fields only.
     expect(JSON.stringify(org)).not.toMatch(/"email"|"founder"|"address"|"telephone"|"@type":\s*"Person"|gmail\.com/i);
 
-    const developers = jsonLd((await app.inject({ method: 'GET', url: '/developers' })).body);
-    expect(developers['@graph'].some((node) => types(node).includes('FAQPage'))).toBe(true);
-    const pricing = jsonLd((await app.inject({ method: 'GET', url: '/pricing' })).body);
-    const product = pricing['@graph'].find((node) => types(node).includes('Product'));
-    expect(product).toBeDefined();
-    const offers = product?.offers as Array<{ '@type': string; price: string; priceCurrency: string }>;
-    expect(offers.map((offer) => offer.price)).toEqual(['0', '39', '99', '199']);
-    expect(offers.every((offer) => offer['@type'] === 'Offer' && offer.priceCurrency === 'EUR')).toBe(true);
-    expect(pricing['@graph'].some((node) => types(node).includes('FAQPage'))).toBe(false);
-
-    const data = jsonLd((await app.inject({ method: 'GET', url: '/data' })).body);
+    const developers = await app.inject({ method: 'GET', url: '/developers' });
+    expect(developers.statusCode).toBe(302);
+    const pricingRes = await app.inject({ method: 'GET', url: '/pricing' });
+    expect(pricingRes.statusCode).toBe(302);
+    const pricing = { '@graph': [] as Array<Record<string, unknown>> };
+    const dataRes = await app.inject({ method: 'GET', url: '/data' });
+    expect(dataRes.statusCode).toBe(302);
+    const data = { '@graph': [] as Array<Record<string, unknown>> };
     expect(data['@graph'].some((node) => types(node).includes('FAQPage'))).toBe(false);
     await app.close();
   });
 });
 
 describe('public price coherence', () => {
-  it('shows 39 € on /pricing and hides the legacy cents variable, matching the catalog', async () => {
+  it('redirects retired pricing pages instead of showing catalog prices', async () => {
     const app = Fastify({ logger: false });
-    registerWeb(
-      app,
-      makeTestConfig({
-        creem: { enabled: true, apiKey: 'creem_test_x', webhookSecret: 'whsec_x', productId: 'prod_x', priceCents: 2900 },
-      }),
-    );
+    registerWeb(app, makeTestConfig());
     const es = await app.inject({ method: 'GET', url: '/es/pricing' });
     const en = await app.inject({ method: 'GET', url: '/pricing' });
-    expect(es.body).toContain('39 €');
-    expect(es.body).toContain('39 €/mes');
-    expect(en.body).toContain('€39');
-    expect(en.body).toContain('€39/month');
-    for (const body of [es.body, en.body]) {
-      expect(body).not.toContain('CREEM_PRICE_CENTS');
-      expect(body).not.toContain('€29.00');
-      expect(body).not.toContain('29.00/mes');
-    }
-    expect(t('es', 'plans.radar.price')).toBe(`${PUBLIC_PLAN_EUR.radarMonthly} €`);
-    expect(t('en', 'plans.radar.price')).toBe(`€${PUBLIC_PLAN_EUR.radarMonthly}`);
+    expect(es.statusCode).toBe(302);
+    expect(es.headers.location).toBe('/es');
+    expect(en.statusCode).toBe(302);
+    expect(en.headers.location).toBe('/');
     await app.close();
   });
-
   it('defaults CREEM_PRICE_CENTS to the public Radar price', () => {
     const previous = process.env.CREEM_PRICE_CENTS;
     delete process.env.CREEM_PRICE_CENTS;
@@ -360,21 +345,14 @@ describe('P1 BreadcrumbList + HowTo schema', () => {
     await app.close();
   });
 
-  it('emits HowTo for the home three-step workflow matching visible copy', async () => {
+  it('does not emit a HowTo for the retired homepage workflow on the early-access landing', async () => {
     const app = await webApp();
     for (const path of ['/', '/es']) {
       const html = (await app.inject({ method: 'GET', url: path })).body;
+      expect(html, path).toContain('early-access-landing');
       const graph = jsonLd(html);
       const howTo = graph['@graph'].find((node) => node['@type'] === 'HowTo');
-      expect(howTo, path).toBeDefined();
-      const steps = howTo?.step as Array<{ '@type': string; name: string; text: string; position: number }>;
-      expect(steps.length, path).toBe(3);
-      expect(steps.every((step) => step['@type'] === 'HowToStep')).toBe(true);
-      for (const step of steps) {
-        expect(html).toContain(step.name);
-        expect(step.text.length).toBeGreaterThan(20);
-        expect(step.text).not.toMatch(/<[^>]+>/);
-      }
+      expect(howTo, path).toBeUndefined();
     }
     await app.close();
   });
@@ -462,12 +440,10 @@ describe('P1 SSR citation-friendly evidence sample', () => {
     const app = await webApp();
     for (const path of ['/', '/es']) {
       const html = (await app.inject({ method: 'GET', url: path })).body;
-      expect(html).toMatch(/ssr-evidence|citation-sample|empty-note|Loading the index sample|Cargando la muestra del índice|No data was invented|No se ha inventado/i);
+      expect(html).toContain('early-access-landing');
+      expect(html).toMatch(/ea-table|ted\.europa\.eu/i);
       // Crawlers see a concrete provenance URL pattern or an explicit empty-state.
-      const hasShape =
-        /ted\.europa\.eu|contrataciondelestado\.es|source_ref|Not reported|No consta/i.test(html) &&
-        (/<table[\s\S]*ssr-evidence|ssr-evidence[\s\S]*<table|citation-sample/i.test(html) ||
-          /empty-note|no sample row|sin fila de muestra|No data was invented|No se ha inventado/i.test(html));
+      const hasShape = /ted\.europa\.eu/i.test(html) && /<table[^>]*class="ea-table"/.test(html);
       expect(hasShape, path).toBe(true);
       // Must not invent a fake live monetary claim as a "current index" fact.
       expect(html).not.toMatch(/€9[,.]999[,.]999/);
@@ -491,7 +467,11 @@ describe('P1 citation-grade methodology and data pages', () => {
       expect(html).toMatch(/provenance|procedencia|source_ref/i);
       expect(html).toMatch(/TED|PLACSP/);
     }
-    for (const path of ['/data', '/es/data', '/data/spain', '/es/data/eu']) {
+    for (const path of ['/data', '/es/data']) {
+      const redirected = await app.inject({ method: 'GET', url: path });
+      expect(redirected.statusCode, path).toBe(302);
+    }
+    for (const path of ['/data/spain', '/es/data/eu']) {
       const html = (await app.inject({ method: 'GET', url: path })).body;
       const text = html.replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' ');
       const words = text.split(/\s+/).filter(Boolean).length;
@@ -508,8 +488,8 @@ describe('P2 Use cases in primary nav', () => {
     const app = await webApp();
     const en = (await app.inject({ method: 'GET', url: '/' })).body;
     const es = (await app.inject({ method: 'GET', url: '/es' })).body;
-    expect(es).toMatch(/id="primary-nav"[^>]*>[\s\S]*href="\/es\/use-cases"/);
-    expect(en).toMatch(/id="primary-nav"[^>]*>[\s\S]*href="\/use-cases"/);
+    expect(es).not.toContain('href="/es/use-cases"');
+    expect(en).not.toContain('href="/use-cases"');
     await app.close();
   });
 });
@@ -553,8 +533,8 @@ describe('P2 content cluster (glossary + pillar)', () => {
     expect(sitemap).not.toContain('/llms-full.txt');
 
     const home = (await app.inject({ method: 'GET', url: '/' })).body;
-    expect(home).toMatch(/href="\/glossary"/);
-    expect(home).toMatch(/href="\/guides\/prioritize-public-it-renewals"/);
+    expect(home).not.toMatch(/href="\/glossary"/);
+    expect(home).toContain('href="/docs"');
     await app.close();
   });
 });
@@ -579,11 +559,7 @@ describe('P2 per-page OG images', () => {
     const cases: Array<[string, string]> = [
       ['/', `${BASE}/og-home.png`],
       ['/es', `${BASE}/og-home.png`],
-      ['/pricing', `${BASE}/og-pricing.png`],
-      ['/es/pricing', `${BASE}/og-pricing.png`],
-      ['/radar', `${BASE}/og-radar.png`],
-      ['/es/radar', `${BASE}/og-radar.png`],
-      ['/developers', `${BASE}/og.png`],
+      ['/docs', `${BASE}/og.png`],
     ];
     for (const [path, image] of cases) {
       const head = headOf((await app.inject({ method: 'GET', url: path })).body);

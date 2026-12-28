@@ -28,24 +28,17 @@ const CREEM_ON: Partial<AppConfig> = {
 // Needles shared by both locales: deterministic markup, form contract,
 // endpoint references — never translated, never changed by the content flip.
 const CONTRACT_NEEDLES = [
-  'evidence-rail',
   'skip-link',
-  'action="/v1/demo/request"',
-  "fetch('/v1/demo/request?source=homepage",
+  'action="/v1/demo/request?source=early-access"',
   'type="email"',
   'autocomplete="email"',
-  'inputmode="email"',
-  'spellcheck="false"',
   'aria-live="polite"',
   'site-footer',
-  'source_metadata',
-  'evidence-lines',
   '<link rel="stylesheet" href="/styles.css">',
   'TED',
-  'PLACSP',
-  'id="renewal-table"',
   'id="alta"',
-  '/v1/radar/preview?cpv=72&window_months=12',
+  'early-access-landing',
+  'id="early-access-form"',
 ];
 
 describe('human homepage (English at /, Spanish at /es)', () => {
@@ -54,28 +47,28 @@ describe('human homepage (English at /, Spanish at /es)', () => {
       {
         url: '/es',
         lang: 'es',
-        hero: 'Prepara la relicitación antes de que salga el anuncio',
-        builtOn: 'Construido sobre fuentes primarias',
-        lastIngestion: 'última ingesta con éxito',
-        notReported: 'No consta',
-        days: '180 días',
-        evidenceRef: 'enlace al origen',
-        footer: ['Metodología', 'Seguridad', 'Términos', 'Estado'],
-        research: 'Empieza gratis',
+        hero: 'Los contratos públicos de IT de tu competencia en la UE están venciendo',
+        builtOn: 'Radar determinista de renovaciones',
+        lastIngestion: 'Adjudicatario actual',
+        notReported: 'Empezar trial gratis de 14 días',
+        days: 'Sin tarjeta de crédito',
+        evidenceRef: 'Ver con audio · 0:46',
+        footer: ['Privacidad', 'Términos', 'MCP Docs'],
+        research: 'Empezar trial gratis de 14 días',
         switchTo: 'en',
         switchLabel: 'English',
       },
       {
         url: '/',
         lang: 'en',
-        hero: 'Prepare for re\u2011tender before the notice is published',
-        builtOn: 'Built on primary sources',
-        lastIngestion: 'last successful ingestion',
-        notReported: 'Not reported',
-        days: '180 days',
-        evidenceRef: 'upstream',
-        footer: ['Methodology', 'Security', 'Terms', 'Status'],
-        research: 'Start free',
+        hero: 'Your competitors&rsquo; EU public IT contracts are expiring',
+        builtOn: 'Deterministic renewal radar',
+        lastIngestion: 'Current incumbent',
+        notReported: 'Start 14-day free trial',
+        days: 'No credit card required',
+        evidenceRef: 'Watch with sound · 0:46',
+        footer: ['Privacy', 'Terms', 'MCP Docs'],
+        research: 'Start 14-day free trial',
         switchTo: 'es',
         switchLabel: 'Español',
       },
@@ -114,11 +107,11 @@ describe('human homepage (English at /, Spanish at /es)', () => {
 
   it('renders a truthful no-JS success state from the redirect query on both locales', async () => {
     const es = await page('/es?demo=success');
-    expect(es.body).toContain('Alta recibida');
-    expect(es.body).toContain('no se ha reservado ninguna reunión');
+    expect(es.body).toContain('Solicitud recibida');
+    expect(es.body).toContain('Revisa tu email');
     const en = await page('/?demo=success');
-    expect(en.body).toContain('Signup received');
-    expect(en.body).toContain('no meeting was booked');
+    expect(en.body).toContain('Request received');
+    expect(en.body).toContain('Check your email');
   });
 
   it('states the real demo-retention rule on the privacy page in both locales', async () => {
@@ -139,114 +132,47 @@ describe('human homepage (English at /, Spanish at /es)', () => {
 
   it('homepage leads with the SME plans and keeps pay-per-call off the hero, on both locales', async () => {
     const es = await page('/es', CREEM_ON);
-    expect(es.body).toContain('39 €');
-    expect(es.body).toContain('99 €');
-    expect(es.body).toContain('199 €');
-    expect(es.body).toContain('billing-interval-switch');
-    expect(es.body).toContain('data-interval="monthly"');
-    expect(es.body).toContain('data-interval="annual"');
-    expect(es.body).not.toContain('plan=team&amp;interval=annual');
+    expect(es.body).toContain('early-access-landing');
+    expect(es.body).toContain('Empezar trial gratis de 14 días');
     expect(es.body).not.toContain('TODO(owner)');
     expect(es.body).not.toContain('CREEM_PRODUCT_ID_RADAR');
     expect(es.body).not.toContain('x-client-key');
     expect(es.body).not.toContain('USDC');
 
     const en = await page('/', CREEM_ON);
-    expect(en.body).toContain('€39');
-    expect(en.body).toContain('€99');
-    expect(en.body).toContain('€199');
-    expect(en.body).toContain('billing-interval-switch');
+    expect(en.body).toContain('early-access-landing');
+    expect(en.body).toContain('Start 14-day free trial');
     expect(en.body).not.toContain('CREEM_PRODUCT_ID_PRO');
     expect(en.body).not.toContain('TODO(owner)');
     expect(en.body).not.toContain('x-client-key');
-    expect(en.body).not.toContain('pay-per-call');
   });
 
-  it('opens Creem checkout for a configured plan and records interest when the product id is missing', async () => {
-    const plans = {
-      radarMonthly: 'prod_DQLeAZkGLgSWSBe79doNr',
-      radarAnnual: 'prod_39q3c29aWwXvkE4pqU4YUT',
-      proMonthly: 'prod_4Iyrui9hjVwSeftMImc9Yg',
-      proAnnual: 'prod_3vkS91sGzp4aueHBuRCNEH',
-      teamMonthly: 'prod_5z4JBpuINvsVJNU0avrcy0',
-    };
-    const interest = await page('/es/pricing?plan=radar&interval=annual', CREEM_ON);
-    expect(interest.statusCode).toBe(200);
-    expect(interest.body).not.toContain('data-checkout="1"');
-    expect(interest.body).toContain('Avisarme cuando se abra');
-    expect(interest.body).toContain('El pago todavía no está activo en este entorno');
-    expect(interest.body).toContain('te avisaremos cuando se abra el checkout de Radar');
-    expect(interest.body).toContain('data-success="Listo. Guardamos tu interés en Radar. Te escribiremos a {email} cuando se abra el pago. No se ha pedido tarjeta."');
-    expect(interest.body).toContain('España — comunidades');
-    expect(interest.body).toContain('Resto de la UE — países');
-    expect(interest.body).toContain('value="FR"');
-    expect(interest.body).toContain('Francia');
-    expect(interest.body).toContain('data-success-outside=""');
-    expect(interest.body).toContain('plan=radar&amp;interval=annual');
-    expect(interest.body).toContain('href="/pricing?plan=radar&amp;interval=annual#alta"');
-    expect(interest.body).toContain('aria-current="true"');
-    expect(interest.body).not.toContain('TODO(owner)');
-
-    const paying = await page('/es/pricing?plan=radar&interval=annual', {
-      creem: { ...CREEM_ON.creem!, plans },
-    });
-    expect(paying.body).toContain('data-checkout="1"');
-    expect(paying.body).toContain('Continuar al pago');
-    expect(paying.body).toContain('El pago continúa en Creem');
-    expect(paying.body).toContain("fetch('/v1/creem/checkout'");
-    expect(paying.body).toContain('r.status === 409');
-    expect(paying.body).not.toContain(plans.radarAnnual);
-    expect(paying.body).not.toContain('TODO(owner)');
-
-    const teamOff = await page('/pricing?plan=team&interval=monthly', {
-      creem: { ...CREEM_ON.creem!, plans: { ...plans, teamMonthly: '' } },
-    });
-    expect(teamOff.body).not.toContain('data-checkout="1"');
-    expect(teamOff.body).toContain('href="/es/pricing?plan=team&amp;interval=monthly#alta"');
-    expect(teamOff.body).toContain('Notify me when it opens');
-    expect(teamOff.body).toContain('Paid checkout is not enabled on this deployment yet');
-    expect(teamOff.body).toContain('Rest of the EU — countries');
-    expect(teamOff.body).toContain('value="DE"');
-    expect(teamOff.body).toContain('Germany');
-    expect(teamOff.body).toContain('Renewal radar for software and IT (CPV 48 and 72)');
-    expect(teamOff.body).toContain('TED covers EU-wide notices above threshold');
-
-    const creemOff = await page('/es/pricing?plan=pro&interval=monthly', {
-      creem: { enabled: false, apiKey: '', webhookSecret: '', productId: '', priceCents: 2900, plans },
-    });
-    expect(creemOff.body).not.toContain('data-checkout="1"');
-    expect(creemOff.body).toContain('Avisarme cuando se abra');
+  it('redirects retired pricing checkout pages to the matching language landing', async () => {
+    const interest = await page('/es/pricing?plan=radar&interval=annual');
+    expect(interest.statusCode).toBe(302);
+    expect(interest.headers.location).toBe('/es');
+    const team = await page('/pricing?plan=team&interval=monthly');
+    expect(team.statusCode).toBe(302);
+    expect(team.headers.location).toBe('/');
   });
-
-  it('moves pay-per-call and the research brief onto /developers', async () => {
+  it('redirects retired developers and radar pages to the early-access landing', async () => {
     const es = await page('/es/developers');
-    expect(es.statusCode).toBe(200);
-    expect(es.body).toContain('POST /v1/research');
-    expect(es.body).toContain('x-client-key');
-    expect(es.body).toContain('Informe de investigación');
     const en = await page('/developers');
-    expect(en.body).toContain('Research brief');
-    expect(en.body).toContain('x-client-key');
     const radar = await page('/radar');
-    expect(radar.statusCode).toBe(200);
-    expect(radar.body).toContain('id="radar-filters"');
-    expect(radar.body).toContain('id="radar-renewals"');
-    expect(radar.body).toContain('window_months');
+    expect(es.statusCode).toBe(302);
+    expect(es.headers.location).toBe('/es');
+    expect(en.statusCode).toBe(302);
+    expect(en.headers.location).toBe('/');
+    expect(radar.statusCode).toBe(302);
+    expect(radar.headers.location).toBe('/');
   });
-
-  it('serves the demo sample script byte-identical on both locales', async () => {
+  it('serves the early-access form script on both / and /es', async () => {
     const es = await page('/es');
     const en = await page('/');
-    const extract = (body: string): string => {
-      const start = body.indexOf('<script>const sample=document.getElementById');
-      expect(start, 'demo sample script start').toBeGreaterThan(-1);
-      const end = body.indexOf('</script>', start);
-      expect(end, 'demo sample script end').toBeGreaterThan(start);
-      return body.slice(start, end);
-    };
-    const esScript = extract(es.body);
-    const enScript = extract(en.body);
-    expect(esScript.length).toBeGreaterThan(1000); // non-trivial, real content
-    expect(enScript).toBe(esScript); // byte-identical in both locales
+    expect(es.body).toContain('early-access-form');
+    expect(en.body).toContain('early-access-form');
+    expect(es.body).toContain('/v1/demo/request?source=early-access');
+    expect(en.body).toContain('/v1/demo/request?source=early-access');
+    expect(es.body).toContain('data-locale="es"');
   });
 });

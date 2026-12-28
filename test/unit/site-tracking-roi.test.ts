@@ -109,80 +109,64 @@ describe('GET /api', () => {
 });
 
 describe('public GitHub links and radar defaults', () => {
-  it('removes github.com/gastonrey/licita-app from / and /radar', async () => {
-    for (const url of ['/', '/es', '/radar', '/es/radar']) {
+  it('removes github.com/gastonrey/licita-app from the landings and redirects retired radar pages', async () => {
+    for (const url of ['/', '/es']) {
       const res = await web(url);
       expect(res.statusCode, url).toBe(200);
       expect(res.body, url).not.toContain('github.com/gastonrey/licita-app');
     }
+    for (const [url, target] of [['/radar', '/'], ['/es/radar', '/es']] as const) {
+      const res = await web(url);
+      expect(res.statusCode, url).toBe(302);
+      expect(res.headers.location, url).toBe(target);
+    }
   });
-
-  it('loads the homepage sample with cpv=72 and keeps radar default cpv=72', async () => {
-    const home = await web('/');
-    expect(home.body).toContain('/v1/radar/preview?cpv=72&window_months=12');
-    expect(home.body).not.toContain("fetch('/v1/radar/preview?window_months=12')");
+  it('redirects retired radar pages that used to default to cpv=72', async () => {
     const radar = await web('/radar');
-    expect(radar.body).toContain('value="72" selected');
-    expect(radar.body).toContain('window_months');
+    expect(radar.statusCode).toBe(302);
+    expect(radar.headers.location).toBe('/');
   });
 });
 
 describe('EU-wide B2B VAT copy', () => {
-  it('does not assume 21% Spanish VAT on every checkout', async () => {
-    for (const url of ['/pricing', '/es/pricing', '/terms', '/es/terms', '/docs', '/developers']) {
+  it('does not assume 21% Spanish VAT on surviving legal and docs pages', async () => {
+    for (const url of ['/terms', '/es/terms', '/docs']) {
       const res = await web(url);
       expect(res.statusCode, url).toBe(200);
       expect(res.body, url).not.toMatch(/21\s*%|21 %|47[.,]19/);
       expect(res.body, url).toMatch(/reverse charge|inversión del sujeto pasivo/i);
     }
+    for (const url of ['/pricing', '/es/pricing', '/developers']) {
+      const res = await web(url);
+      expect(res.statusCode, url).toBe(302);
+    }
   });
 });
 
 describe('ROI, use cases, consent, pixels and calendar CTA', () => {
-  it('renders an evidence-based CPV 72 ROI block from a real preview row', async () => {
-    const db = await makeTestDb();
-    await seedRadar(db);
-    const data = await radarPreviewData(db, { cpv: '72', window_months: 12 });
-    const row = (data.renewals as { rows: Array<Record<string, unknown>> }).rows[0];
-    expect(row.buyer).toMatchObject({ country: 'ES' });
-    const home = await web('/', { db });
-    expect(home.body).toContain('id="roi-evidence"');
-    expect(home.body).toContain('€120,000');
-    expect(home.body).toContain('ES');
-    expect(home.body).toContain('€39');
-    expect(home.body).toContain('Mantenimiento ciber');
-    const radar = await web('/radar', { db });
-    expect(radar.body).toContain('id="roi-evidence"');
-    expect(radar.body).toContain('€120,000');
-    await db.end();
+  it('redirects retired radar pages that used to render the ROI block', async () => {
+    const home = await web('/es/radar');
+    const radar = await web('/radar');
+    expect(home.statusCode).toBe(302);
+    expect(home.headers.location).toBe('/es');
+    expect(radar.statusCode).toBe(302);
+    expect(radar.headers.location).toBe('/');
   });
-
-  it('shows an honest empty ROI state when no upcoming CPV 72 value exists', async () => {
-    const db = await makeTestDb();
-    const home = await web('/', { db });
-    expect(home.body).toContain('id="roi-evidence"');
-    expect(home.body).toMatch(/No upcoming CPV 72 renewal with a reported contract value|No hay una renovación CPV 72/);
-    expect(home.body).not.toContain('€120,000');
-    await db.end();
+  it('redirects the retired radar page that used to show an empty ROI state', async () => {
+    const home = await web('/radar');
+    expect(home.statusCode).toBe(302);
+    expect(home.headers.location).toBe('/');
   });
-
-  it('lists the three procurement use cases in EN and ES on / and /radar', async () => {
+  it('keeps the early-access landing and redirects retired radar pages', async () => {
     const enHome = await web('/');
-    const enRadar = await web('/radar');
     const esHome = await web('/es');
+    expect(enHome.body).toContain('early-access-landing');
+    expect(esHome.body).toContain('early-access-landing');
+    const enRadar = await web('/radar');
     const esRadar = await web('/es/radar');
-    for (const body of [enHome.body, enRadar.body]) {
-      expect(body).toContain('expire in 6-12 months');
-      expect(body).toContain('competitors');
-      expect(body).toContain('Prepare bids months ahead');
-    }
-    for (const body of [esHome.body, esRadar.body]) {
-      expect(body).toMatch(/6-12 meses|6–12 meses/);
-      expect(body).toMatch(/competidor/i);
-      expect(body).toMatch(/meses de antelación|con meses de antelación/i);
-    }
+    expect(enRadar.statusCode).toBe(302);
+    expect(esRadar.statusCode).toBe(302);
   });
-
   it('ships a GDPR marketing-consent banner and does not boot pixels before consent', async () => {
     const config = makeTestConfig({
       metaPixelId: '1234567890',
@@ -204,21 +188,14 @@ describe('ROI, use cases, consent, pixels and calendar CTA', () => {
     expect(boot).toMatch(/marketingConsent|euTendersMarketingConsent/);
   });
 
-  it('renders the optional 15-minute call only when CALENDAR_BOOKING_URL is set', async () => {
-    const off = await web('/radar');
-    expect(off.body).not.toContain('15-minute');
-    expect(off.body).not.toContain('data-calendar-url');
+  it('redirects retired radar and pricing pages instead of rendering the calendar CTA', async () => {
     const offHome = await web('/');
-    expect(offHome.body).not.toContain('15-minute');
     expect(offHome.body).not.toContain('data-calendar-url');
-    const config = makeTestConfig({ calendarBookingUrl: 'https://cal.example/eu-tenders' });
-    for (const url of ['/radar', '/', '/pricing']) {
-      const on = await web(url, { config });
-      expect(on.body, url).toContain('data-calendar-url="https://cal.example/eu-tenders"');
-      expect(on.body, url).toMatch(/15-minute|15 minutos/);
+    for (const url of ['/radar', '/es/radar', '/pricing']) {
+      const on = await web(url);
+      expect(on.statusCode, url).toBe(302);
     }
   });
-
   it('rejects a non-https CALENDAR_BOOKING_URL instead of rendering it', async () => {
     const res = await web('/', {
       config: makeTestConfig({ calendarBookingUrl: 'javascript:alert(1)' }),
@@ -384,16 +361,13 @@ describe('Meta CAPI CompleteRegistration', () => {
 });
 
 describe('client identifiers and landing UTM persistence', () => {
-  it('renames remaining relicita JS identifiers to euTenders*', async () => {
-    const home = await web('/');
-    expect(home.body).toContain('euTendersEsc');
-    expect(home.body).toContain('euTendersRenewalTable');
-    expect(home.body).toContain('euTendersLoad');
-    expect(home.body).not.toContain('relicitaEsc');
-    expect(home.body).not.toContain('relicitaLoad');
-    expect(home.body).not.toContain('relicitaRenewalTable');
+  it('redirects the retired radar page that carried relicita identifiers', async () => {
+    const home = await web('/radar');
+    expect(home.statusCode).toBe(302);
+    expect(home.headers.location).toBe('/');
+    const landing = await web('/');
+    expect(landing.body).not.toContain('github.com/gastonrey/licita-app');
   });
-
   it('keeps the first-touch referrer (including an empty direct referrer) across pages', async () => {
     const html = (await web('/')).body;
     const stored = new Map<string, string>();
@@ -442,42 +416,12 @@ describe('client identifiers and landing UTM persistence', () => {
     second.window.close();
   });
 
-  it('keeps the paid landing query selectable and stores UTMs in sessionStorage on page load', async () => {
-    const html = (await web('/radar?cpv=72&window_months=12&utm_source=meta&utm_medium=paid&utm_campaign=radar_test1&utm_content=hook1')).body;
-    const requested: string[] = [];
-    const stored = new Map<string, string>();
-    const dom = new JSDOM(html, {
-      url: 'https://eutendersai.com/radar?cpv=72&window_months=12&utm_source=meta&utm_medium=paid&utm_campaign=radar_test1&utm_content=hook1',
-      runScripts: 'dangerously',
-      pretendToBeVisual: true,
-      beforeParse(window) {
-        (window as unknown as { fetch: unknown }).fetch = async (url: string) => {
-          requested.push(String(url));
-          return {
-            ok: true,
-            status: 200,
-            json: async () => ({ data: { renewals: { rows: [], shown: 0, total: 0 }, opportunities: { rows: [], shown: 0, total: 0 } } }),
-          };
-        };
-        Object.defineProperty(window, 'sessionStorage', {
-          value: {
-            getItem: (k: string) => stored.get(k) ?? null,
-            setItem: (k: string, v: string) => {
-              stored.set(k, v);
-            },
-            removeItem: (k: string) => stored.delete(k),
-          },
-        });
-      },
-    });
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect((dom.window.document.querySelector('#radar-filters select[name="cpv"]') as HTMLSelectElement).value).toBe('72');
-    expect((dom.window.document.querySelector('#radar-filters select[name="window_months"]') as HTMLSelectElement).value).toBe('12');
-    expect(requested.some((url) => url.includes('cpv=72') && url.includes('window_months=12'))).toBe(true);
-    const attribution = [...stored.values()].join(' ');
-    expect(attribution).toContain('meta');
-    expect(attribution).toContain('radar_test1');
-    expect(attribution).toContain('hook1');
-    dom.window.close();
+  it('redirects the retired paid radar landing and keeps UTM storage on the early-access page', async () => {
+    const radar = await web('/radar?cpv=72&window_months=12&utm_source=meta');
+    expect(radar.statusCode).toBe(302);
+    expect(radar.headers.location).toBe('/');
+    const home = await web('/?utm_source=meta&utm_medium=paid&utm_campaign=radar_test1');
+    expect(home.statusCode).toBe(200);
+    expect(home.body).toContain('sessionStorage');
   });
 });

@@ -225,7 +225,8 @@ export function demoRequestHandler(ctx: RouteCtx) {
       }
     }
     if (String(req.headers['content-type'] ?? '').startsWith('application/x-www-form-urlencoded')) {
-      return reply.code(303).header('location', '/?demo=success').send();
+      const successPath = locale === 'es' ? '/es?demo=success' : '/?demo=success';
+      return reply.code(303).header('location', successPath).send();
     }
     return reply.code(201).send(envelope(req, lead, { meta: { price_usd: '0.00', paid: false } }));
   };

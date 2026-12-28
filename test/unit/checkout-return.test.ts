@@ -82,12 +82,15 @@ describe('return from the Creem checkout', () => {
     expect(await html('/?checkout=success&subscription_id=<b>x</b>')).not.toContain('<b>x</b>');
   });
 
-  it('brings the buyer back to the language of the purchase', async () => {
-    const plan = 'form[data-checkout="1"]';
-    const credits = 'form[data-credit-pack="1"]';
-    expect(await successUrl('/es/pricing?plan=radar', plan)).toBe('https://eutendersai.com/es?checkout=success');
-    expect(await successUrl('/pricing?plan=radar', plan)).toBe('https://eutendersai.com/?checkout=success');
-    expect(await successUrl('/es/pricing', credits)).toBe('https://eutendersai.com/es?checkout=success');
-    expect(await successUrl('/pricing', credits)).toBe('https://eutendersai.com/?checkout=success');
+  it('redirects retired pricing checkout pages to the matching language landing', async () => {
+    const app = Fastify({ logger: false });
+    registerWeb(app, makeTestConfig({ paymentsMode: 'dev' }));
+    const es = await app.inject({ method: 'GET', url: '/es/pricing?plan=radar' });
+    const en = await app.inject({ method: 'GET', url: '/pricing?plan=radar' });
+    expect(es.statusCode).toBe(302);
+    expect(es.headers.location).toBe('/es');
+    expect(en.statusCode).toBe(302);
+    expect(en.headers.location).toBe('/');
+    await app.close();
   });
 });

@@ -256,43 +256,23 @@ describe('web.locales — route-level integration (Part 2)', () => {
     await db.end();
   });
 
-  it('R3 SEO matrix on /pricing + /es/pricing: canonical, hreflang pair, x-default→/, og:locale + alternate, JSON-LD inLanguage', async () => {
+  it('R3 retired pricing pages redirect instead of serving pricing SEO markup', async () => {
     const { app, db } = await webServer();
     const en = await app.inject({ method: 'GET', url: '/pricing' });
-    expect(en.statusCode).toBe(200);
-    expect(en.body).toContain('<html lang="en">');
-    expect(en.body).toContain('<link rel="canonical" href="/pricing">');
-    expect(en.body).toContain('<link rel="alternate" hreflang="en" href="/pricing">');
-    expect(en.body).toContain('<link rel="alternate" hreflang="es" href="/es/pricing">');
-    expect(en.body).toContain('<link rel="alternate" hreflang="x-default" href="/">');
-    expect(en.body).toContain('<meta property="og:locale" content="en_US">');
-    expect(en.body).toContain('<meta property="og:locale:alternate" content="es_ES">');
-    expect(en.body).toContain('"inLanguage": "en"');
-
     const es = await app.inject({ method: 'GET', url: '/es/pricing' });
-    expect(es.statusCode).toBe(200);
-    expect(es.body).toContain('<html lang="es">');
-    expect(es.body).toContain('<link rel="canonical" href="/es/pricing">');
-    expect(es.body).toContain('<link rel="alternate" hreflang="en" href="/pricing">');
-    expect(es.body).toContain('<link rel="alternate" hreflang="es" href="/es/pricing">');
-    expect(es.body).toContain('<link rel="alternate" hreflang="x-default" href="/">');
-    expect(es.body).toContain('<meta property="og:locale" content="es_ES">');
-    expect(es.body).toContain('<meta property="og:locale:alternate" content="en_US">');
-    expect(es.body).toContain('"inLanguage": "es"');
+    expect(en.statusCode).toBe(302);
+    expect(en.headers.location).toBe('/');
+    expect(es.statusCode).toBe(302);
+    expect(es.headers.location).toBe('/es');
     await app.close();
     await db.end();
   });
-
-  it('R5 switcher reciprocity: path-preserving reciprocal hrefs on both locales', async () => {
+  it('R5 switcher reciprocity stays on the early-access landings and retired pricing redirects', async () => {
     const { app, db } = await webServer();
     const enPricing = await app.inject({ method: 'GET', url: '/pricing' });
-    expect(enPricing.body).toContain(
-      '<a class="lang-switch" lang="es" hreflang="es" href="/es/pricing">Español</a>',
-    );
+    expect(enPricing.statusCode).toBe(302);
     const esPricing = await app.inject({ method: 'GET', url: '/es/pricing' });
-    expect(esPricing.body).toContain(
-      '<a class="lang-switch" lang="en" hreflang="en" href="/pricing">English</a>',
-    );
+    expect(esPricing.statusCode).toBe(302);
     const homeEn = await app.inject({ method: 'GET', url: '/' });
     expect(homeEn.body).toContain('<a class="lang-switch" lang="es" hreflang="es" href="/es">Español</a>');
     const homeEs = await app.inject({ method: 'GET', url: '/es' });
@@ -300,7 +280,6 @@ describe('web.locales — route-level integration (Part 2)', () => {
     await app.close();
     await db.end();
   });
-
   it('R1 no Accept-Language redirect: / serves English with Accept-Language: es, 200, no Location', async () => {
     const { app, db } = await webServer();
     const res = await app.inject({
@@ -323,10 +302,12 @@ describe('web.locales — route-level integration (Part 2)', () => {
       const end = body.indexOf('</script>', start);
       return body.slice(start, end);
     };
-    const esScript = grabScript((await app.inject({ method: 'GET', url: '/' })).body);
-    const enScript = grabScript((await app.inject({ method: 'GET', url: '/es' })).body);
-    expect(esScript).toContain("fetch('/v1/demo/request?source=homepage");
-    expect(enScript).toBe(esScript);
+    const enBody = (await app.inject({ method: 'GET', url: '/' })).body;
+    const esBody = (await app.inject({ method: 'GET', url: '/es' })).body;
+    expect(esBody).toContain('/v1/demo/request?source=early-access');
+    expect(esBody).toContain('data-locale="es"');
+    expect(enBody).toContain('/v1/demo/request?source=early-access');
+    expect(enBody).toContain('data-locale="en"');
     await app.close();
     await db.end();
   });

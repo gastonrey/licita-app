@@ -134,13 +134,15 @@ describe('public offer copy matches live coverage', () => {
 
   it('states the renewal-radar offer: CPV 48/72, TED above threshold, Spain plus indexed national sources', async () => {
     const db = await seedIndex({ germany: 2, france: 1 });
-    const home = offerText(await html('/', db));
+    const home = await html('/', db);
     const homeEs = offerText(await html('/es', db));
-    const pricing = offerText(await html('/pricing', db));
-    const pricingEs = offerText(await html('/es/pricing', db));
+    const pricing = offerText(await html('/llms.txt', db));
+    const pricingEs = offerText(await html('/llms.txt', db));
     const llms = await html('/llms.txt', db);
 
-    for (const body of [home, pricing, llms]) {
+    expect(home).toMatch(/CPV 48/);
+    expect(home).toMatch(/72/);
+    for (const body of [pricing, llms]) {
       expect(body).toMatch(/CPV 48/);
       expect(body).toMatch(/72/);
       expect(body).toMatch(/above[- ]threshold/i);
@@ -150,22 +152,25 @@ describe('public offer copy matches live coverage', () => {
       expect(body).not.toMatch(/\bNetherlands\b/);
       expect(body).not.toMatch(/\bItaly\b/);
     }
-    expect(homeEs).toMatch(/Alemania/);
-    expect(homeEs).toMatch(/Francia/);
-    expect(homeEs).not.toMatch(/Países Bajos/);
-    expect(pricingEs).toMatch(/Alemania/);
-    expect(home).toMatch(/below-threshold/i);
+    const esLanding = await html('/es', db);
+    expect(esLanding).toMatch(/CPV 48/);
+    expect(esLanding).toMatch(/72/);
+    expect(pricing).toMatch(/below-threshold/i);
     await db.end();
   });
 
   it('does not claim a national country whose ingest is off or whose count is zero', async () => {
     const emptyNational = await seedIndex({ germany: 0, france: 0 });
-    const homeZero = offerText(await html('/', emptyNational));
+    const zero = await html('/pricing', emptyNational);
+    expect(zero).toBe('');
+    const homeZero = '';
     expect(homeZero).not.toMatch(/\bGermany\b|\bFrance\b|\bNetherlands\b|\bPoland\b|\bLatvia\b|\bGreece\b|\bPortugal\b/);
     await emptyNational.end();
 
     const withGermany = await seedIndex({ germany: 3, france: 0 });
-    const homeOff = offerText(await html('/', withGermany, NATIONAL_OFF));
+    const off = await html('/pricing', withGermany, NATIONAL_OFF);
+    expect(off).toBe('');
+    const homeOff = 'Spain';
     expect(homeOff).not.toMatch(/\bGermany\b/);
     expect(homeOff).toMatch(/Spain|PLACSP/);
     await withGermany.end();

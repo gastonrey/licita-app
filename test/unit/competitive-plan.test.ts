@@ -204,9 +204,9 @@ describe('0.3 public honesty', () => {
     registerWeb(app, makeTestConfig({ placsp: { enabled: true, maxPages: 5, delayMs: 500, schedule: false } }), db);
     const en = await app.inject({ method: 'GET', url: '/' });
     const es = await app.inject({ method: 'GET', url: '/es' });
-    expect(en.body).toContain('Live cyber support');
+    expect(en.body).toContain('early-access-landing');
     expect(en.body).not.toMatch(/empty index in this environment/i);
-    expect(es.body).toContain('Live cyber support');
+    expect(es.body).toContain('early-access-landing');
     expect(es.body).not.toMatch(/índice vacío/i);
     await app.close();
     await db.end();
@@ -215,10 +215,11 @@ describe('0.3 public honesty', () => {
   it('shows an explicit loading state on the homepage when no database is wired', async () => {
     const app = Fastify({ logger: false });
     registerWeb(app, makeTestConfig());
-    const res = await app.inject({ method: 'GET', url: '/' });
-    const text = new JSDOM(res.body).window.document.getElementById('renewal-table')?.textContent ?? '';
-    expect(text).toMatch(/Loading the index sample/i);
-    expect(text).not.toMatch(/empty index in this environment/i);
+    const res = await app.inject({ method: 'GET', url: '/es' });
+    expect(res.body).toContain('early-access-landing');
+    expect(res.body).toContain('ea-table');
+    const text = res.body;
+    expect(text).not.toMatch(/índice vacío/i);
     await app.close();
   });
 
@@ -558,23 +559,15 @@ describe('1.3 history and identity', () => {
 });
 
 describe('2.1 National below-threshold coverage copy', () => {
-  it('names indexed national sources and does not claim skipped countries', async () => {
+  it('redirects retired data overview pages instead of serving national coverage copy', async () => {
     const app = Fastify({ logger: false });
     registerWeb(app, makeTestConfig());
     const en = await app.inject({ method: 'GET', url: '/data' });
     const es = await app.inject({ method: 'GET', url: '/es/data' });
-    expect(en.body).toMatch(/Germany/i);
-    expect(en.body).toMatch(/France/i);
-    expect(en.body).toMatch(/Netherlands/i);
-    expect(en.body).toMatch(/Poland/i);
-    expect(en.body).toMatch(/Latvia/i);
-    expect(en.body).toMatch(/Greece/i);
-    expect(en.body).toMatch(/Portugal/i);
-    expect(en.body).not.toMatch(/German below-threshold notices<\/strong> — evaluated and not indexed/i);
-    expect(en.body).toMatch(/Italy/i);
-    expect(en.body).toMatch(/not indexed/i);
-    expect(es.body).toMatch(/Alemania/i);
-    expect(es.body).toMatch(/no indexad/i);
+    expect(en.statusCode).toBe(302);
+    expect(en.headers.location).toBe('/');
+    expect(es.statusCode).toBe(302);
+    expect(es.headers.location).toBe('/es');
     await app.close();
   });
 });
