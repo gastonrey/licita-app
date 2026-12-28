@@ -3,6 +3,7 @@
 // semantic HTML. Customer-facing brand is "EU Tenders AI". The MCP server id stays "licita".
 // /openapi.json is served by src/api/server.ts (W2); we only link to it.
 
+import { createHash } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { CREDIT_PACKS, ENDPOINT_PRICES, type CreditPack } from '../domain/types.js';
 import { formatPublicEur, PUBLIC_PLAN_EUR } from '../domain/public-plans.js';
@@ -11,6 +12,9 @@ import { absoluteUrl, type AppConfig } from '../config.js';
 import { creditPackProductId, planProductId, type CreemInterval } from '../pay/creem.js';
 import { registerDevFaucet } from '../pay/devProvider.js';
 import { HUMAN_CSS } from './site.css.js';
+
+/** Short content hash so a deploy changes the stylesheet URL and bypasses CDN caches. */
+export const STYLES_CSS_VERSION = createHash('sha256').update(HUMAN_CSS).digest('hex').slice(0, 8);
 import {
   loadEarlyAccessPreviewRows,
   registerMediaRoutes,
@@ -171,7 +175,7 @@ function page(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0F172A">
 ${opts.noindex ? '<meta name="robots" content="noindex">' : ''}
-<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/styles.css?v=${STYLES_CSS_VERSION}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,500&family=Public+Sans:wght@400;500;600&family=Azeret+Mono:wght@400;500;600&display=optional">

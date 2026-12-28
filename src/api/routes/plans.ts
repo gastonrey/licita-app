@@ -31,16 +31,47 @@ export async function loadPlanClient(ctx: RouteCtx, req: FastifyRequest): Promis
     throw new HttpError(401, 'payment_required', 'A plan API key is required', 'Send x-client-key from a Radar, Pro or Team subscription.');
   }
   const res = await ctx.db.query(
-    `SELECT id, email, plan, current_period_end FROM api_clients WHERE key_hash = $1`,
+    `SELECT id, email, plan, current_period_end, kind, calls_remaining, expires_at FROM api_clients WHERE key_hash = $1`,
     [hashKey(key)],
   );
   const row = res.rows[0] as
-    | { id: number; email: string | null; plan: string | null; current_period_end: unknown }
+    | {
+        id: number;
+        email: string | null;
+        plan: string | null;
+        current_period_end: unknown;
+        kind: string | null;
+        calls_remaining: number | null;
+        expires_at: unknown;
+      }
     | undefined;
   if (!row) {
     throw new HttpError(401, 'payment_required', 'Unknown API key', 'Use the key emailed after checkout.');
   }
   const plan = row.plan === 'radar' || row.plan === 'pro' || row.plan === 'team' ? row.plan : null;
+  if (!plan && row.kind === 'trial' && ctx.config.trialEnabled) {
+    const expired = row.expires_at != null && new Date(String(row.expires_at)).getTime() <= Date.now();
+    if (expired) {
+      throw new HttpError(403, 'payment_required', 'Trial period has ended', 'Subscribe on /pricing to keep using the radar.');
+    }
+    const remaining = row.calls_remaining == null ? 0 : Number(row.calls_remaining);
+    if (!Number.isFinite(remaining) || remaining <= 0) {
+      throw new HttpError(403, 'payment_required', 'Trial call quota exhausted', 'Subscribe on /pricing to keep using the radar.');
+    }
+    const debited = await ctx.db.query(
+      `UPDATE api_clients SET calls_remaining = calls_remaining - 1 WHERE id = $1 AND calls_remaining > 0 RETURNING calls_remaining`,
+      [row.id],
+    );
+    if (debited.rows.length === 0) {
+      throw new HttpError(403, 'payment_required', 'Trial call quota exhausted', 'Subscribe on /pricing to keep using the radar.');
+    }
+    req.payment = {
+      paid: false,
+      priceUsd: '0.00',
+      clientKey: hashKeyLog(key),
+    };
+    return { id: Number(row.id), email: row.email, plan: 'radar' };
+  }
   if (!plan) {
     throw new HttpError(403, 'payment_required', 'This key has no Radar, Pro or Team plan', 'Subscribe on /pricing.');
   }

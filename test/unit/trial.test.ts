@@ -196,3 +196,81 @@ describe('POST /v1/trial', () => {
     expect(classifyRateLimit('POST', '/v1/demo/request')).toBe('demo');
   });
 });
+
+describe('trial keys on plan and priced endpoints', () => {
+  async function issueTrial(app: Awaited<ReturnType<typeof buildServer>>, email: string) {
+    const res = await app.inject({ method: 'POST', url: '/v1/trial', payload: { email } });
+    expect(res.statusCode).toBe(201);
+    return res.json().data.api_key as string;
+  }
+
+  it('lets an active trial key call GET /v1/radar/list and decrements calls_remaining', async () => {
+    const db = await makeTestDb();
+    const app = await buildServer(makeTestConfig({ trialEnabled: true }), db);
+    const key = await issueTrial(app, 'radar-trial@example.com');
+    expect(Number((await clientRow(db, 'radar-trial@example.com'))[0].calls_remaining)).toBe(25);
+
+    const res = await app.inject({
+      method: 'GET',
+      url: '/v1/radar/list?min_confidence=medium',
+      headers: { 'x-client-key': key },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data).toHaveProperty('renewals');
+    expect(Number((await clientRow(db, 'radar-trial@example.com'))[0].calls_remaining)).toBe(24);
+    await app.close();
+    await db.end();
+  });
+
+  it('rejects an expired trial key on GET /v1/radar/list with 403', async () => {
+    const db = await makeTestDb();
+    const app = await buildServer(makeTestConfig({ trialEnabled: true }), db);
+    const key = await issueTrial(app, 'expired-trial@example.com');
+    await db.query(`UPDATE api_clients SET expires_at = now() - interval '1 day' WHERE lower(email) = 'expired-trial@example.com'`);
+    const res = await app.inject({
+      method: 'GET',
+      url: '/v1/radar/list?min_confidence=medium',
+      headers: { 'x-client-key': key },
+    });
+    expect(res.statusCode).toBe(403);
+    expect(res.json().error.message).toBe('Trial period has ended');
+    expect(Number((await clientRow(db, 'expired-trial@example.com'))[0].calls_remaining)).toBe(25);
+    await app.close();
+    await db.end();
+  });
+
+  it('rejects a trial key with no calls left on GET /v1/radar/list with 403', async () => {
+    const db = await makeTestDb();
+    const app = await buildServer(makeTestConfig({ trialEnabled: true }), db);
+    const key = await issueTrial(app, 'empty-trial@example.com');
+    await db.query(`UPDATE api_clients SET calls_remaining = 0 WHERE lower(email) = 'empty-trial@example.com'`);
+    const res = await app.inject({
+      method: 'GET',
+      url: '/v1/radar/list?min_confidence=medium',
+      headers: { 'x-client-key': key },
+    });
+    expect(res.statusCode).toBe(403);
+    expect(res.json().error.message).toBe('Trial call quota exhausted');
+    expect(Number((await clientRow(db, 'empty-trial@example.com'))[0].calls_remaining)).toBe(0);
+    await app.close();
+    await db.end();
+  });
+
+  it('lets an active trial key call a priced endpoint with x-client-key', async () => {
+    const db = await makeTestDb();
+    const app = await buildServer(makeTestConfig({ trialEnabled: true }), db);
+    const key = await issueTrial(app, 'search-trial@example.com');
+    await db.query(`INSERT INTO sources (id, code, name, base_url) VALUES (1, 'ted', 'TED', 'https://ted.europa.eu')`);
+    await db.query(
+      `INSERT INTO tenders (id, source_id, source_ref, title, cpv_main, publication_date) VALUES (1, 1, '111-2026', 'Servicios de ciberseguridad', '72000000', '2026-01-10')`,
+    );
+    const res = await app.inject({
+      method: 'GET',
+      url: '/v1/tenders/1',
+      headers: { 'x-client-key': key },
+    });
+    expect(res.statusCode).toBe(200);
+    await app.close();
+    await db.end();
+  });
+});

@@ -34,7 +34,7 @@ const CONTRACT_NEEDLES = [
   'autocomplete="email"',
   'aria-live="polite"',
   'site-footer',
-  '<link rel="stylesheet" href="/styles.css">',
+  '<link rel="stylesheet" href="/styles.css?v=',
   'TED',
   'id="alta"',
   'early-access-landing',
