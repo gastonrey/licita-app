@@ -451,3 +451,79 @@ export function notifyCreditPackKey(
     reply_to: cfg.notifyEmail,
   }, 'credit pack key');
 }
+
+// ---------------------------------------------------------------------------
+// Trial welcome email (POST /v1/trial — 14-day no-card trial)
+// ---------------------------------------------------------------------------
+
+export interface TrialWelcomeDetail {
+  expiresAt: string;
+  quota: number;
+  name?: string;
+}
+
+function buildTrialWelcomeHtml(clientKey: string, baseUrl: string, detail: TrialWelcomeDetail): string {
+  const safeKey = escapeHtml(clientKey);
+  const greeting = detail.name ? `Hi ${escapeHtml(detail.name)},` : 'Hi,';
+  const docsUrl = absoluteUrl(baseUrl, '/docs');
+  const pricingUrl = absoluteUrl(baseUrl, '/pricing');
+  const radarUrl = absoluteUrl(baseUrl, '/v1/radar/list?min_confidence=medium');
+  const mcpUrl = absoluteUrl(baseUrl, '/mcp');
+  return `<!doctype html>
+<html><body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #1a1a1a;">
+<h1 style="font-size: 18px; margin: 0 0 16px;">Your EU Tenders AI trial API key</h1>
+<p>${greeting}</p>
+<p>Your 14-day trial is active until <strong>${escapeHtml(detail.expiresAt)}</strong> and includes <strong>${detail.quota} API calls</strong>. No card required. Below is your API key — <strong>this is the only time it is sent</strong>.</p>
+
+<div style="background: #f5f5f5; border: 1px solid #ddd; border-radius: 6px; padding: 16px; margin: 16px 0;">
+<p style="margin: 0 0 8px; font-size: 13px; color: #666; text-transform: uppercase; letter-spacing: 0.5px;">Your x-client-key</p>
+<pre style="margin: 0; font-size: 15px; font-family: 'IBM Plex Mono', monospace; word-break: break-all;"><code>${safeKey}</code></pre>
+</div>
+
+<p style="font-size: 14px; line-height: 1.6;">REST — send the key as the <code>x-client-key</code> header:</p>
+<pre style="background: #f5f5f5; border-radius: 4px; padding: 12px; font-size: 13px; overflow-x: auto;"><code>curl -H "x-client-key: ${safeKey}" \\
+  "${radarUrl}"</code></pre>
+
+<p style="font-size: 14px; line-height: 1.6;">MCP — send the same key as <code>x-client-key</code> (or <code>Authorization: Bearer</code>) on every request to <code>${mcpUrl}</code>.</p>
+
+<ul style="font-size: 14px; line-height: 1.8;">
+  <li>Docs &amp; full API reference: <a href="${docsUrl}">${docsUrl}</a></li>
+  <li>Plans after the trial: <a href="${pricingUrl}">${pricingUrl}</a></li>
+</ul>
+
+<p style="font-size: 13px; color: #b44; margin: 16px 0;"><strong>Keep this key safe.</strong> If it is lost it cannot be recovered or re-sent.</p>
+
+<p style="font-size: 13px; color: #666;">— The EU Tenders AI team · Software and cyber public contracts, before they are re-tendered</p>
+<p style="font-size: 12px; color: #666;">EU Tenders AI is an independent service and is not affiliated with the European Union or its institutions.</p>
+</body></html>`;
+}
+
+/**
+ * Fire-and-forget welcome email delivering a freshly issued trial lct_ key.
+ * Same never-throw semantics as the other key emails: skipped silently when
+ * `cfg.resendApiKey` is empty (dev/test); transport failures are warn-logged
+ * and never affect the trial row that was already created.
+ */
+export function notifyTrialWelcome(
+  log: NotifyLogger,
+  email: string,
+  clientKey: string,
+  detail: TrialWelcomeDetail,
+  cfg: Pick<NotifyConfig, 'resendApiKey' | 'resendFrom' | 'baseUrl'>,
+): void {
+  if (!cfg.resendApiKey) {
+    log.debug('trial welcome email skipped: RESEND_API_KEY is empty', { to: email });
+    return;
+  }
+  sendEmail(
+    log,
+    cfg.resendApiKey,
+    {
+      from: cfg.resendFrom,
+      to: [email],
+      subject: 'Your EU Tenders AI trial API key (14 days, no card)',
+      html: buildTrialWelcomeHtml(clientKey, cfg.baseUrl ?? '', detail),
+    },
+    'trial welcome email',
+  );
+}

@@ -39,7 +39,7 @@ const FREE_EXPENSIVE_PATHS = new Set(['/v1/demo', '/v1/radar/preview']);
 export function classifyRateLimit(method: string, urlPath: string): RateLimitClass {
   const path = urlPath.split('?')[0] || '/';
   const m = method.toUpperCase();
-  if (m === 'POST' && path === '/v1/demo/request') return 'demo';
+  if (m === 'POST' && (path === '/v1/demo/request' || path === '/v1/trial')) return 'demo';
   if (path === '/mcp' || path.startsWith('/mcp/')) return 'mcp';
   if (m === 'GET' && FREE_EXPENSIVE_PATHS.has(path)) return 'free';
   return 'default';

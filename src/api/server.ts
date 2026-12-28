@@ -63,6 +63,7 @@ import {
   demoStatusParamValidation,
   demoStatusValidation,
 } from './routes/demo.js';
+import { trialHandler, trialRequestValidation } from './routes/trial.js';
 import { pricingHandler } from './routes/pricing.js';
 import { healthFeatures, readinessHandler } from './routes/readiness.js';
 import { pingDatabase } from './health.js';
@@ -442,6 +443,8 @@ export async function buildServer(config: AppConfig, db: Db): Promise<FastifyIns
   app.get('/radar/baja', unsubscribeHandler(ctx));
   app.post('/v1/radar/digest', { preHandler: [statsAuth(config.operatorKey)] }, customerRadarDigestHandler(ctx));
   app.post('/v1/demo/request', { preHandler: [demoRequestValidation] }, demoRequestHandler(ctx));
+  // Self-serve 14-day trial key (no card) — TRIAL_ENABLED-gated, 404 when disabled.
+  app.post('/v1/trial', { preHandler: [trialRequestValidation] }, trialHandler(ctx));
   // Operator-only lead management (x-operator-key, same gate as /v1/stats*).
   app.get('/v1/demo/requests', { preHandler: [statsAuth(config.operatorKey), demoListQueryValidation] }, demoRequestsListHandler(ctx));
   app.patch('/v1/demo/requests/:id', { preHandler: [statsAuth(config.operatorKey), demoStatusParamValidation, demoStatusValidation] }, demoRequestStatusHandler(ctx));

@@ -1195,6 +1195,14 @@ function paths(): Record<string, unknown> {
         responses: { '201': { description: 'Demo request captured', content: { 'application/json': { schema: envelopeOf(demoRequestData) } } }, '400': errResp('Invalid email'), '429': errResp('Rate limited') },
       },
     },
+    '/v1/trial': {
+      post: {
+        operationId: 'createTrial', summary: 'Start a 14-day trial (no card)',
+        description: 'Free public self-serve trial. Gated by TRIAL_ENABLED: answers 404 when disabled. Issues one lct_ API key per email (kind=trial, 25 calls, expires 14 days after signup), stores only its hash, returns the key once in the 201 response and emails it via Resend. An email that already has a trial or API key answers 409 and never re-issues a key. Rate limited like POST /v1/demo/request (5/min and 20/hour per client).',
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['email'], properties: { email: { type: 'string', format: 'email' }, name: { type: 'string', maxLength: 120 }, company: { type: 'string', maxLength: 200 }, countries: { oneOf: [{ type: 'array', items: { type: 'string' } }, { type: 'string' }], description: 'ISO country codes, array or comma-separated' }, cpv: { oneOf: [{ type: 'array', items: { type: 'string' } }, { type: 'string' }], description: 'CPV codes or prefixes (2-8 digits), array or comma-separated' } } } } } },
+        responses: { '201': { description: 'Trial created; api_key shown once, with expires_at, quota and quickstart (REST + MCP)', content: { 'application/json': { schema: envelopeOf({ type: 'object', properties: { api_key: { type: 'string' }, kind: { type: 'string', enum: ['trial'] }, expires_at: { type: 'string', format: 'date-time' }, quota: { type: 'integer' }, trial_days: { type: 'integer' }, quickstart: { type: 'object' } } }) } } }, '400': errResp('Invalid email or fields'), '404': errResp('Trial signup is not enabled'), '409': errResp('A trial or API key already exists for this email'), '429': errResp('Rate limited') },
+      },
+    },
     '/v1/demo/requests': {
       get: {
         operationId: 'listDemoRequests', summary: 'List demo leads (operator only)',
