@@ -221,13 +221,20 @@ function nav(locale: LocaleCode, path: string, withSwitch: boolean, search = '',
   const onHome = normalized === '/' || normalized === '/es' || normalized === homePath;
   const homeCurrent = onHome ? ' aria-current="page"' : '';
   if (docsNav) {
+    const home = href(l, '/');
+    const pricing = href(l, '/pricing');
+    const early = l === 'es' ? 'Acceso anticipado' : 'Early Access';
+    const plans = l === 'es' ? 'Precios' : 'Pricing';
+    const access = l === 'es' ? 'Trial gratis 14 días' : 'Start 14-day trial';
+    const pricingCurrent = bare === '/pricing' ? ' aria-current="page"' : '';
+    const docsCurrent = bare === '/docs' ? ' aria-current="page"' : '';
     return `<a class="skip-link" href="#main-content">${t(l, 'nav.skipToContent')}</a>
 <header class="site-header site-header-minimal">
 <div class="header-bar">
-<a class="site-brand" href="/">${BRAND_MARK_SVG}<span>${t(l, 'nav.brand')}</span></a>
-<nav class="site-nav ea-header-nav" id="primary-nav" aria-label="${t(l, 'nav.navLabel')}"><a href="/">Early Access</a><a href="/docs" aria-current="page">Docs</a></nav>
+<a class="site-brand" href="${home}">${BRAND_MARK_SVG}<span>${t(l, 'nav.brand')}</span></a>
+<nav class="site-nav ea-header-nav" id="primary-nav" aria-label="${t(l, 'nav.navLabel')}"><a href="${home}">${early}</a><a href="${pricing}"${pricingCurrent}>${plans}</a><a href="/docs"${docsCurrent}>Docs</a>${switcher}</nav>
 <div class="header-actions">
-<span class="header-cta"><a class="btn btn-sm" href="/#alta">Request access</a></span>
+<span class="header-cta"><a class="btn btn-sm" href="${home}#alta">${access}</a></span>
 </div>
 </div>
 </header>`;
@@ -1436,6 +1443,7 @@ function pricingPage(config: AppConfig, locale: LocaleCode, plan: '' | ChosenPla
     t(l, 'pricing.metaTitle'),
     `
 <h1>${t(l, 'pricing.title')}</h1>
+<p class="pricing-trial"><a class="btn" href="${href(l, '/#alta')}">${l === 'es' ? 'Empezar trial de 14 días sin tarjeta' : 'Start the 14-day trial, no card'}</a></p>
 <p class="pricing-coverage">${coverage}</p>
 <p>${t(l, 'home.plansIntro.body')}</p>
 <h2 class="visually-hidden">${t(l, 'home.plansIntro.title')}</h2>
@@ -1495,6 +1503,7 @@ ${signupScript()}`,
       config,
       path: href(l, '/pricing'),
       description: t(l, 'pricing.metaDescription'),
+      bodyClass: 'early-access-landing docs-page pricing-page',
       switchSearch: plan ? `?plan=${plan}&interval=${billingIntervalFor(plan, requestedInterval)}#alta` : '',
       graph: [pricingProductLd(config, l)],
     },
@@ -2577,8 +2586,12 @@ export function registerWeb(app: FastifyInstance, config: AppConfig, db?: Db): v
       return reply.type('text/html; charset=utf-8').send(trustPage(config, 'es', slug, extra, coverage));
     });
   }
-  app.get('/pricing', async (_req, reply) => reply.redirect('/', 302));
-  app.get('/es/pricing', async (_req, reply) => reply.redirect('/es', 302));
+  app.get('/pricing', async (req, reply) =>
+    reply.type('text/html; charset=utf-8').send(pricingPage(config, 'en', chosenPlan(req), chosenInterval(req), await liveOffer(config, 'en', db))),
+  );
+  app.get('/es/pricing', async (req, reply) =>
+    reply.type('text/html; charset=utf-8').send(pricingPage(config, 'es', chosenPlan(req), chosenInterval(req), await liveOffer(config, 'es', db))),
+  );
   app.get('/radar', async (_req, reply) => reply.redirect('/', 302));
   app.get('/es/radar', async (_req, reply) => reply.redirect('/es', 302));
   app.get('/developers', async (_req, reply) => reply.redirect('/', 302));

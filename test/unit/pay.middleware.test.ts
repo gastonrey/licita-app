@@ -323,10 +323,6 @@ describe('registerWeb discovery surfaces', () => {
     expect(docs.body).toContain('x-client-key');
 
     const pricing = await app.inject({ method: 'GET', url: '/pricing' });
-    expect(pricing.statusCode).toBe(302);
-    expect(pricing.headers.location).toBe('/');
-    await app.close();
-    return;
     expect(pricing.statusCode).toBe(200);
     expect(pricing.body).toContain('GET /v1/renewals');
     expect(pricing.body).toContain('$0.25');

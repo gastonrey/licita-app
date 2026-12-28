@@ -35,9 +35,9 @@ describe('billing interval switch — prices from PUBLIC_PLAN_EUR', () => {
   it('redirects retired pricing pages instead of publishing catalog amounts', async () => {
     const es = await get('/es/pricing');
     const en = await get('/pricing');
-    expect(es.statusCode).toBe(302);
-    expect(es.headers.location).toBe('/es');
-    expect(en.statusCode).toBe(302);
-    expect(en.headers.location).toBe('/');
+    expect(es.statusCode).toBe(200);
+    expect(es.body).toContain('pricing-grid');
+    expect(en.statusCode).toBe(200);
+    expect(en.body).toContain('pricing-grid');
   });
 });

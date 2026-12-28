@@ -161,18 +161,14 @@ describe('public offer copy matches live coverage', () => {
 
   it('does not claim a national country whose ingest is off or whose count is zero', async () => {
     const emptyNational = await seedIndex({ germany: 0, france: 0 });
-    const zero = await html('/pricing', emptyNational);
-    expect(zero).toBe('');
-    const homeZero = '';
-    expect(homeZero).not.toMatch(/\bGermany\b|\bFrance\b|\bNetherlands\b|\bPoland\b|\bLatvia\b|\bGreece\b|\bPortugal\b/);
+    const zero = offerText(await html('/pricing', emptyNational));
+    expect(zero).not.toMatch(/\bGermany\b|\bFrance\b|\bNetherlands\b|\bPoland\b|\bLatvia\b|\bGreece\b|\bPortugal\b/);
     await emptyNational.end();
 
     const withGermany = await seedIndex({ germany: 3, france: 0 });
-    const off = await html('/pricing', withGermany, NATIONAL_OFF);
-    expect(off).toBe('');
-    const homeOff = 'Spain';
-    expect(homeOff).not.toMatch(/\bGermany\b/);
-    expect(homeOff).toMatch(/Spain|PLACSP/);
+    const off = offerText(await html('/pricing', withGermany, NATIONAL_OFF));
+    expect(off).not.toMatch(/\bGermany\b/);
+    expect(off).toMatch(/Spain|PLACSP/);
     await withGermany.end();
   });
 });

@@ -70,12 +70,12 @@ describe('page() head: canonical + OG + meta description (DR4)', () => {
 
   it('renders per-path canonical/og:url for docs, pricing and data pages', async () => {
     const app = await webApp();
-    for (const path of ['/pricing', '/data']) {
+    for (const path of ['/data']) {
       const redirected = await app.inject({ method: 'GET', url: path });
       expect(redirected.statusCode, path).toBe(302);
       expect(redirected.headers.location, path).toBe('/');
     }
-    for (const path of ['/docs']) {
+    for (const path of ['/docs', '/pricing']) {
       const res = await app.inject({ method: 'GET', url: path });
       expect(res.body, `${path} canonical`).toContain(`<link rel="canonical" href="${BASE}${path}">`);
       expect(res.body, `${path} og:url`).toContain(`<meta property="og:url" content="${BASE}${path}">`);

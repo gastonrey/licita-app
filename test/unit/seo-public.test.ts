@@ -95,8 +95,10 @@ describe('P0 meta description length', () => {
     }
     // EN pricing was already healthy; keep it unique and within a sane SERP budget.
     const pricing = await app.inject({ method: 'GET', url: '/pricing' });
-    expect(pricing.statusCode).toBe(302);
-    expect(pricing.headers.location).toBe('/');
+    expect(pricing.statusCode).toBe(200);
+    const pricingDescription = descriptionOf(pricing.body);
+    expect(pricingDescription.length).toBeGreaterThan(40);
+    expect(pricingDescription.length).toBeLessThanOrEqual(170);
     await app.close();
   });
 });
@@ -261,9 +263,12 @@ describe('JSON-LD', () => {
 
     const developers = await app.inject({ method: 'GET', url: '/developers' });
     expect(developers.statusCode).toBe(302);
-    const pricingRes = await app.inject({ method: 'GET', url: '/pricing' });
-    expect(pricingRes.statusCode).toBe(302);
-    const pricing = { '@graph': [] as Array<Record<string, unknown>> };
+    const pricing = jsonLd((await app.inject({ method: 'GET', url: '/pricing' })).body);
+    const product = pricing['@graph'].find((node) => types(node).includes('Product'));
+    expect(product).toBeDefined();
+    const offers = product?.offers as Array<{ '@type': string; price: string; priceCurrency: string }>;
+    expect(offers.map((offer) => offer.price)).toEqual(['0', '39', '99', '199']);
+    expect(offers.every((offer) => offer['@type'] === 'Offer' && offer.priceCurrency === 'EUR')).toBe(true);
     const dataRes = await app.inject({ method: 'GET', url: '/data' });
     expect(dataRes.statusCode).toBe(302);
     const data = { '@graph': [] as Array<Record<string, unknown>> };
@@ -278,10 +283,10 @@ describe('public price coherence', () => {
     registerWeb(app, makeTestConfig());
     const es = await app.inject({ method: 'GET', url: '/es/pricing' });
     const en = await app.inject({ method: 'GET', url: '/pricing' });
-    expect(es.statusCode).toBe(302);
-    expect(es.headers.location).toBe('/es');
-    expect(en.statusCode).toBe(302);
-    expect(en.headers.location).toBe('/');
+    expect(es.statusCode).toBe(200);
+    expect(es.body).toContain('pricing-page');
+    expect(en.statusCode).toBe(200);
+    expect(en.body).toContain('pricing-page');
     await app.close();
   });
   it('defaults CREEM_PRICE_CENTS to the public Radar price', () => {

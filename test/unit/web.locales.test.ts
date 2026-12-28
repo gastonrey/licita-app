@@ -260,19 +260,21 @@ describe('web.locales — route-level integration (Part 2)', () => {
     const { app, db } = await webServer();
     const en = await app.inject({ method: 'GET', url: '/pricing' });
     const es = await app.inject({ method: 'GET', url: '/es/pricing' });
-    expect(en.statusCode).toBe(302);
-    expect(en.headers.location).toBe('/');
-    expect(es.statusCode).toBe(302);
-    expect(es.headers.location).toBe('/es');
+    expect(en.statusCode).toBe(200);
+    expect(en.body).toContain('pricing-page');
+    expect(es.statusCode).toBe(200);
+    expect(es.body).toContain('pricing-page');
     await app.close();
     await db.end();
   });
   it('R5 switcher reciprocity stays on the early-access landings and retired pricing redirects', async () => {
     const { app, db } = await webServer();
     const enPricing = await app.inject({ method: 'GET', url: '/pricing' });
-    expect(enPricing.statusCode).toBe(302);
+    expect(enPricing.statusCode).toBe(200);
+    expect(enPricing.body).toContain('href="/es/pricing"');
     const esPricing = await app.inject({ method: 'GET', url: '/es/pricing' });
-    expect(esPricing.statusCode).toBe(302);
+    expect(esPricing.statusCode).toBe(200);
+    expect(esPricing.body).toContain('href="/pricing"');
     const homeEn = await app.inject({ method: 'GET', url: '/' });
     expect(homeEn.body).toContain('<a class="lang-switch" lang="es" hreflang="es" href="/es">Español</a>');
     const homeEs = await app.inject({ method: 'GET', url: '/es' });

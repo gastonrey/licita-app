@@ -127,18 +127,18 @@ describe('discovery surfaces teach the prepaid-credits flow', () => {
 
   it('redirects retired pricing pages to the early-access landing', async () => {
     const app = await webApp();
-    for (const [url, target] of [['/pricing', '/'], ['/es/pricing', '/es']]) {
+    for (const url of ['/pricing', '/es/pricing']) {
       const res = await app.inject({ method: 'GET', url });
-      expect(res.statusCode, url).toBe(302);
-      expect(res.headers.location, url).toBe(target);
+      expect(res.statusCode, url).toBe(200);
+      expect(res.body, url).toContain('pricing-page');
     }
     await app.close();
   });
   it('redirects retired Spanish pricing instead of serving credit bundles', async () => {
     const app = await webApp();
     const es = await app.inject({ method: 'GET', url: '/es/pricing' });
-    expect(es.statusCode).toBe(302);
-    expect(es.headers.location).toBe('/es');
+    expect(es.statusCode).toBe(200);
+    expect(es.body).toContain('pricing-page');
     await app.close();
   });
   it('buildPricing payment_flow is machine-readable prepaid credits via Creem', () => {
@@ -210,8 +210,9 @@ describe('discovery surfaces teach the prepaid-credits flow', () => {
     const app = await webApp('dev', { creem: { enabled: true, apiKey: 'creem_test_x', webhookSecret: 'whsec_x', productId: 'prod_x', priceCents: 4950 } });
     const en = await app.inject({ method: 'GET', url: '/pricing' });
     const es = await app.inject({ method: 'GET', url: '/es/pricing' });
-    expect(en.statusCode).toBe(302);
-    expect(es.statusCode).toBe(302);
+    expect(en.statusCode).toBe(200);
+    expect(es.statusCode).toBe(200);
+    expect(en.body).toContain('pricing-page');
     await app.close();
   });
 });

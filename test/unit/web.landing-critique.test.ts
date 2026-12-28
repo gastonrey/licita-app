@@ -134,8 +134,8 @@ describe('landing critique fixes — homepage contracts', () => {
     expect(es.body).not.toContain('billing-interval-switch');
     expect(es.body).not.toContain('class="pricing-grid"');
     const pricing = await get('/es/pricing');
-    expect(pricing.statusCode).toBe(302);
-    expect(pricing.headers.location).toBe('/es');
+    expect(pricing.statusCode).toBe(200);
+    expect(pricing.body).toContain('pricing-page');
   });
   it('states PLACSP status from config on the status page', async () => {
     const db = await makeTestDb();

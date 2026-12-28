@@ -94,7 +94,7 @@ describe('landing page redesign — structure, design system, and a11y contracts
   });
 
   it('redirects retired secondary marketing pages and keeps dark docs', async () => {
-    for (const [url, target] of [['/pricing', '/'], ['/radar', '/'], ['/developers', '/']] as const) {
+    for (const [url, target] of [['/radar', '/'], ['/developers', '/']] as const) {
       const res = await get(url);
       expect(res.statusCode, url).toBe(302);
       expect(res.headers.location, url).toBe(target);

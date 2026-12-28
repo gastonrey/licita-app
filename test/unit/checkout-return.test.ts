@@ -87,10 +87,10 @@ describe('return from the Creem checkout', () => {
     registerWeb(app, makeTestConfig({ paymentsMode: 'dev' }));
     const es = await app.inject({ method: 'GET', url: '/es/pricing?plan=radar' });
     const en = await app.inject({ method: 'GET', url: '/pricing?plan=radar' });
-    expect(es.statusCode).toBe(302);
-    expect(es.headers.location).toBe('/es');
-    expect(en.statusCode).toBe(302);
-    expect(en.headers.location).toBe('/');
+    expect(es.statusCode).toBe(200);
+    expect(es.body).toContain('pricing-page');
+    expect(en.statusCode).toBe(200);
+    expect(en.body).toContain('pricing-page');
     await app.close();
   });
 });

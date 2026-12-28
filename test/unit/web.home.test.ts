@@ -149,11 +149,11 @@ describe('human homepage (English at /, Spanish at /es)', () => {
 
   it('redirects retired pricing checkout pages to the matching language landing', async () => {
     const interest = await page('/es/pricing?plan=radar&interval=annual');
-    expect(interest.statusCode).toBe(302);
-    expect(interest.headers.location).toBe('/es');
+    expect(interest.statusCode).toBe(200);
+    expect(interest.body).toContain('pricing-page');
     const team = await page('/pricing?plan=team&interval=monthly');
-    expect(team.statusCode).toBe(302);
-    expect(team.headers.location).toBe('/');
+    expect(team.statusCode).toBe(200);
+    expect(team.body).toContain('pricing-page');
   });
   it('redirects retired developers and radar pages to the early-access landing', async () => {
     const es = await page('/es/developers');

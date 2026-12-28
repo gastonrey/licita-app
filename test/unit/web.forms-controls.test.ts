@@ -57,21 +57,21 @@ describe('forms, inputs, selects, buttons, and radar control row — UX/UI contr
   });
 
   it('redirects retired radar and pricing pages instead of serving old signup forms', async () => {
-    for (const [url, target] of [['/radar', '/'], ['/es/radar', '/es'], ['/pricing', '/'], ['/es/pricing', '/es']] as const) {
+    for (const [url, target] of [['/radar', '/'], ['/es/radar', '/es']] as const) {
       const res = await get(url);
       expect(res.statusCode, url).toBe(302);
       expect(res.headers.location, url).toBe(target);
     }
   });
   it('redirects retired secondary signup pages', async () => {
-    for (const [url, target] of [['/radar', '/'], ['/es/radar', '/es'], ['/pricing', '/'], ['/es/pricing', '/es']] as const) {
+    for (const [url, target] of [['/radar', '/'], ['/es/radar', '/es']] as const) {
       const res = await get(url);
       expect(res.statusCode, url).toBe(302);
       expect(res.headers.location, url).toBe(target);
     }
   });
   it('redirects retired plan-interest and radar signup pages', async () => {
-    for (const [url, target] of [['/radar', '/'], ['/es/radar', '/es'], ['/pricing', '/'], ['/es/pricing', '/es']] as const) {
+    for (const [url, target] of [['/radar', '/'], ['/es/radar', '/es']] as const) {
       const res = await get(url);
       expect(res.statusCode, url).toBe(302);
       expect(res.headers.location, url).toBe(target);

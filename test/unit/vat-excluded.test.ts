@@ -34,7 +34,7 @@ describe('VAT is excluded from paid plan prices', () => {
     const home = await html('/es');
     expect(home.statusCode).toBe(200);
     expect(home.body).toContain('early-access-landing');
-    for (const [url, target] of [['/es/pricing', '/es'], ['/es/developers', '/es']] as const) {
+    for (const [url, target] of [['/es/developers', '/es']] as const) {
       const res = await html(url);
       expect(res.statusCode, url).toBe(302);
       expect(res.headers.location, url).toBe(target);
@@ -45,7 +45,7 @@ describe('VAT is excluded from paid plan prices', () => {
   it('redirects retired English pricing and developers pages and keeps VAT copy on docs', async () => {
     const home = await html('/');
     expect(home.statusCode).toBe(200);
-    for (const [url, target] of [['/pricing', '/'], ['/developers', '/']] as const) {
+    for (const [url, target] of [['/developers', '/']] as const) {
       const res = await html(url);
       expect(res.statusCode, url).toBe(302);
       expect(res.headers.location, url).toBe(target);
@@ -67,15 +67,17 @@ describe('VAT is excluded from paid plan prices', () => {
     const es = await app.inject({ method: 'GET', url: '/es/pricing' });
     const en = await app.inject({ method: 'GET', url: '/pricing' });
     const docs = await app.inject({ method: 'GET', url: '/docs' });
-    expect(es.statusCode).toBe(302);
-    expect(en.statusCode).toBe(302);
+    expect(es.statusCode).toBe(200);
+    expect(en.statusCode).toBe(200);
+    expect(en.body).toContain('pricing-page');
     expect(docs.statusCode).toBe(200);
     expect(docs.body).toMatch(/VAT|IVA/);
     await app.close();
   });
-  it('redirects retired pricing instead of publishing paid Offer JSON-LD', async () => {
+  it('serves pricing and states that prices exclude VAT', async () => {
     const res = await html('/pricing');
-    expect(res.statusCode).toBe(302);
-    expect(res.headers.location).toBe('/');
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toContain('pricing-page');
+    expect(res.body).toMatch(/exclude VAT|\+ VAT/i);
   });
 });

@@ -456,8 +456,8 @@ describe('pricing form', () => {
     registerWeb(web, config);
     const page = await web.inject({ method: 'GET', url: '/es/pricing?plan=radar&interval=annual' });
     await web.close();
-    expect(page.statusCode).toBe(302);
-    expect(page.headers.location).toBe('/es');
+    expect(page.statusCode).toBe(200);
+    expect(page.body).toContain('pricing-page');
   });
 });
 

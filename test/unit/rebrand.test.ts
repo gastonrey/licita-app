@@ -65,10 +65,10 @@ describe('EU Tenders AI locale routing', () => {
   it('redirects retired pricing locales instead of emitting pricing hreflang', async () => {
     const en = await page('/pricing');
     const es = await page('/es/pricing');
-    expect(en.statusCode).toBe(302);
-    expect(en.headers.location).toBe('/');
-    expect(es.statusCode).toBe(302);
-    expect(es.headers.location).toBe('/es');
+    expect(en.statusCode).toBe(200);
+    expect(en.body).toContain('hreflang="es"');
+    expect(es.statusCode).toBe(200);
+    expect(es.body).toContain('hreflang="en"');
   });
   it('lists English root locs and Spanish /es locs in the sitemap, not /en', async () => {
     const res = await page('/sitemap.xml');

@@ -254,16 +254,16 @@ describe('/pricing credit-pack checkout form', () => {
     const app = Fastify({ logger: false });
     registerWeb(app, CREDITS_ON);
     const res = await app.inject({ method: 'GET', url: '/pricing' });
-    expect(res.statusCode).toBe(302);
-    expect(res.headers.location).toBe('/');
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toContain('pricing-page');
     await app.close();
   });
   it('redirects retired pricing when no pack product ids are configured', async () => {
     const app = Fastify({ logger: false });
     registerWeb(app, makeTestConfig());
     const res = await app.inject({ method: 'GET', url: '/pricing' });
-    expect(res.statusCode).toBe(302);
-    expect(res.headers.location).toBe('/');
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toContain('pricing-page');
     await app.close();
   });
 });

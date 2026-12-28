@@ -136,9 +136,14 @@ describe('EU-wide B2B VAT copy', () => {
       expect(res.body, url).not.toMatch(/21\s*%|21 %|47[.,]19/);
       expect(res.body, url).toMatch(/reverse charge|inversión del sujeto pasivo/i);
     }
-    for (const url of ['/pricing', '/es/pricing', '/developers']) {
+    for (const url of ['/developers']) {
       const res = await web(url);
       expect(res.statusCode, url).toBe(302);
+    }
+    for (const url of ['/pricing', '/es/pricing']) {
+      const res = await web(url);
+      expect(res.statusCode, url).toBe(200);
+      expect(res.body, url).toMatch(/reverse charge|inversión del sujeto pasivo|VAT|IVA/i);
     }
   });
 });
@@ -191,10 +196,13 @@ describe('ROI, use cases, consent, pixels and calendar CTA', () => {
   it('redirects retired radar and pricing pages instead of rendering the calendar CTA', async () => {
     const offHome = await web('/');
     expect(offHome.body).not.toContain('data-calendar-url');
-    for (const url of ['/radar', '/es/radar', '/pricing']) {
+    for (const url of ['/radar', '/es/radar']) {
       const on = await web(url);
       expect(on.statusCode, url).toBe(302);
     }
+    const pricing = await web('/pricing');
+    expect(pricing.statusCode).toBe(200);
+    expect(pricing.body).toContain('pricing-page');
   });
   it('rejects a non-https CALENDAR_BOOKING_URL instead of rendering it', async () => {
     const res = await web('/', {
