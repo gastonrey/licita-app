@@ -63,7 +63,7 @@ describe('PLACSP PDF parser — document URL prioritization', () => {
 });
 
 describe('PLACSP PDF parser — real Spanish PCAP / formalización clauses', () => {
-  it('extracts explicit start+end date and negative extension clause -> upgrades signal to high', () => {
+  it('extracts explicit start+end date and keeps a negative extension clause at medium', () => {
     const pages = [
       'ÍNDICE\n8.- DURACIÓN DEL CONTRATO ............ 9',
       '8.- DURACIÓN DEL CONTRATO Y PLAZO DE EJECUCIÓN. La duración del contrato será desde el día 30 de diciembre de 2026 hasta el día 31 de mayo de 2029, sin posibilidad de prórroga.',
@@ -84,7 +84,8 @@ describe('PLACSP PDF parser — real Spanish PCAP / formalización clauses', () 
       start_date: '2026-11-30', duration_months: 12, extension_options: merged,
       source_ref: 'placsp:1', tender_source_ref: 'placsp:1',
     });
-    expect(sig.confidence).toBe('high');
+    expect(sig.confidence).toBe('medium');
+    expect(String(sig.basis.confidence_rule)).not.toMatch(/explicit extension terms/);
     expect(sig.basis.rule).toBe('pdf_explicit_end_date');
     expect(sig.basis.end_date).toBe('2029-05-31');
     expect((sig.basis.provenance as any).document_url).toBe(DOC.url);

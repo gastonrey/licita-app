@@ -5,6 +5,7 @@ import { CONFIDENCE_RANK, renewalsQuerySchema, type RenewalsQuery } from '../val
 import { contractAmount, amountKind } from '../../domain/amounts.js';
 import { regionCountryCodes, regionPlaceSql } from '../../domain/regions.js';
 import { headlineEndDate } from '../../domain/end-date.js';
+import { displayedSignalConfidence, type ExtensionOptions } from '../../domain/extension-options.js';
 import { dateStr, envelope, limitOffset, Params, validate, type RouteCtx } from './common.js';
 
 export const renewalsValidation = validate(renewalsQuerySchema, 'query');
@@ -19,6 +20,9 @@ export const RENEWALS_METHODOLOGY =
   'and buyer award-pattern medians); NOT a calibrated probability. ' +
   'duration_expiry and framework_expiry are contract-end signals. ' +
   'recurrence is the buyer award pattern for a CPV division, not a contract expiry. ' +
+  'High confidence on duration_expiry and framework_expiry requires positive extension terms; ' +
+  'negated extension text is not extension evidence. Recurrence high means at least three dated notices ' +
+  'for that buyer and CPV division, not extension terms. ' +
   "Each signal's evidence and confidence rule are exposed in its basis. " +
   'A framework amount is a ceiling, not recorded spend. Zero or negative amounts are null.';
 
@@ -129,7 +133,7 @@ SELECT
   ct.id AS contract_id, ct.title AS contract_title, ct.value AS contract_value,
   ct.currency AS contract_currency, ct.start_date AS contract_start, ct.end_date AS contract_end,
   ct.framework AS contract_framework,
-  tt.nuts AS contract_nuts,
+  tt.nuts AS contract_nuts, tt.extension_options,
   count(*) OVER() AS total_count
 FROM forecast_signals fs
 LEFT JOIN buyers b ON b.id = fs.buyer_id
@@ -145,14 +149,20 @@ ${limitOffset(p, q.page, q.size)}
 }
 
 export function mapRenewalRow(r: Record<string, unknown>): Record<string, unknown> {
+  const displayed = displayedSignalConfidence(
+    r.signal_type,
+    (r.confidence as string) ?? null,
+    (r.extension_options as ExtensionOptions | null | undefined) ?? null,
+    r.basis ?? null,
+  );
   return {
     id: Number(r.id),
     signal_type: String(r.signal_type),
     cpv: (r.cpv as string) ?? null,
     window_start: dateStr(r.window_start),
     window_end: dateStr(r.window_end),
-    confidence: (r.confidence as string) ?? null,
-    basis: r.basis ?? null,
+    confidence: displayed.confidence,
+    basis: displayed.basis,
     provenance: ((r.basis as { provenance?: unknown } | null)?.provenance as Record<string, unknown> | undefined) ?? null,
     computed_at: r.computed_at ? new Date(r.computed_at as string).toISOString() : null,
     buyer:

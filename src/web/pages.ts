@@ -1654,11 +1654,12 @@ ${lines}
   Extensions do not change which contracts are listed.
 
 ## Renewals honesty
-- GET /v1/renewals signals (framework_expiry | duration_expiry | recurrence) are a DETERMINISTIC
+- GET /v1/renewals?size=20 signals (framework_expiry | duration_expiry | recurrence) are a DETERMINISTIC
   HEURISTIC over historical awards and contract dates — NOT calibrated probabilities.
   duration_expiry and framework_expiry are contract-end signals. recurrence is a buyer award
   pattern, not a contract expiry. Rows are ordered by signal type, then window closeness.
-  region (NUTS prefix) scopes the feed to a market; rows expose buyer country/NUTS, incumbent country
+  region (NUTS prefix) scopes the feed to a market; country is an alias for region and limit is an
+  alias for size. Unknown query parameters return 400. rows expose buyer country/NUTS, incumbent country
   and contract place of performance. Framework amounts are ceilings; zero or negative amounts are null.
   meta.methodology states this framing; meta.confidence_scale is only [low, medium, high]; every
   signal exposes its full evidence in basis.

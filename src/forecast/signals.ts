@@ -409,6 +409,10 @@ export async function recomputeSignals(db: Db): Promise<RecomputeResult> {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
+    // Keep recompute off parallel hash/sort so a 64MB Docker /dev/shm cannot
+    // starve concurrent API queries with "No space left on device".
+    await client.query('SET LOCAL max_parallel_workers_per_gather = 0');
+    await client.query("SET LOCAL work_mem = '8MB'");
     await client.query('DELETE FROM forecast_signals');
 
     const contractRows = (

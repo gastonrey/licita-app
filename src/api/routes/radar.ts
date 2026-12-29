@@ -10,7 +10,8 @@
 import { regionCountryCodes, regionPlaceSql } from '../../domain/regions.js';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { hasExplicitExtensionTerms, type ExtensionOptions } from '../../domain/extension-options.js';
+import { displayedSignalConfidence, type ExtensionOptions } from '../../domain/extension-options.js';
+import { applyQueryAliases } from '../validate.js';
 import { addMonthsIso } from '../../domain/dates.js';
 import type { Provenance } from '../../domain/types.js';
 import type { Db } from '../../db/client.js';
@@ -42,21 +43,26 @@ const cpvSchema = z
   .regex(/^(48|72)\d{0,6}$/, 'cpv must be a 48 or 72 prefix (software or IT services)')
   .optional();
 
-export const radarPreviewQuerySchema = z.object({
-  cpv: cpvSchema,
-  buyer: z.string().trim().max(80).optional(),
-  region: z
-    .string()
-    .trim()
-    .regex(/^[A-Za-z0-9]{2,5}$/, 'region must be a 2–5 character NUTS prefix')
-    .optional(),
-  window_months: z.coerce
-    .number()
-    .int()
-    .refine((n) => n === 6 || n === 12, 'window_months must be 6 or 12')
-    .default(12),
-  min_confidence: z.enum(['low', 'medium', 'high']).default('medium'),
-});
+export const radarPreviewQuerySchema = z.preprocess(
+  (value) => applyQueryAliases(value, { country: 'region' }),
+  z
+    .object({
+      cpv: cpvSchema,
+      buyer: z.string().trim().max(80).optional(),
+      region: z
+        .string()
+        .trim()
+        .regex(/^[A-Za-z0-9]{2,5}$/, 'region must be a 2–5 character NUTS prefix')
+        .optional(),
+      window_months: z.coerce
+        .number()
+        .int()
+        .refine((n) => n === 6 || n === 12, 'window_months must be 6 or 12')
+        .default(12),
+      min_confidence: z.enum(['low', 'medium', 'high']).default('medium'),
+    })
+    .strict(),
+);
 
 export type RadarPreviewQuery = Omit<z.infer<typeof radarPreviewQuerySchema>, 'min_confidence'> & {
   min_confidence?: 'low' | 'medium' | 'high';
@@ -263,7 +269,8 @@ function collapseProcedures(rows: Array<Record<string, unknown>>, tenderIds: num
 
 /** Known EUR amounts below this stay out of the public sample when larger rows exist. */
 export const OPPORTUNITY_PREVIEW_MIN_EUR = 50_000;
-const OPPORTUNITY_CANDIDATE_LIMIT = 80;
+const OPPORTUNITY_CANDIDATE_LIMIT = 240;
+const OPPORTUNITY_MAX_PER_COUNTRY = 2;
 const MAJOR_MARKETS = new Set(['ES', 'DE', 'FR', 'IT', 'NL', 'BE', 'AT', 'IE', 'PT', 'SE']);
 
 function opportunityCountry(row: Record<string, unknown>): string {
@@ -281,8 +288,7 @@ function opportunityRank(row: Record<string, unknown>): number {
   let score = 0;
   if (tiny) score += 100;
   if (source !== 'ted' && source !== 'placsp') score += 20;
-  if (country === 'ES') score -= 8;
-  else if (MAJOR_MARKETS.has(country)) score -= 4;
+  if (MAJOR_MARKETS.has(country)) score -= 4;
   if (value == null) score += 5;
   return score;
 }
@@ -300,21 +306,21 @@ export function selectOpportunityPreviewRows(
   );
   const picked: Array<Record<string, unknown>> = [];
   const used = new Set<number>();
-  const seenCountries = new Set<string>();
-  for (const row of ranked) {
-    if (picked.length >= limit) break;
+  const perCountry = new Map<string, number>();
+  const take = (row: Record<string, unknown>, maxPerCountry: number | null) => {
+    if (picked.length >= limit) return;
+    const id = Number(row.id);
+    if (used.has(id)) return;
     const country = opportunityCountry(row);
-    if (seenCountries.has(country)) continue;
-    seenCountries.add(country);
-    used.add(Number(row.id));
+    const seen = perCountry.get(country) ?? 0;
+    if (maxPerCountry !== null && seen >= maxPerCountry) return;
+    used.add(id);
+    perCountry.set(country, seen + 1);
     picked.push(row);
-  }
-  for (const row of ranked) {
-    if (picked.length >= limit) break;
-    if (used.has(Number(row.id))) continue;
-    used.add(Number(row.id));
-    picked.push(row);
-  }
+  };
+  for (const row of ranked) take(row, 1);
+  for (const row of ranked) take(row, OPPORTUNITY_MAX_PER_COUNTRY);
+  for (const row of ranked) take(row, null);
   return picked;
 }
 
@@ -340,7 +346,6 @@ WHERE ${where.join('\n  AND ')}
 ORDER BY
   CASE WHEN t.estimated_value IS NOT NULL AND t.currency = 'EUR' AND t.estimated_value < ${OPPORTUNITY_PREVIEW_MIN_EUR} THEN 1 ELSE 0 END,
   CASE WHEN s.code IN ('ted', 'placsp') THEN 0 ELSE 1 END,
-  CASE WHEN coalesce(t.nuts, '') LIKE 'ES%' THEN 0 ELSE 1 END,
   t.deadline ASC, t.publication_date DESC, t.id DESC
 LIMIT ${OPPORTUNITY_CANDIDATE_LIMIT}
 `;
@@ -398,20 +403,12 @@ function extractClauseProvenance(row: Record<string, unknown>): Record<string, u
 }
 
 function displayedConfidence(row: Record<string, unknown>): { confidence: string | null; basis: unknown } {
-  const stored = (row.confidence as string) ?? null;
-  const options = (row.extension_options as ExtensionOptions | null | undefined) ?? null;
-  if (stored !== 'high' || hasExplicitExtensionTerms(options)) {
-    return { confidence: stored, basis: row.basis ?? null };
-  }
-  const basis = row.basis && typeof row.basis === 'object' && !Array.isArray(row.basis)
-    ? { ...(row.basis as Record<string, unknown>) }
-    : null;
-  if (basis && typeof basis.confidence_rule === 'string') {
-    basis.confidence_rule = basis.confidence_rule
-      .replace(/^high:/, 'medium:')
-      .replace(/ and explicit extension terms/, '');
-  }
-  return { confidence: 'medium', basis: basis ?? row.basis ?? null };
+  return displayedSignalConfidence(
+    row.signal_type,
+    (row.confidence as string) ?? null,
+    (row.extension_options as ExtensionOptions | null | undefined) ?? null,
+    row.basis ?? null,
+  );
 }
 
 function mapRenewal(row: Record<string, unknown>): Record<string, unknown> {
@@ -503,6 +500,8 @@ export async function radarPreviewData(
     const awardsQuery = buildRenewalPreviewQuery(q, tenderIds);
     const awards = await db.query(awardsQuery.text, awardsQuery.values);
     renewalRows = collapseProcedures(await fillExtensions(db, awards.rows as Array<Record<string, unknown>>), tenderIds);
+    const minRank = { low: 1, medium: 2, high: 3 }[q.min_confidence ?? 'medium'] ?? 2;
+    renewalRows = renewalRows.filter((row) => ({ low: 1, medium: 2, high: 3 }[String(row.confidence)] ?? 0) >= minRank);
   }
   const opportunityRows = selectOpportunityPreviewRows(opportunities.rows as Array<Record<string, unknown>>).map((row) =>
     mapOpportunity(row),
