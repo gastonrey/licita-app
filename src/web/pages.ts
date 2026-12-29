@@ -61,7 +61,7 @@ import {
 const STATIC_ASSET_CACHE = 'public, max-age=86400, stale-while-revalidate=604800';
 
 const CSS = `
-:root { color-scheme: light; }
+:root { color-scheme: dark; }
 main > *:first-child { margin-top: 0; }
 `;
 
@@ -167,7 +167,8 @@ function page(
           },
         ];
   const jsonLd = jsonLdScript(graph);
-  const bodyAttr = opts.bodyClass ? ` class="${escapeAttr(opts.bodyClass)}"` : '';
+  const bodyClass = publicThemeClass(opts.bodyClass);
+  const bodyAttr = ` class="${escapeAttr(bodyClass)}"`;
   return `<!doctype html>
 <html lang="${locale}">
 <head>
@@ -188,17 +189,25 @@ ${jsonLd}
 </head>
 <body${bodyAttr}>
 ${consentBanner(locale)}
-${nav(locale, opts.path ?? '/', opts.switcher !== false, opts.switchSearch ?? '', opts.bodyClass ?? '')}
+${nav(locale, opts.path ?? '/', opts.switcher !== false, opts.switchSearch ?? '', bodyClass)}
 <main id="main-content" tabindex="-1">
 ${body}
 </main>
-${footer(locale, opts.bodyClass ?? '')}
+${footer(locale, bodyClass)}
 ${trackingBoot(opts.config)}
 <script>(function(){var h=document.querySelector('.site-header');if(h){var onScroll=function(){h.classList.toggle('is-scrolled',window.scrollY>12);};onScroll();window.addEventListener('scroll',onScroll,{passive:true});}var b=document.getElementById('burger'),n=document.getElementById('primary-nav');if(b&&n){function setOpen(o){n.classList.toggle('open',o);b.setAttribute('aria-expanded',o?'true':'false');b.textContent=o?'✕':'☰';}b.addEventListener('click',function(){setOpen(!n.classList.contains('open'));});document.addEventListener('keydown',function(e){if(e.key==='Escape'&&n.classList.contains('open')){setOpen(false);b.focus();}});}document.querySelectorAll('a.lang-switch').forEach(function(a){a.addEventListener('click',function(e){if(!location.hash)return;e.preventDefault();var href=a.getAttribute('href')||'/';var hash=location.hash;location.href=href.split('#')[0]+hash;});});if(location.hash==='#alta'){var email=document.getElementById('demo-request-email')||document.querySelector('#alta input[type=email]');if(email)setTimeout(function(){email.focus();},0);}document.querySelectorAll('a[href*="#alta"]').forEach(function(a){a.addEventListener('click',function(){setTimeout(function(){var email=document.getElementById('demo-request-email')||document.querySelector('#alta input[type=email]');if(email)email.focus();},0);});});})();</script>
 </body></html>`;
 }
 
 const BRAND_MARK_SVG = `<svg class="brand-mark" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 18A11 11 0 0 1 18 4" stroke="currentColor" stroke-width="2.1" stroke-linecap="square"/><path d="M8.5 18A6.5 6.5 0 0 1 18 8.5" stroke="#0B5FFF" stroke-width="2.1" stroke-linecap="square"/><circle cx="17.5" cy="17.5" r="2.6" fill="#0B5FFF"/></svg>`;
+
+/** Every public HTML page uses the dark editorial theme. The homepage keeps the landing chrome. */
+function publicThemeClass(bodyClass?: string): string {
+  const parts = (bodyClass ?? '').split(/\s+/).filter(Boolean);
+  if (!parts.includes('early-access-landing')) parts.unshift('early-access-landing');
+  if (bodyClass !== 'early-access-landing' && !parts.includes('docs-page')) parts.push('docs-page');
+  return parts.join(' ');
+}
 
 /**
  * Header Charlie (static, single header) — shared across every public page.
