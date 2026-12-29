@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { contractSignals } from '../../src/forecast/signals.js';
 import { hasExplicitExtensionTerms, isNegatedExtensionText } from '../../src/domain/extension-options.js';
-import { NEGATIVE_EXTENSION_TEXTS, POSITIVE_EXTENSION_TEXTS } from '../fixtures/extension-negation-corpus.js';
+import { NEGATIVE_EXTENSION_TEXTS, POSITIVE_EXTENSION_TEXTS } from '../../src/domain/extension-negation-corpus.js';
 
 describe('extension negation scope', () => {
   it.each(NEGATIVE_EXTENSION_TEXTS)('treats %s as a negated extension', (text) => {
