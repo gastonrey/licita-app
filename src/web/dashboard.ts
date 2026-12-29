@@ -21,6 +21,7 @@ const CONSOLE_QUERY_KEYS = [
   'recent_source',
   'recent_paid',
   'recent_status',
+  'internal',
 ] as const;
 
 function consoleQueryValue(value: string | null): string {

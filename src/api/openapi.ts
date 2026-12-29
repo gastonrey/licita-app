@@ -1245,7 +1245,7 @@ function paths(): Record<string, unknown> {
         operationId: 'getStats',
         summary: 'Operator observability aggregates',
         description:
-          'Free, operator-only. Requires header x-operator-key. One JSON document aggregating request_logs and payments: unique clients, requests by endpoint and by source (rest/mcp), zero-result queries, payment-required responses, payment health (settled/verify_failed/payment_required/facilitator_unavailable + recent failures), payment attempts/successes, revenue (by status and by network/provider), repeat paid clients, top searches, unique user agents, top requested CPVs/buyers/companies, failed queries + rate, data-null rates.',
+          'Free, operator-only. Requires header x-operator-key. One JSON document aggregating request_logs and payments: unique clients, requests by endpoint and by source (rest/mcp), zero-result queries, payment-required responses, payment health (settled/verify_failed/payment_required/facilitator_unavailable + recent failures), payment attempts/successes, revenue (by status and by network/provider), repeat paid clients, top searches, unique user agents, top requested CPVs/buyers/companies, failed queries + rate, data-null rates. By default, successful /v1/stats* operator polls and successful /health probes are excluded from usage metrics; pass include_internal=1 to include them. Failed or unauthorized attempts to those endpoints stay visible.',
         parameters: [
           {
             name: 'x-operator-key',
@@ -1255,6 +1255,7 @@ function paths(): Record<string, unknown> {
           },
           qParam('from', 'Start date, YYYY-MM-DD', { type: 'string', format: 'date' }),
           qParam('to', 'End date, YYYY-MM-DD', { type: 'string', format: 'date' }),
+          qParam('include_internal', 'Set to 1 to include successful operator /v1/stats* polls and successful /health probes. Default 0 hides them.', { type: 'string', enum: ['0', '1'] }),
         ],
         responses: {
           '200': {
@@ -1277,7 +1278,7 @@ function paths(): Record<string, unknown> {
         operationId: 'getRecentStats',
         summary: 'Recent request-log rows (operator only)',
         description:
-          'Free, operator-only. Requires header x-operator-key. Raw request_logs rows (ts, client_key, endpoint, method, status, latency_ms, paid, source, user_agent, q, cpv, buyer, company, error) ordered by ts DESC, newest first. Feeds the operator dashboard; not part of the public price ladder.',
+          'Free, operator-only. Requires header x-operator-key. Raw request_logs rows (ts, client_key, endpoint, method, status, latency_ms, paid, source, user_agent, q, cpv, buyer, company, error) ordered by ts DESC, newest first. Feeds the operator dashboard; not part of the public price ladder. By default, successful /v1/stats* operator polls and successful /health probes are excluded before LIMIT; pass include_internal=1 to include them. Failed or unauthorized attempts stay visible.',
         parameters: [
           {
             name: 'x-operator-key',
@@ -1292,6 +1293,7 @@ function paths(): Record<string, unknown> {
             description: 'Max rows to return (default 50, clamped to 200).',
             schema: { type: 'integer', minimum: 1, maximum: 200, default: 50 },
           },
+          qParam('include_internal', 'Set to 1 to include successful operator /v1/stats* polls and successful /health probes. Default 0 hides them.', { type: 'string', enum: ['0', '1'] }),
         ],
         responses: {
           '200': {

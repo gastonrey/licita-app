@@ -223,6 +223,9 @@ export function renderDashboardHtml(title = 'Dashboard — EU Tenders AI (operat
         <span id="load-state" aria-live="polite">Loading…</span>
       </div>
       <div class="status-strip-right">
+        <label class="auto-label" title="Successful operator /v1/stats polls and /health probes stay hidden unless this is checked. Failed or unauthorized attempts remain visible.">
+          <input type="checkbox" id="show-internal-traffic"> Show internal traffic
+        </label>
         <span id="surface-summary">English operator chrome · UTC / local timestamps</span>
       </div>
     </div>
@@ -331,6 +334,7 @@ export function renderDashboardHtml(title = 'Dashboard — EU Tenders AI (operat
             <div class="ledger-head-title">
               <h2>Recent activity</h2>
               <span id="recent-result-count" class="ledger-sub" aria-live="polite">Loading recent requests…</span>
+              <span id="recent-internal-note" class="ledger-sub">Successful operator polls and health checks are hidden by default.</span>
             </div>
             <span class="mono muted" style="font-size:0.72rem">Click any row to open Anomaly Inspector</span>
           </div>

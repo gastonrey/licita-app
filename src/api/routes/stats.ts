@@ -22,8 +22,35 @@ const calendarDate = z.string().refine(isValidCalendarDate, 'invalid calendar da
 export const statsQuerySchema = z.object({
   from: calendarDate.optional(),
   to: calendarDate.optional(),
+  include_internal: z.enum(['0', '1', 'true', 'false']).optional(),
 }).refine(({ from, to }) => !from || !to || from <= to, { message: 'from must be on or before to', path: ['to'] });
 export const statsQueryValidation = validate(statsQuerySchema, 'query');
+
+/** True when the operator asked to include successful /v1/stats* polls and /health probes. */
+export function parseIncludeInternal(value: unknown): boolean {
+  return value === true || value === '1' || value === 'true';
+}
+
+/**
+ * Successful operator dashboard polls and Docker/Cloudflare health probes.
+ * Failed or unauthorized attempts stay visible: they are a security signal.
+ * Applied in SQL before LIMIT so a poll flood cannot hide real client rows.
+ */
+export const INTERNAL_TRAFFIC_EXCLUDE_SQL = `NOT (
+  status >= 200 AND status < 300
+  AND (
+    endpoint LIKE '%/v1/stats%'
+    OR endpoint LIKE '%/health'
+  )
+)`;
+
+export function applyInternalTrafficFilter(sql: string, includeInternal: boolean): string {
+  if (includeInternal || !/FROM request_logs\b/.test(sql)) return sql;
+  if (/FROM request_logs\s+WHERE\b/.test(sql)) {
+    return sql.replace(/FROM request_logs\s+WHERE\b/, `FROM request_logs WHERE ${INTERNAL_TRAFFIC_EXCLUDE_SQL} AND `);
+  }
+  return sql.replace(/FROM request_logs\b/, `FROM request_logs WHERE ${INTERNAL_TRAFFIC_EXCLUDE_SQL}`);
+}
 
 /**
  * Constant-time key comparison: both sides are SHA-256 hashed first (which
@@ -387,7 +414,7 @@ interface StatsCacheEntry {
   promise?: Promise<Record<string, unknown>>;
 }
 export type StatsHandler = ((req: FastifyRequest, reply: FastifyReply) => Promise<unknown>) & {
-  warm(query: { from?: string; to?: string }): void;
+  warm(query: { from?: string; to?: string; include_internal?: unknown }): void;
 };
 
 function isUnsupportedFastPathError(err: unknown): boolean {
@@ -400,7 +427,8 @@ export function statsHandler(ctx: RouteCtx): StatsHandler {
   const cache = new Map<string, StatsCacheEntry>();
   let fastPathDisabled = false;
 
-  const computeStats = async (query: { from?: string; to?: string }): Promise<Record<string, unknown>> => {
+  const computeStats = async (query: { from?: string; to?: string; include_internal?: unknown }): Promise<Record<string, unknown>> => {
+    const includeInternal = parseIncludeInternal(query.include_internal);
     const rangeValues: Date[] = [];
     let range = '';
     if (query.from || query.to) {
@@ -417,7 +445,7 @@ export function statsHandler(ctx: RouteCtx): StatsHandler {
         ? sql.replace(`FROM ${table} WHERE`, `FROM ${table} WHERE ${condition} AND`)
         : sql.replace(`FROM ${table}`, `FROM ${table} WHERE ${condition}`);
     };
-    const requestSql = (sql: string) => scope(sql, 'request_logs', 'ts');
+    const requestSql = (sql: string) => applyInternalTrafficFilter(scope(sql, 'request_logs', 'ts'), includeInternal);
     const paymentSql = (sql: string) => scope(sql, 'payments', 'created_at');
     const growthTimelineSql = range ? `${GROWTH_PAYER_TIMELINE_SQL.replace('WHERE payer_address IS NOT NULL', 'WHERE payer_address IS NOT NULL AND created_at >= $1 AND created_at < $2')}` : GROWTH_PAYER_TIMELINE_SQL;
     const reqArgs = rangeValues;
@@ -429,8 +457,8 @@ export function statsHandler(ctx: RouteCtx): StatsHandler {
     const statusesSql = `SELECT status,count(*)::int AS n FROM demo_requests${range} GROUP BY status`;
     const paidByEndpointSql = `SELECT endpoint, sum(amount_usd) AS revenue
          FROM payments WHERE status = 'settled'${range ? ' AND created_at >= $1 AND created_at < $2' : ''} GROUP BY endpoint`;
-    const healthRecentSql = `SELECT ts, endpoint, method, status, error, paid FROM request_logs${reqHealthRange} ORDER BY ts DESC LIMIT 10`;
-    const referrersSql = `SELECT referer, count(*)::int AS n FROM request_logs WHERE ${pageWhere} GROUP BY referer ORDER BY n DESC, referer`;
+    const healthRecentSql = applyInternalTrafficFilter(`SELECT ts, endpoint, method, status, error, paid FROM request_logs${reqHealthRange} ORDER BY ts DESC LIMIT 10`, includeInternal);
+    const referrersSql = applyInternalTrafficFilter(`SELECT referer, count(*)::int AS n FROM request_logs WHERE ${pageWhere} GROUP BY referer ORDER BY n DESC, referer`, includeInternal);
 
     const runFallback = async (): Promise<StatsQueryResults> => {
       const [
@@ -473,7 +501,7 @@ export function statsHandler(ctx: RouteCtx): StatsHandler {
         optionalQuery(db, statusesSql, rangeValues),
         optionalQuery(db, paidByEndpointSql, rangeValues),
         optionalQuery(db, healthRecentSql, reqArgs),
-        optionalQuery(db, `SELECT kind, endpoint, count(*)::int AS n FROM request_logs WHERE ${webKindWhere} GROUP BY kind, endpoint`, rangeValues),
+        optionalQuery(db, applyInternalTrafficFilter(`SELECT kind, endpoint, count(*)::int AS n FROM request_logs WHERE ${webKindWhere} GROUP BY kind, endpoint`, includeInternal), rangeValues),
         optionalQuery(db, referrersSql, rangeValues),
       ]);
       return {
@@ -501,9 +529,12 @@ export function statsHandler(ctx: RouteCtx): StatsHandler {
     };
 
     const runFast = async (): Promise<StatsQueryResults> => {
-      const megaSql = range
-        ? MEGA_GROUPS_SQL.replace('FROM request_logs', 'FROM request_logs WHERE ts >= $1 AND ts < $2')
-        : MEGA_GROUPS_SQL;
+      const megaSql = applyInternalTrafficFilter(
+        range
+          ? MEGA_GROUPS_SQL.replace('FROM request_logs', 'FROM request_logs WHERE ts >= $1 AND ts < $2')
+          : MEGA_GROUPS_SQL,
+        includeInternal,
+      );
       const [
         mega,
         dailyFast,
@@ -1094,7 +1125,7 @@ export function statsHandler(ctx: RouteCtx): StatsHandler {
     return data;
   };
 
-  const beginCompute = (entry: StatsCacheEntry, query: { from?: string; to?: string }): Promise<Record<string, unknown>> => {
+  const beginCompute = (entry: StatsCacheEntry, query: { from?: string; to?: string; include_internal?: unknown }): Promise<Record<string, unknown>> => {
     const promise = computeStats(query).then((snapshot) => {
       entry.snapshot = snapshot;
       entry.expiresAt = Date.now() + STATS_CACHE_TTL_MS;
@@ -1108,8 +1139,8 @@ export function statsHandler(ctx: RouteCtx): StatsHandler {
   };
 
   const handler = (async (req: FastifyRequest, reply: FastifyReply) => {
-    const query = (req.query ?? {}) as { from?: string; to?: string };
-    const cacheKey = `${query.from ?? ''}|${query.to ?? ''}`;
+    const query = (req.query ?? {}) as { from?: string; to?: string; include_internal?: unknown };
+    const cacheKey = `${query.from ?? ''}|${query.to ?? ''}|${parseIncludeInternal(query.include_internal) ? '1' : '0'}`;
     const send = (snapshot: Record<string, unknown>) =>
       reply.send(envelope(req, { ...snapshot, in_memory_metrics: ctx.metrics.snapshot() }));
     const now = Date.now();
@@ -1133,8 +1164,8 @@ export function statsHandler(ctx: RouteCtx): StatsHandler {
     return send(snapshot);
   }) as unknown as StatsHandler;
 
-  handler.warm = (query: { from?: string; to?: string }) => {
-    const cacheKey = `${query.from ?? ''}|${query.to ?? ''}`;
+  handler.warm = (query: { from?: string; to?: string; include_internal?: unknown }) => {
+    const cacheKey = `${query.from ?? ''}|${query.to ?? ''}|${parseIncludeInternal(query.include_internal) ? '1' : '0'}`;
     if (cache.has(cacheKey)) return;
     const entry: StatsCacheEntry = { expiresAt: 0 };
     cache.set(cacheKey, entry);
@@ -1168,7 +1199,7 @@ export function demoStatsHandler(ctx: RouteCtx) {
 /** GET /v1/stats/recent — newest request_logs rows (free, operator-only auth). */
 export function recentStatsHandler(ctx: RouteCtx) {
   return async (req: FastifyRequest, reply: FastifyReply) => {
-    const query = (req.query as { limit?: unknown; from?: string; to?: string } | undefined) ?? {};
+    const query = (req.query as { limit?: unknown; from?: string; to?: string; include_internal?: unknown } | undefined) ?? {};
     const limit = parseRecentLimit(query.limit);
     const values: unknown[] = [limit];
     let sql = RECENT_SQL;
@@ -1179,6 +1210,7 @@ export function recentStatsHandler(ctx: RouteCtx) {
       sql = RECENT_SQL.replace('ORDER BY', 'WHERE ts >= $2 AND ts < $3 ORDER BY');
       values.push(from, to);
     }
+    sql = applyInternalTrafficFilter(sql, parseIncludeInternal(query.include_internal));
     const { rows } = await ctx.db.query(sql, values);
     return reply.send(envelope(req, rows));
   };
