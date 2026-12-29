@@ -32,6 +32,8 @@ export interface EarlyAccessContractRow {
   endDate: string;
   endDateKind?: string | null;
   windowLabel: string;
+  windowStart?: string | null;
+  windowEnd?: string | null;
   incumbent: string;
   sourceRef: string;
   sourceUrl: string;
@@ -158,17 +160,21 @@ function escapeHtml(s: string): string {
   return s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] ?? c));
 }
 
-function formatMonthRange(startIso: string | null, endIso: string | null): string {
+function formatMonthRange(startIso: string | null, endIso: string | null, locale: EarlyAccessLocale = 'en'): string {
   const fmt = (iso: string | null): string => {
     if (!iso) return '';
     const d = new Date(iso + 'T00:00:00Z');
     if (Number.isNaN(d.getTime())) return iso;
-    return new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(d);
+    return new Intl.DateTimeFormat(locale === 'es' ? 'es-ES' : 'en-GB', {
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).format(d);
   };
   const a = fmt(startIso);
   const b = fmt(endIso);
   if (a && b && a !== b) return a + ' – ' + b;
-  return a || b || 'Next 12 mo';
+  return a || b || (locale === 'es' ? 'Próximos 12 meses' : 'Next 12 mo');
 }
 
 function extractRowProvenance(
@@ -253,6 +259,8 @@ function previewRowFromRadar(row: Record<string, unknown>): EarlyAccessContractR
     endDate,
     endDateKind: typeof contract?.end_date_kind === 'string' ? contract.end_date_kind : null,
     windowLabel: formatMonthRange(dateStr(row.window_start), dateStr(row.window_end)),
+    windowStart: dateStr(row.window_start),
+    windowEnd: dateStr(row.window_end),
     incumbent: typeof incumbent?.name === 'string' && incumbent.name.trim() ? incumbent.name.trim() : '—',
     sourceRef: sourceRef || sourceCode.toUpperCase(),
     sourceUrl,
@@ -420,12 +428,13 @@ const COPY = {
 
 const ES_MONTHS: Record<string, string> = {
   Jan: 'ene', Feb: 'feb', Mar: 'mar', Apr: 'abr', May: 'may', Jun: 'jun',
-  Jul: 'jul', Aug: 'ago', Sep: 'sep', Oct: 'oct', Nov: 'nov', Dec: 'dic',
+  Jul: 'jul', Aug: 'ago', Sep: 'sept', Sept: 'sept', Oct: 'oct', Nov: 'nov', Dec: 'dic',
 };
 
-function localizeWindow(label: string, locale: EarlyAccessLocale): string {
+function localizeWindow(label: string, locale: EarlyAccessLocale, row?: EarlyAccessContractRow): string {
+  if (row?.windowStart || row?.windowEnd) return formatMonthRange(row.windowStart ?? null, row.windowEnd ?? null, locale);
   if (locale !== 'es') return label;
-  return label.replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g, (m) => ES_MONTHS[m] ?? m);
+  return label.replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec)\b/g, (m) => ES_MONTHS[m] ?? m);
 }
 
 function formatMoney(value: number | null, locale: EarlyAccessLocale, currency = 'EUR'): string {
@@ -480,7 +489,7 @@ export function renderEarlyAccessBody(opts: {
         '  <td class="num" data-label="' + escapeHtml(c.value) + '"><span class="ea-mono ea-value">' + escapeHtml(formatMoney(row.valueEur, locale, row.currency ?? 'EUR')) + '</span></td>',
         '  <td data-label="' + escapeHtml(c.window) + '">',
         '    <span class="ea-mono">' + escapeHtml(row.endDate) + (row.endDateKind === 'estimated' ? (locale === 'es' ? ' (estimado)' : ' (estimated)') : row.endDateKind === 'verified' ? (locale === 'es' ? ' (verificado)' : ' (verified)') : '') + '</span>',
-        '    <span class="ea-window">' + escapeHtml(localizeWindow(row.windowLabel, locale)) + '</span>',
+        '    <span class="ea-window">' + escapeHtml(localizeWindow(row.windowLabel, locale, row)) + '</span>',
         '    <span class="ea-conf-row"><span class="' + confClass + '">' + confLabel + '</span><span class="ea-method">' + escapeHtml(methodLabel) + '</span></span>',
         '  </td>',
         '  <td data-label="' + escapeHtml(c.incumbent) + '">',

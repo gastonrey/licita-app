@@ -56,13 +56,53 @@ function plain(text: string): string {
     .trim();
 }
 
-const NEGATED_EXTENSION =
-  /\b(?:no (?:se (?:contempla|preve|admite|permite|podra)|habra|hay|cabe|es)(?:\s+\w+){0,3}\s+prorrog\w*|sin (?:posibilidad de )?prorrog\w*|no (?:renewal|extension)s?\b|no extensions? (?:are |is )?(?:permitted|allowed|possible)|not (?:renewable|extendable)\b|extensions? (?:are|is) not (?:permitted|allowed)|aucune (?:prolongation|reconduction)\b|pas de (?:prolongation|reconduction)\b|non reconductible\b|keine verlangerung\b|nicht verlangerbar\b|nessuna proroga\b|non prorogabile\b|senza proroga\b|nao (?:se admite |ha )?prorrogacao\b|sem prorrogacao\b|nao prorrogavel\b|geen verlenging\b|niet verlengbaar\b|bez przedluzenia\b|brak przedluzenia\b|nie przewiduje sie przedluzenia\b|nie podlega przedluzeniu\b)/;
+const EXTENSION_TERM =
+  /^(?:prorrog\w*|renew\w*|exten\w*|verlanger\w*|prolong\w*|proroga\w*|rinnov\w*|verleng\w*|przedluz\w*|reconduction\w*|opsjon\w*|optie\w*)$/;
+const NEGATOR =
+  /^(?:no|ni|sin|not|without|none|never|nor|nicht|ohne|non|pas|nie|brak|geen|nao|sem|niet|zonder|nee|nein|cannot|cant|ausgeschlossen|excluded|excluido|excluida)$/;
+const NEGATION_WINDOW = 6;
+
+function isNegatorToken(token: string): boolean {
+  return NEGATOR.test(token) || /^kein/.test(token) || /^nessun/.test(token) || /^ningun/.test(token) || /^aucun/.test(token);
+}
+
+function isFalsePositiveNegator(tokens: string[], index: number): boolean {
+  const prev = tokens[index - 1] ?? '';
+  const next = tokens[index + 1] ?? '';
+  if (tokens[index] === 'sin' && next === 'perjuicio') return true;
+  if (tokens[index] === 'no' && next === 'obstante') return true;
+  if (tokens[index] === 'without' && next === 'prejudice') return true;
+  if (tokens[index] === 'not' && next === 'only') return true;
+  if (prev === 'si' && tokens[index] === 'no') return false;
+  return false;
+}
 
 /** True when the notice text denies extensions rather than granting them. */
 export function isNegatedExtensionText(text: string | null | undefined): boolean {
   if (typeof text !== 'string' || !text.trim()) return false;
-  return NEGATED_EXTENSION.test(plain(text));
+  const keyed = text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+  if (
+    /(?:prorrog\w*|renew\w*|exten\w*|verlanger\w*|prolong\w*|proroga\w*|rinnov\w*|verleng\w*|przedluz\w*|reconduction\w*|variants?)\s*[:\-]\s*(?:no|nein|non|nie|nao|nee|false)\b/.test(
+      keyed,
+    )
+  ) {
+    return true;
+  }
+  const body = plain(text);
+  const tokens = body.split(/[^a-z0-9]+/).filter(Boolean);
+  for (let i = 0; i < tokens.length; i += 1) {
+    if (!EXTENSION_TERM.test(tokens[i])) continue;
+    const start = Math.max(0, i - NEGATION_WINDOW);
+    const end = Math.min(tokens.length, i + NEGATION_WINDOW + 1);
+    for (let j = start; j < end; j += 1) {
+      if (j === i || !isNegatorToken(tokens[j]) || isFalsePositiveNegator(tokens, j)) continue;
+      return true;
+    }
+  }
+  return false;
 }
 
 /** True when the stored extension payload is positive evidence for high confidence. */
@@ -160,7 +200,7 @@ function truncateText(text: string): string | null {
 
 export function hasExtensionKeyword(text: string): boolean {
   const body = plain(text);
-  return EXTENSION_KEYWORD.test(body) && !NEGATED_EXTENSION.test(body);
+  return EXTENSION_KEYWORD.test(body) && !isNegatedExtensionText(text);
 }
 
 function inferMaxExtensionsFromText(text: string): number | null {
@@ -217,7 +257,7 @@ export function parseFreeTextExtensionOptions(
 
   if (uniqueTexts.length === 0 && explicitMax === null && explicitMonths === null) return null;
 
-  const negated = uniqueTexts.length > 0 && uniqueTexts.every((t) => NEGATED_EXTENSION.test(plain(t)));
+  const negated = uniqueTexts.length > 0 && uniqueTexts.every((t) => isNegatedExtensionText(t));
   if (negated || (explicitMax === 0 && uniqueTexts.every((t) => !hasExtensionKeyword(t)))) {
     return {
       allowed: false,
