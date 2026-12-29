@@ -60,6 +60,22 @@ describe('verify-negated-high-extensions.sql', () => {
         },
         { id: 7, text: 'Der Vertrag verlängert sich um ein Jahr, falls nicht der Auftraggeber widerspricht.', expectFlag: false },
         { id: 8, text: 'keine Verlängerung', expectFlag: true },
+        // Short forms of the Dataport clause must also stay unflagged.
+        {
+          id: 9,
+          text: 'Der Vertrag verlängert sich um ein Jahr, wenn nicht der Auftraggeber die Nichtverlängerung anzeigt.',
+          expectFlag: false,
+        },
+        {
+          id: 10,
+          text: 'Der Vertrag verlängert sich um ein Jahr, falls nicht der Auftraggeber die Nicht-Verlängerung schriftlich erklärt.',
+          expectFlag: false,
+        },
+        // Real negations must KEEP being flagged.
+        { id: 11, text: 'Eine Verlängerung ist nicht vorgesehen.', expectFlag: true },
+        { id: 12, text: 'Eine Verlängerung ist ausgeschlossen', expectFlag: true },
+        { id: 13, text: 'Ohne Verlängerungsoption', expectFlag: true },
+        { id: 14, text: 'Verlängerung: nein', expectFlag: true },
       ];
       for (const row of rows) {
         await pg.db.query('INSERT INTO sample (id, text, expect_flag) VALUES ($1, $2, $3)', [row.id, row.text, row.expectFlag]);
@@ -73,6 +89,11 @@ describe('verify-negated-high-extensions.sql', () => {
       for (const text of POSITIVE_EXTENSION_TEXTS) {
         const res = await pg.db.query(`SELECT (${predicate}) AS flagged FROM (SELECT $1::text AS text) AS sample`, [text]);
         expect(res.rows[0]?.flagged, text).toBe(false);
+      }
+      // The SQL verification query must flag every real negation in the corpus.
+      for (const text of NEGATIVE_EXTENSION_TEXTS) {
+        const res = await pg.db.query(`SELECT (${predicate}) AS flagged FROM (SELECT $1::text AS text) AS sample`, [text]);
+        expect(res.rows[0]?.flagged, text).toBe(true);
       }
       expect(NEGATIVE_EXTENSION_TEXTS).toContain('No se prevén ampliaciones de plazo en la ejecución del contrato.');
     } finally {

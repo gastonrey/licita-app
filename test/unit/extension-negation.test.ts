@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { contractSignals } from '../../src/forecast/signals.js';
-import { hasExplicitExtensionTerms, isNegatedExtensionText } from '../../src/domain/extension-options.js';
+import {
+  hasExplicitExtensionTerms,
+  isNegatedExtensionText,
+  parseFreeTextExtensionOptions,
+} from '../../src/domain/extension-options.js';
 import { NEGATIVE_EXTENSION_TEXTS, POSITIVE_EXTENSION_TEXTS } from '../../src/domain/extension-negation-corpus.js';
 
 describe('extension negation scope', () => {
@@ -108,6 +112,14 @@ describe('extension negation scope', () => {
       6297222,
       'Die Vertragslaufzeit dieses Rahmenvertrages beginnt am 01.01.2027 und hat eine Laufzeit von zwei Jahren. Nach Ablauf dieser Laufzeit verlängert sich der Rahmenvertrag zweimal automatisch um jeweils ein weiteres Jahr, wenn nicht der Auftraggeber spätestens drei (3) Monate vor Ablauf der jeweiligen Vertragslaufzeit die Nichtverlängerung des Rahmenvertrages in Textform anzeigt. Ohne Anzeige der Nichtverlängerung endet der Vertrag folglich spätestens am 31.12.2030.',
     ],
+    [
+      6297222,
+      'Der Vertrag verlängert sich um ein Jahr, wenn nicht der Auftraggeber die Nichtverlängerung anzeigt.',
+    ],
+    [
+      6297222,
+      'Der Vertrag verlängert sich um ein Jahr, falls nicht der Auftraggeber die Nichtverlängerung schriftlich erklärt.',
+    ],
   ] as const)('keeps live signal %s allowed and high', (_id, text) => {
     expect(isNegatedExtensionText(text)).toBe(false);
     expect(
@@ -135,5 +147,24 @@ describe('extension negation scope', () => {
     });
     expect(signal.confidence).toBe('high');
     expect(String(signal.basis.confidence_rule)).toMatch(/explicit extension terms/);
+  });
+
+  it('keeps short German wenn/falls-nicht auto-renewal clauses allowed on free-text parsing', () => {
+    const texts = [
+      'Der Vertrag verlängert sich um ein Jahr, wenn nicht der Auftraggeber die Nichtverlängerung anzeigt.',
+      'Der Vertrag verlängert sich um ein Jahr, falls nicht der Auftraggeber die Nicht-Verlängerung erklärt.',
+    ];
+    for (const text of texts) {
+      expect(isNegatedExtensionText(text), text).toBe(false);
+      expect(parseFreeTextExtensionOptions([text])?.allowed, text).toBe(true);
+    }
+    // Real negations must keep their original verdict.
+    for (const neg of [
+      'keine Verlängerung',
+      'Eine Verlängerung ist nicht vorgesehen.',
+      'Ohne Verlängerungsoption',
+    ]) {
+      expect(isNegatedExtensionText(neg), neg).toBe(true);
+    }
   });
 });

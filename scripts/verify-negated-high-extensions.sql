@@ -22,9 +22,12 @@ WHERE fs.signal_type IN ('duration_expiry', 'framework_expiry')
   AND coalesce(t.extension_options->>'text', '') <> ''
   AND (
     (
-      t.extension_options->>'text' ~* '(^|[^[:alnum:]])(no|ni|sin|not|without|none|nicht|ohne|kein[[:alpha:]]*|non|pas|nie|brak|geen|não|nao|nee|nein)([^[:alnum:]]+[[:alpha:]]+){0,6}[^[:alnum:]]*(prórrog|prorrog|renewal|extension|extensi[oó]n|verlänger|verlanger|prolongation|prolongaci[oó]n|ampliaci[oó]n|proroga|rinnovo|verlenging|przedłuż|przedluz|prorrogação|prorrogacao)'
-      OR t.extension_options->>'text' ~* '(prórrog|prorrog|renewal|extension|extensi[oó]n|verlänger|verlanger|prolongation|prolongaci[oó]n|ampliaci[oó]n|proroga|rinnovo|verlenging|przedłuż|przedluz|prorrogação|prorrogacao)([^[:alnum:]]+[[:alpha:]]+){0,6}[^[:alnum:]]*(no|not|nicht|non|pas|nie|brak|geen|não|nao|nee|nein)\M'
-      OR t.extension_options->>'text' ~* '(prórrog|prorrog|renewal|extension|extensi[oó]n|verlänger|verlanger|prolongation|prolongaci[oó]n|ampliaci[oó]n|variants?)[[:space:]]*[:\-][[:space:]]*(no|nein|non|nie|não|nao|nee)\M'
+      -- negator ... (up to 6 words) ... extension stem
+      t.extension_options->>'text' ~* '(^|[^[:alnum:]])\m(ausgeschlossen|excluded|excluido|excluida|prohibited|without|aucun[[:alpha:]]*|nessun[[:alpha:]]*|ningun[[:alpha:]]*|kein[[:alpha:]]*|cannot|cant|nicht|ohne|none|never|não|nao|non|pas|nie|brak|geen|sem|sans|nee|nein|jamais|nunca|nor|not|no|ni|sin)\M([^[:alnum:]]+[[:alpha:]]+){0,6}[^[:alnum:]]*(prórrog|prorrog|renew|exten|verlänger|verlanger|prolong|ampliaci[oó]n|proroga|rinnovo|verlenging|przedłuż|przedluz|prorrogação|prorrogacao|reconduction|opsjon|optie)[[:alpha:]]*'
+      -- extension stem ... (up to 6 words) ... negator
+      OR t.extension_options->>'text' ~* '(prórrog|prorrog|renew|exten|verlänger|verlanger|prolong|ampliaci[oó]n|proroga|rinnovo|verlenging|przedłuż|przedluz|prorrogação|prorrogacao|reconduction|opsjon|optie)[[:alpha:]]*([^[:alnum:]]+[[:alpha:]]+){0,6}[^[:alnum:]]*\m(ausgeschlossen|excluded|excluido|excluida|prohibited|without|aucun[[:alpha:]]*|nessun[[:alpha:]]*|ningun[[:alpha:]]*|kein[[:alpha:]]*|cannot|cant|nicht|ohne|none|never|não|nao|non|pas|nie|brak|geen|sem|sans|nee|nein|jamais|nunca|nor|not|no|ni|sin)\M'
+      -- keyed answer: "Prórrogas: No", "Renewal: No", "Verlängerung: nein", "Variants: No"
+      OR t.extension_options->>'text' ~* '(prórrog|prorrog|renew|exten|verlänger|verlanger|prolong|ampliaci[oó]n|proroga|rinnovo|verlenging|przedłuż|przedluz|prorrogação|prorrogacao|reconduction|opsjon|optie|variants?)[[:alpha:]]*[[:space:]]*[:\-][[:space:]]*\m(no|nein|non|nie|não|nao|nee|false)\M'
     )
     AND t.extension_options->>'text' !~* 'sin[[:space:]]+perjuicio[[:space:]]+de[[:space:]]+(las[[:space:]]+)?pr[oó]rrog'
     AND t.extension_options->>'text' !~* '\munless\M'
