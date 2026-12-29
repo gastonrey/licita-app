@@ -73,6 +73,14 @@ function isFalsePositiveNegator(tokens: string[], index: number): boolean {
   if (tokens[index] === 'no' && next === 'obstante') return true;
   if (tokens[index] === 'without' && next === 'prejudice') return true;
   if (tokens[index] === 'not' && next === 'only') return true;
+  // "wenn/falls/sofern nicht ..." = unless: an auto-renewal grant conditioned
+  // on the buyer NOT giving notice of non-renewal, not a denial of renewal.
+  // e.g. "Der Vertrag verlängert sich um ein Jahr, wenn nicht der Auftraggeber
+  // die Nichtverlängerung anzeigt."
+  if (tokens[index] === 'nicht' && (prev === 'wenn' || prev === 'falls' || prev === 'sofern')) return true;
+  // Hyphenated "Nicht-Verlängerung" tokenizes as nicht + verlangerung; it names
+  // the buyer's non-renewal notice, not a negation of the extension clause.
+  if (tokens[index] === 'nicht' && EXTENSION_TERM.test(next)) return true;
   if (prev === 'si' && tokens[index] === 'no') return false;
   return false;
 }

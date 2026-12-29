@@ -61,4 +61,8 @@ export const POSITIVE_EXTENSION_TEXTS = [
   'El plazo de vigencia del contrato será desde la fecha de su formalización, hasta el 31 de diciembre de 2025, sin perjuicio de las prórrogas que pudieran pactarse, previo acuerdo escrito de las partes.',
   'Neben dem Kauf der Software, wird ein Vertrag über die Pflege und Support für vier Jahre geschlossen. Der Vertrag verlängert sich automatisch um ein Jahr, sofern nicht die Auftragsgeberin, der Vertragsverlängerung, mit einer Frist von zwei Monaten vor Ablauf der jeweiligen Verlängerung widerspricht. Aus vergaberechtlichen Gründen ist der Auftraggeber grundsätzlich gehalten, die Vertragsleistung nach vier Jahren neu zu vergeben. Insoweit muss der Auftragnehmer mit einer entsprechenden ordentlichen Kündigung rechnen.',
   'Die Vertragslaufzeit dieses Rahmenvertrages beginnt am 01.01.2027 und hat eine Laufzeit von zwei Jahren. Nach Ablauf dieser Laufzeit verlängert sich der Rahmenvertrag zweimal automatisch um jeweils ein weiteres Jahr, wenn nicht der Auftraggeber spätestens drei (3) Monate vor Ablauf der jeweiligen Vertragslaufzeit die Nichtverlängerung des Rahmenvertrages in Textform anzeigt. Ohne Anzeige der Nichtverlängerung endet der Vertrag folglich spätestens am 31.12.2030.',
+  // Short forms of the same German renewal-unless construction: the negator
+  // sits within the negation window of "verlängert" and must stay positive.
+  'Der Vertrag verlängert sich um ein Jahr, wenn nicht der Auftraggeber die Nichtverlängerung anzeigt.',
+  'Der Vertrag verlängert sich um ein Jahr, falls nicht der Auftraggeber die Nichtverlängerung erklärt.',
 ] as const;
