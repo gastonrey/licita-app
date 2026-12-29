@@ -61,7 +61,7 @@ import {
 const STATIC_ASSET_CACHE = 'public, max-age=86400, stale-while-revalidate=604800';
 
 const CSS = `
-:root { color-scheme: light; }
+:root { color-scheme: dark; }
 main > *:first-child { margin-top: 0; }
 `;
 
@@ -167,7 +167,8 @@ function page(
           },
         ];
   const jsonLd = jsonLdScript(graph);
-  const bodyAttr = opts.bodyClass ? ` class="${escapeAttr(opts.bodyClass)}"` : '';
+  const bodyClass = publicThemeClass(opts.bodyClass);
+  const bodyAttr = ` class="${escapeAttr(bodyClass)}"`;
   return `<!doctype html>
 <html lang="${locale}">
 <head>
@@ -188,17 +189,25 @@ ${jsonLd}
 </head>
 <body${bodyAttr}>
 ${consentBanner(locale)}
-${nav(locale, opts.path ?? '/', opts.switcher !== false, opts.switchSearch ?? '', opts.bodyClass ?? '')}
+${nav(locale, opts.path ?? '/', opts.switcher !== false, opts.switchSearch ?? '', bodyClass)}
 <main id="main-content" tabindex="-1">
 ${body}
 </main>
-${footer(locale, opts.bodyClass ?? '')}
+${footer(locale, bodyClass)}
 ${trackingBoot(opts.config)}
 <script>(function(){var h=document.querySelector('.site-header');if(h){var onScroll=function(){h.classList.toggle('is-scrolled',window.scrollY>12);};onScroll();window.addEventListener('scroll',onScroll,{passive:true});}var b=document.getElementById('burger'),n=document.getElementById('primary-nav');if(b&&n){function setOpen(o){n.classList.toggle('open',o);b.setAttribute('aria-expanded',o?'true':'false');b.textContent=o?'✕':'☰';}b.addEventListener('click',function(){setOpen(!n.classList.contains('open'));});document.addEventListener('keydown',function(e){if(e.key==='Escape'&&n.classList.contains('open')){setOpen(false);b.focus();}});}document.querySelectorAll('a.lang-switch').forEach(function(a){a.addEventListener('click',function(e){if(!location.hash)return;e.preventDefault();var href=a.getAttribute('href')||'/';var hash=location.hash;location.href=href.split('#')[0]+hash;});});if(location.hash==='#alta'){var email=document.getElementById('demo-request-email')||document.querySelector('#alta input[type=email]');if(email)setTimeout(function(){email.focus();},0);}document.querySelectorAll('a[href*="#alta"]').forEach(function(a){a.addEventListener('click',function(){setTimeout(function(){var email=document.getElementById('demo-request-email')||document.querySelector('#alta input[type=email]');if(email)email.focus();},0);});});})();</script>
 </body></html>`;
 }
 
 const BRAND_MARK_SVG = `<svg class="brand-mark" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 18A11 11 0 0 1 18 4" stroke="currentColor" stroke-width="2.1" stroke-linecap="square"/><path d="M8.5 18A6.5 6.5 0 0 1 18 8.5" stroke="#0B5FFF" stroke-width="2.1" stroke-linecap="square"/><circle cx="17.5" cy="17.5" r="2.6" fill="#0B5FFF"/></svg>`;
+
+/** Every public HTML page uses the dark editorial theme. The homepage keeps the landing chrome. */
+function publicThemeClass(bodyClass?: string): string {
+  const parts = (bodyClass ?? '').split(/\s+/).filter(Boolean);
+  if (!parts.includes('early-access-landing')) parts.unshift('early-access-landing');
+  if (bodyClass !== 'early-access-landing' && !parts.includes('docs-page')) parts.push('docs-page');
+  return parts.join(' ');
+}
 
 /**
  * Header Charlie (static, single header) — shared across every public page.
@@ -223,7 +232,7 @@ function nav(locale: LocaleCode, path: string, withSwitch: boolean, search = '',
   if (docsNav) {
     const home = href(l, '/');
     const pricing = href(l, '/pricing');
-    const early = l === 'es' ? 'Acceso anticipado' : 'Early Access';
+    const homeLabel = l === 'es' ? 'Inicio' : 'Home';
     const plans = l === 'es' ? 'Precios' : 'Pricing';
     const access = l === 'es' ? 'Trial gratis 14 días' : 'Start 14-day trial';
     const pricingCurrent = bare === '/pricing' ? ' aria-current="page"' : '';
@@ -232,7 +241,7 @@ function nav(locale: LocaleCode, path: string, withSwitch: boolean, search = '',
 <header class="site-header site-header-minimal">
 <div class="header-bar">
 <a class="site-brand" href="${home}">${BRAND_MARK_SVG}<span>${t(l, 'nav.brand')}</span></a>
-<nav class="site-nav ea-header-nav" id="primary-nav" aria-label="${t(l, 'nav.navLabel')}"><a href="${home}">${early}</a><a href="${pricing}"${pricingCurrent}>${plans}</a><a href="/docs"${docsCurrent}>Docs</a>${switcher}</nav>
+<nav class="site-nav ea-header-nav" id="primary-nav" aria-label="${t(l, 'nav.navLabel')}"><a href="${home}">${homeLabel}</a><a href="${pricing}"${pricingCurrent}>${plans}</a><a href="/docs"${docsCurrent}>Docs</a>${switcher}</nav>
 <div class="header-actions">
 <span class="header-cta"><a class="btn btn-sm" href="${home}#alta">${access}</a></span>
 </div>
@@ -1303,7 +1312,7 @@ ${priceTable(config, 'en')}
 <p class="muted"><code>GET /v1/stats</code> additionally requires header
 <code>x-operator-key</code>. Common query params: <code>page</code>, <code>size</code> (≤100),
 <code>cpv</code> (prefix), <code>region</code> (NUTS place-of-performance), <code>from</code>/<code>to</code> (YYYY-MM-DD).</p>
-<p><strong>Live coverage</strong> — ${coverage} TED award notices cover all buyer countries above threshold, plus open TED contract notices with submission deadlines. Live national counts are on <a href="/status">/status</a> and in <code>GET /v1/demo</code> <code>source_metadata</code>. Omit <code>region</code> (and buyer/company filters) to search all Europe in one shot. The <code>region</code> filter uses <code>place-of-performance</code> NUTS (execution location), not buyer country: a code like <code>DE</code> matches contracts executed in Germany.</p>
+<p><strong>Live coverage</strong> — ${coverage} TED award notices cover EU member-state buyers above threshold, plus open TED contract notices with submission deadlines. The United Kingdom is not covered. Live national counts are on <a href="/status">/status</a> and in <code>GET /v1/demo</code> <code>source_metadata</code>. Omit <code>region</code> (and buyer/company filters) to search all Europe in one shot. The <code>region</code> filter uses <code>place-of-performance</code> NUTS (execution location), not buyer country: a code like <code>DE</code> matches contracts executed in Germany.</p>
 <p><strong>Open-tender prospecting</strong> — <code>from</code>/<code>to</code> filter publication/award dates, <strong>not</strong> submission deadlines. To prospect open tenders in the next 6 months use <code>type=tender</code> with <code>deadline_from=YYYY-MM-DD</code> and <code>deadline_to=YYYY-MM-DD</code> (omit <code>region</code> for all Europe in one shot). Search rows include <code>deadline</code>, <code>notice_type</code> and <code>status</code> (<code>open</code>|<code>closed</code>). Example: <code>GET /v1/search?type=tender&amp;cpv=72&amp;deadline_from=2026-12-18&amp;deadline_to=2027-06-18</code>.</p>
 
 <h2>MCP</h2>
@@ -1352,9 +1361,11 @@ are contracts ending in 6 to 12 months, nearest first, with one row per procedur
 <code>window_months=6</code> returns those ending within 6 months. Contracts under EUR 15,000 or shorter
 than 6 months are left out when the source reports it; unknown amounts, other currencies and unknown
 lengths stay. <code>GET /v1/renewals</code> does not apply these rules.</li>
-<li>In a radar row, <code>contract.end_date_kind</code> is <code>reported</code> or <code>estimated</code>.
+<li>In a radar row, <code>contract.end_date</code> is the best-evidence date.
+<code>contract.end_date_kind</code> is <code>verified</code> (PDF clause), <code>reported</code> (notice) or <code>estimated</code>.
 <code>contract.extension</code> says whether the source allows extending the contract, how many times, and
-which notice says so; null means the source did not report it. <code>latest_end_date</code> is calculated,
+which notice says so; null means the source did not report it. High confidence requires explicit extension
+evidence in that payload. <code>latest_end_date</code> is calculated,
 and only when the notice states the length clearly. Extensions do not change which contracts are listed.</li>
 <li>Radar, Pro and Team subscriptions authenticate plan routes with <code>x-client-key</code>:
 <code>GET /v1/radar/list</code> (fuller market list), Pro <code>GET /v1/plans/buyers/:id</code> and
@@ -1444,6 +1455,7 @@ function pricingPage(config: AppConfig, locale: LocaleCode, plan: '' | ChosenPla
     `
 <h1>${t(l, 'pricing.title')}</h1>
 <p class="pricing-trial"><a class="btn" href="${href(l, '/#alta')}">${l === 'es' ? 'Empezar trial de 14 días sin tarjeta' : 'Start the 14-day trial, no card'}</a></p>
+<p class="muted">${l === 'es' ? 'El trial de 14 días incluye 25 consultas REST/MCP y el email semanal del radar medium/high. Sin tarjeta.' : 'The 14-day trial includes 25 REST/MCP calls and the weekly medium/high radar email. No card required.'}</p>
 <p class="pricing-coverage">${coverage}</p>
 <p>${t(l, 'home.plansIntro.body')}</p>
 <h2 class="visually-hidden">${t(l, 'home.plansIntro.title')}</h2>
@@ -1521,7 +1533,7 @@ EU Tenders AI (machine id: licita) answers the questions an agent needs to act o
 recent awards, renewal/re-tender signals, company opportunities and active buyer activity. It sells decisions and
 intelligence, not raw data: every finding carries evidence, a confidence label (low|medium|high) and
 provenance (source + source_ref + upstream url). ${coverage}
-TED (Tenders Electronic Daily) is the primary EU source (live, default) with EU-wide award notices for all buyer countries and open contract notices (deadline>=today).
+TED (Tenders Electronic Daily) is the primary EU source (live, default) with EU member-state award notices and open contract notices (deadline>=today). The United Kingdom is not covered.
 PLACSP is the Spanish national source; /status reports whether it is active on this deployment.
 A below-threshold national country is part of the live offer only when that ingest is on and the source has records. Other EU national portals are not indexed. TED remains the EU-wide above-threshold source. Live counts for each enabled national source are on /status and in GET /v1/demo source_metadata. To find tenders across all Europe in one shot, omit
 region (and buyer/company filters) on search_tenders or GET /v1/search; region filters
@@ -1635,7 +1647,7 @@ ${lines}
   window_months=6 returns those ending within 6 months; the default is 12.
 - Contracts under EUR 15,000 or shorter than 6 months are left out when the source reports it;
   unknown amounts, other currencies and unknown lengths stay. GET /v1/renewals does not apply these rules.
-- contract.end_date_kind is reported or estimated.
+- contract.end_date is the best-evidence date. contract.end_date_kind is verified, reported or estimated.
 - contract.extension: {allowed, max_extensions, extension_months, latest_end_date, text, source_ref, url};
   null means the source did not report it. extension_months and latest_end_date are filled only when the
   notice states the length clearly; latest_end_date is calculated from contract.end_date, not published.
@@ -2513,12 +2525,12 @@ export function registerWeb(app: FastifyInstance, config: AppConfig, db?: Db): v
       live: preview.live,
       mcpEndpoint,
     });
-    const html = page('en', 'Early Access — EU Public IT Renewal Radar', body, {
+    const html = page('en', 'EU Public IT Renewal Radar', body, {
       config,
       path: '/',
       bodyClass: 'early-access-landing',
       description:
-        'Deterministic renewal radar for EU software & IT teams (CPV 48 & 72). Start a 14-day free trial without a card for verified medium/high signals and MCP.',
+        'Renewal radar for European software and IT teams (CPV 48 and 72). Start a 14-day trial with no card: 25 API calls and the weekly medium/high radar email.',
     });
     return reply.type('text/html; charset=utf-8').send(html);
   });
@@ -2533,12 +2545,12 @@ export function registerWeb(app: FastifyInstance, config: AppConfig, db?: Db): v
       live: preview.live,
       mcpEndpoint,
     });
-    const html = page('es', 'Acceso anticipado — Radar de renovaciones IT', body, {
+    const html = page('es', 'Radar de renovaciones IT', body, {
       config,
       path: '/es',
       bodyClass: 'early-access-landing',
       description:
-        'Radar determinista de renovaciones para equipos de software, IT y ciberseguridad (CPV 48 y 72). Solicita acceso anticipado al resumen del lunes o a MCP.',
+        'Radar de renovaciones para equipos de software e IT (CPV 48 y 72). Empieza un trial de 14 días sin tarjeta: 25 consultas y el email semanal medium/high.',
     });
     return reply.type('text/html; charset=utf-8').send(html);
   });

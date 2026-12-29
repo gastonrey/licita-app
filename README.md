@@ -4,8 +4,9 @@
 
 Agent-native procurement intelligence API for European software, IT and
 cybersecurity SMEs (CPV 72*/48*). TED (Tenders Electronic Daily) is the
-primary EU source. The live harvest indexes EU-wide TED award notices (all
-buyer countries) plus open TED contract notices with submission deadlines.
+primary EU source. The live harvest indexes TED award notices for EU
+member-state buyers plus open TED contract notices with submission deadlines.
+The United Kingdom is not covered.
 Below-threshold national sources are PLACSP for Spain when enabled, plus
 national adapters for Germany, France, the Netherlands, Poland, Latvia,
 Greece and Portugal when national ingestion is enabled and the live index
@@ -213,7 +214,7 @@ that harvest; it only gates the weekly digest. See DEPLOYMENT.md §4.
 
 | Source | Status | Notes |
 |---|---|---|
-| TED Search API v3 | **live** (default) | EU-wide award notices (all buyer countries) + open `cn-standard` contract notices with deadlines, CPV 72*/48*, `INGEST_MONTHS` window |
+| TED Search API v3 | **live** (default) | EU member-state award notices + open `cn-standard` contract notices with deadlines, CPV 72*/48*, `INGEST_MONTHS` window. UK not covered. |
 | PLACSP sindicación (CODICE 3.2 over ATOM) | **live behind flag** (`PLACSP_ENABLED=true`) | Licitaciones feed (sindicacion_643) + contratos menores feed (sindicacion_1143), paged via RFC 5005 `rel=next`. Award rows only from TenderResults with awarded/formalized result codes; NIFs only from `schemeName="NIF"` — nothing is fabricated. License: datos abiertos, reuse per [datos.gob.es/avisolegal](https://www.datos.gob.es/avisolegal). |
 | National below-threshold adapters | **live behind flag** (`NATIONAL_ENABLED=true`) | CPV 48 and 72 only, for Germany, France, the Netherlands, Poland, Latvia, Greece and Portugal. A country is named in the public offer only when that ingest is on and the live index has records. Other EU national portals are not indexed. Live counts are on `/status` and in `GET /v1/demo` `source_metadata`. |
 

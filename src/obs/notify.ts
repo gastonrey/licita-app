@@ -473,7 +473,7 @@ function buildTrialWelcomeHtml(clientKey: string, baseUrl: string, detail: Trial
 <html><body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #1a1a1a;">
 <h1 style="font-size: 18px; margin: 0 0 16px;">Your EU Tenders AI trial API key</h1>
 <p>${greeting}</p>
-<p>Your 14-day trial is active until <strong>${escapeHtml(detail.expiresAt)}</strong> and includes <strong>${detail.quota} API calls</strong>. No card required. Below is your API key — <strong>this is the only time it is sent</strong>.</p>
+<p>Your 14-day trial is active until <strong>${escapeHtml(detail.expiresAt)}</strong> and includes <strong>${detail.quota} API calls</strong> plus the weekly medium/high renewal radar email. No card required. Below is your API key — <strong>this is the only time it is sent</strong>.</p>
 
 <div style="background: #f5f5f5; border: 1px solid #ddd; border-radius: 6px; padding: 16px; margin: 16px 0;">
 <p style="margin: 0 0 8px; font-size: 13px; color: #666; text-transform: uppercase; letter-spacing: 0.5px;">Your x-client-key</p>

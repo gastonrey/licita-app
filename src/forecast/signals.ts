@@ -20,7 +20,7 @@
 // is low/medium/high — heuristic evidence, never a calibrated probability.
 
 import type { Db } from '../db/client.js';
-import type { ClauseProvenance, ExtensionOptions } from '../domain/extension-options.js';
+import { hasExplicitExtensionTerms, type ClauseProvenance, type ExtensionOptions } from '../domain/extension-options.js';
 import {
   FRAMEWORK_MAX_MONTHS,
   RENEWAL_WINDOW_DAYS,
@@ -205,10 +205,7 @@ const CONFIDENCE_RULES = {
     'the notice had no explicit end date',
 } as const;
 
-function hasExplicitExtensionTerms(ext: ExtensionOptions | null | undefined): boolean {
-  if (!ext || typeof ext !== 'object') return false;
-  return ext.allowed === false || (typeof ext.extension_months === 'number' && ext.extension_months > 0);
-}
+export { hasExplicitExtensionTerms };
 
 export function extractRawStartDate(rawStart: unknown): string | null {
   if (rawStart === null || rawStart === undefined) return null;

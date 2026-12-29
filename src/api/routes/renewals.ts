@@ -4,6 +4,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { CONFIDENCE_RANK, renewalsQuerySchema, type RenewalsQuery } from '../validate.js';
 import { contractAmount, amountKind } from '../../domain/amounts.js';
 import { regionCountryCodes, regionPlaceSql } from '../../domain/regions.js';
+import { headlineEndDate } from '../../domain/end-date.js';
 import { dateStr, envelope, limitOffset, Params, validate, type RouteCtx } from './common.js';
 
 export const renewalsValidation = validate(renewalsQuerySchema, 'query');
@@ -179,7 +180,7 @@ export function mapRenewalRow(r: Record<string, unknown>): Record<string, unknow
             value: contractAmount(r.contract_value),
             currency: (r.contract_currency as string) ?? null,
             start_date: dateStr(r.contract_start),
-            end_date: dateStr(r.contract_end),
+            ...headlineEndDate(dateStr(r.contract_end), r.basis),
             nuts: (r.contract_nuts as string) ?? null,
             value_kind: amountKind(r.contract_framework === true || r.contract_framework === 't'),
             value_caveat:

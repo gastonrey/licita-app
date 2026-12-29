@@ -671,7 +671,7 @@ export function buildMcpServer(
     { name: 'licita', version: '0.1.0' },
     {
       instructions:
-        'Live coverage: renewal radar for software/IT (CPV 48 and 72). TED covers the EU above threshold (award notices for all buyer countries and open contract notices). Below-threshold national sources are PLACSP Spain plus enabled national adapters that currently have live records. Other EU national portals are not indexed. Live counts are on /status and GET /v1/demo source_metadata. ' +
+        'Live coverage: renewal radar for software/IT (CPV 48 and 72). TED covers EU member-state buyers above threshold (award notices and open contract notices). The United Kingdom is not covered. Below-threshold national sources are PLACSP Spain plus enabled national adapters that currently have live records. Other EU national portals are not indexed. Live counts are on /status and GET /v1/demo source_metadata. ' +
         'To find tenders across all Europe in one shot, call search_tenders without region. ' +
         'To prospect OPEN tenders in the next 6 months use type="tender" with deadline_from=<today YYYY-MM-DD> and deadline_to=<+6 months YYYY-MM-DD>; from/to filter publication date, not the deadline. ' +
         'Rows include deadline, notice_type and status (open|closed). region filters place-of-performance NUTS, not buyer country. ' +

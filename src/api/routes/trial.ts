@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { generateKey, hashKey, hashKeyLog } from '../../pay/keys.js';
 import { notifyTrialWelcome } from '../../obs/notify.js';
 import { absoluteUrl } from '../../config.js';
+import { enrolTrialBuyer } from '../../domain/radar-subscription.js';
 import { envelope, HttpError, type RouteCtx, validate } from './common.js';
 
 /** Documented trial quota (calls_remaining), see the trial-key note on /docs. */
@@ -115,6 +116,20 @@ export function trialHandler(ctx: RouteCtx) {
     const expiresAt = new Date(row.expires_at).toISOString();
 
     ctx.log.info('trial key issued', { clientId: row.id, client: hashKeyLog(key) });
+
+    try {
+      const cpv = body.cpv?.find((code) => code === '48' || code === '72' || code.startsWith('48') || code.startsWith('72'));
+      const region = body.countries?.[0];
+      await enrolTrialBuyer(ctx.db, body.email, {
+        ...(cpv === '48' || cpv === '72' ? { cpv } : cpv?.startsWith('48') ? { cpv: '48' } : cpv?.startsWith('72') ? { cpv: '72' } : {}),
+        ...(region && region.length >= 2 ? { region: region.slice(0, 2) } : {}),
+      });
+    } catch (err: unknown) {
+      ctx.log.warn('trial radar enrolment failed', {
+        clientId: row.id,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
 
     // Best-effort: the trial already exists, so a mail failure is only logged.
     try {

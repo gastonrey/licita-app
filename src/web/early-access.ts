@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Db } from '../db/client.js';
 import { dateStr, num, publicNoticeUrl } from '../api/routes/common.js';
-import { radarWindow } from '../api/routes/radar.js';
+import { radarPreviewData } from '../api/routes/radar.js';
 
 export const EARLY_ACCESS_MEDIA = {
   videoUrl: '/media/relicita-early-access-v2.mp4',
@@ -27,8 +27,10 @@ export interface EarlyAccessContractRow {
   buyer: string;
   title: string;
   cpv: string;
-  valueEur: number;
+  valueEur: number | null;
+  currency?: string | null;
   endDate: string;
+  endDateKind?: string | null;
   windowLabel: string;
   incumbent: string;
   sourceRef: string;
@@ -224,26 +226,40 @@ function formatDocType(docType: string | undefined, locale: EarlyAccessLocale): 
   return locale === 'es' ? 'Pliego oficial' : 'Official tender PDF';
 }
 
-export function selectDiverseEurRows(rows: EarlyAccessContractRow[], limit = 6): EarlyAccessContractRow[] {
-  const picked: EarlyAccessContractRow[] = [];
-  const usedIdx = new Set<number>();
-  const seenCountries = new Set<string>();
+const PREVIEW_CACHE_MS = 60_000;
+let previewCache: { at: number; rows: EarlyAccessContractRow[] } | null = null;
 
-  for (let i = 0; i < rows.length && picked.length < limit; i++) {
-    const row = rows[i];
-    if (!seenCountries.has(row.country)) {
-      seenCountries.add(row.country);
-      usedIdx.add(i);
-      picked.push(row);
-    }
-  }
-  for (let i = 0; i < rows.length && picked.length < limit; i++) {
-    if (!usedIdx.has(i)) {
-      usedIdx.add(i);
-      picked.push(rows[i]);
-    }
-  }
-  return picked;
+function previewRowFromRadar(row: Record<string, unknown>): EarlyAccessContractRow | null {
+  const buyer = row.buyer && typeof row.buyer === 'object' ? (row.buyer as Record<string, unknown>) : null;
+  const contract = row.contract && typeof row.contract === 'object' ? (row.contract as Record<string, unknown>) : null;
+  const incumbent = row.incumbent && typeof row.incumbent === 'object' ? (row.incumbent as Record<string, unknown>) : null;
+  const buyerName = typeof buyer?.name === 'string' ? buyer.name.trim() : '';
+  const endDate = typeof contract?.end_date === 'string' ? contract.end_date : '';
+  if (!buyerName || !endDate) return null;
+  const sourceRef = typeof row.source_ref === 'string' ? row.source_ref : '';
+  const sourceCode = typeof row.source === 'string' ? row.source : 'ted';
+  const sourceUrl =
+    publicNoticeUrl(sourceCode, sourceRef, typeof row.url === 'string' ? row.url : null) ??
+    (typeof row.url === 'string' ? row.url : 'https://ted.europa.eu');
+  const provenance = extractRowProvenance(row.basis, contract?.extension);
+  const value = typeof contract?.value === 'number' ? contract.value : num(contract?.value);
+  return {
+    country: normalizeCountry(buyer?.country),
+    buyer: buyerName,
+    title: typeof contract?.title === 'string' && contract.title.trim() ? contract.title.trim() : 'Public IT contract',
+    cpv: typeof row.cpv === 'string' ? row.cpv : '72000000',
+    valueEur: value,
+    currency: typeof contract?.currency === 'string' ? contract.currency : 'EUR',
+    endDate,
+    endDateKind: typeof contract?.end_date_kind === 'string' ? contract.end_date_kind : null,
+    windowLabel: formatMonthRange(dateStr(row.window_start), dateStr(row.window_end)),
+    incumbent: typeof incumbent?.name === 'string' && incumbent.name.trim() ? incumbent.name.trim() : '—',
+    sourceRef: sourceRef || sourceCode.toUpperCase(),
+    sourceUrl,
+    confidence: row.confidence === 'high' ? 'high' : 'medium',
+    verificationMethod: extractVerificationMethod(row.basis, Boolean(provenance)),
+    provenance,
+  };
 }
 
 export async function loadEarlyAccessPreviewRows(
@@ -252,92 +268,16 @@ export async function loadEarlyAccessPreviewRows(
   if (!db) {
     return { rows: [...EARLY_ACCESS_FALLBACK_CONTRACTS], live: false };
   }
+  const now = Date.now();
+  if (!process.env.VITEST && previewCache && now - previewCache.at < PREVIEW_CACHE_MS) {
+    return { rows: previewCache.rows, live: true };
+  }
   try {
-    const { from, to } = radarWindow(12);
-    const result = await db.query(
-      [
-        'SELECT',
-        '  b.country AS buyer_country,',
-        '  b.name AS buyer_name,',
-        '  ct.title AS contract_title,',
-        '  fs.cpv AS cpv,',
-        '  fs.confidence AS confidence,',
-        '  fs.basis AS basis,',
-        '  t.extension_options AS extension_options,',
-        '  ct.value AS contract_value,',
-        '  ct.end_date AS contract_end,',
-        '  fs.window_start AS window_start,',
-        '  fs.window_end AS window_end,',
-        '  c.name AS incumbent_name,',
-        '  s.code AS source_code,',
-        '  t.source_ref AS source_ref,',
-        '  t.url AS tender_url',
-        'FROM forecast_signals fs',
-        'JOIN contracts ct ON ct.id = fs.contract_id',
-        'JOIN awards a ON a.id = ct.award_id',
-        'JOIN tenders t ON t.id = a.tender_id',
-        'LEFT JOIN buyers b ON b.id = fs.buyer_id',
-        'LEFT JOIN companies c ON c.id = fs.incumbent_company_id',
-        'LEFT JOIN sources s ON s.id = t.source_id',
-        "WHERE fs.signal_type IN ('duration_expiry', 'framework_expiry')",
-        "  AND fs.confidence IN ('high', 'medium')",
-        '  AND ct.dup_of IS NULL',
-        "  AND ct.currency = 'EUR'",
-        '  AND ct.value >= 250000',
-        '  AND ct.end_date >= CAST($1 AS date)',
-        '  AND ct.end_date <= CAST($2 AS date)',
-        "  AND (fs.cpv LIKE '48%' OR fs.cpv LIKE '72%')",
-        '  AND b.name IS NOT NULL',
-        '  AND c.name IS NOT NULL',
-        'ORDER BY',
-        "  CASE WHEN fs.confidence = 'high' THEN 0 ELSE 1 END,",
-        "  CASE WHEN (t.extension_options->'provenance' IS NOT NULL OR t.extension_options->'pdf_timing'->'provenance' IS NOT NULL) THEN 0 ELSE 1 END,",
-        '  ct.value DESC NULLS LAST,',
-        '  ct.end_date ASC',
-        'LIMIT 40',
-      ].join('\n'),
-      [from, to],
-    );
-
-    const mapped: EarlyAccessContractRow[] = [];
-    const seenBuyers = new Set<string>();
-    for (const r of result.rows as Array<Record<string, unknown>>) {
-      const valueEur = num(r.contract_value);
-      const buyer = typeof r.buyer_name === 'string' ? r.buyer_name.trim() : '';
-      const incumbent = typeof r.incumbent_name === 'string' ? r.incumbent_name.trim() : '';
-      const endDate = dateStr(r.contract_end);
-      if (!valueEur || !buyer || !incumbent || !endDate) continue;
-      const buyerKey = buyer.toLowerCase();
-      if (seenBuyers.has(buyerKey)) continue;
-      seenBuyers.add(buyerKey);
-      const sourceRef = typeof r.source_ref === 'string' ? r.source_ref : '';
-      const sourceCode = typeof r.source_code === 'string' ? r.source_code : 'ted';
-      const sourceUrl =
-        publicNoticeUrl(sourceCode, sourceRef, typeof r.tender_url === 'string' ? r.tender_url : null) ??
-        'https://ted.europa.eu';
-      const confidence: 'high' | 'medium' = r.confidence === 'high' ? 'high' : 'medium';
-      const provenance = extractRowProvenance(r.basis, r.extension_options);
-      mapped.push({
-        country: normalizeCountry(r.buyer_country),
-        buyer,
-        title: typeof r.contract_title === 'string' && r.contract_title.trim() ? r.contract_title.trim() : 'Public IT contract',
-        cpv: typeof r.cpv === 'string' ? r.cpv : '72000000',
-        valueEur,
-        endDate,
-        windowLabel: formatMonthRange(dateStr(r.window_start), dateStr(r.window_end)),
-        incumbent,
-        sourceRef: sourceRef || 'TED',
-        sourceUrl,
-        confidence,
-        verificationMethod: extractVerificationMethod(r.basis, Boolean(provenance)),
-        provenance,
-      });
-    }
-
-    const diverse = selectDiverseEurRows(mapped, 6);
-    if (diverse.length >= 5) {
-      return { rows: diverse, live: true };
-    }
+    const data = await radarPreviewData(db, { window_months: 12, min_confidence: 'medium' });
+    const renewals = data.renewals as { rows: Array<Record<string, unknown>> };
+    const mapped = renewals.rows.map(previewRowFromRadar).filter((row): row is EarlyAccessContractRow => row !== null);
+    previewCache = { at: now, rows: mapped };
+    return { rows: mapped, live: true };
   } catch {
     // Fall back to curated real TED/PLACSP medium/high contracts when local DB has no data.
   }
@@ -367,7 +307,7 @@ const COPY = {
     cpv48: 'CPV 48 — Software',
     cpv72: 'CPV 72 — IT &amp; Cyber',
     submit: 'Start 14-day free trial',
-    scarcity: 'No credit card required · Instant lct_ API key (25 live calls over 14 days) for REST &amp; MCP, also emailed to you.',
+    scarcity: 'No credit card required · 25 live REST &amp; MCP calls and the weekly medium/high radar email for 14 days, also emailed to you.',
     received: 'Request received. Check your email for next steps.',
     videoTitle: 'See the 46-second walkthrough',
     videoLead: 'Real TED contracts in EUR, deterministic end-date rules, weekly Monday digest, and live MCP queries.',
@@ -404,7 +344,7 @@ const COPY = {
     demoDup: 'You are already registered. We will reach out by email shortly.',
     demoOk: 'Request received. We will email you your sample renewals shortly.',
     trialReady: 'Your 14-day free trial key is ready — we also emailed a copy to your inbox.',
-    trialMeta: '14 days · 25 live calls · Store this key now (shown once).',
+    trialMeta: '14 days · 25 live calls · weekly medium/high radar email · Store this key now (shown once).',
     copyKey: 'Copy key',
     copyCurl: 'Copy curl',
     copied: 'Copied',
@@ -430,7 +370,7 @@ const COPY = {
     cpv48: 'CPV 48 — Software',
     cpv72: 'CPV 72 — IT y ciberseguridad',
     submit: 'Empezar trial gratis de 14 días',
-    scarcity: 'Sin tarjeta de crédito · Clave API lct_ al instante (25 consultas en vivo durante 14 días) para REST y MCP, también enviada a tu email.',
+    scarcity: 'Sin tarjeta de crédito · 25 consultas REST y MCP y el email semanal del radar medium/high durante 14 días, también enviado a tu email.',
     received: 'Solicitud recibida. Revisa tu email para los siguientes pasos.',
     videoTitle: 'Mira el recorrido de 46 segundos',
     videoLead: 'Contratos TED reales en EUR, reglas deterministas de fecha de fin, resumen semanal de los lunes y consultas MCP en vivo.',
@@ -467,7 +407,7 @@ const COPY = {
     demoDup: 'Ya estás registrado. Te escribiremos por email muy pronto.',
     demoOk: 'Solicitud recibida. Te enviaremos tus renovaciones de muestra por email.',
     trialReady: 'Tu clave de trial de 14 días está lista — también enviamos una copia a tu email.',
-    trialMeta: '14 días · 25 consultas en vivo · Guarda esta clave ahora (se muestra una sola vez).',
+    trialMeta: '14 días · 25 consultas en vivo · email semanal medium/high · Guarda esta clave ahora (se muestra una sola vez).',
     copyKey: 'Copiar clave',
     copyCurl: 'Copiar curl',
     copied: 'Copiado',
@@ -488,12 +428,17 @@ function localizeWindow(label: string, locale: EarlyAccessLocale): string {
   return label.replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g, (m) => ES_MONTHS[m] ?? m);
 }
 
-function formatMoney(value: number, locale: EarlyAccessLocale): string {
-  return new Intl.NumberFormat(locale === 'es' ? 'es-ES' : 'en-IE', {
-    style: 'currency',
-    currency: 'EUR',
-    maximumFractionDigits: 0,
-  }).format(value);
+function formatMoney(value: number | null, locale: EarlyAccessLocale, currency = 'EUR'): string {
+  if (value == null) return '—';
+  try {
+    return new Intl.NumberFormat(locale === 'es' ? 'es-ES' : 'en-IE', {
+      style: 'currency',
+      currency,
+      maximumFractionDigits: 0,
+    }).format(value);
+  } catch {
+    return `${value} ${currency}`;
+  }
 }
 
 export function renderEarlyAccessBody(opts: {
@@ -532,9 +477,9 @@ export function renderEarlyAccessBody(opts: {
         '    <span class="ea-title">' + escapeHtml(row.title) + ' · <a class="ea-ref" href="' + escapeHtml(row.sourceUrl) + '" target="_blank" rel="noreferrer">' + escapeHtml(row.sourceRef) + '</a></span>' + quoteHtml,
         '  </td>',
         '  <td data-label="CPV"><span class="ea-mono">' + escapeHtml(row.cpv) + '</span></td>',
-        '  <td class="num" data-label="' + escapeHtml(c.value) + '"><span class="ea-mono ea-value">' + escapeHtml(formatMoney(row.valueEur, locale)) + '</span></td>',
+        '  <td class="num" data-label="' + escapeHtml(c.value) + '"><span class="ea-mono ea-value">' + escapeHtml(formatMoney(row.valueEur, locale, row.currency ?? 'EUR')) + '</span></td>',
         '  <td data-label="' + escapeHtml(c.window) + '">',
-        '    <span class="ea-mono">' + escapeHtml(row.endDate) + '</span>',
+        '    <span class="ea-mono">' + escapeHtml(row.endDate) + (row.endDateKind === 'estimated' ? (locale === 'es' ? ' (estimado)' : ' (estimated)') : row.endDateKind === 'verified' ? (locale === 'es' ? ' (verificado)' : ' (verified)') : '') + '</span>',
         '    <span class="ea-window">' + escapeHtml(localizeWindow(row.windowLabel, locale)) + '</span>',
         '    <span class="ea-conf-row"><span class="' + confClass + '">' + confLabel + '</span><span class="ea-method">' + escapeHtml(methodLabel) + '</span></span>',
         '  </td>',
@@ -905,10 +850,11 @@ export function renderEarlyAccessBody(opts: {
     '  });',
     '  var tbody = document.querySelector("[data-ea-signals-body]");',
     '  if (tbody && typeof fetch === "function") {',
-    '    fetch("/v1/radar/preview?limit=6", { headers: { "accept": "application/json" } })',
+    '    fetch("/v1/radar/preview", { headers: { "accept": "application/json" } })',
     '      .then(function(r){ return r.ok ? r.json() : null; })',
     '      .then(function(payload){',
-    '        var list = payload && payload.data && Array.isArray(payload.data.renewals) ? payload.data.renewals : [];',
+    '        var block = payload && payload.data && payload.data.renewals;',
+    '        var list = block && Array.isArray(block.rows) ? block.rows : [];',
     '        if (!list.length) return;',
     '        var frag = document.createDocumentFragment();',
     '        var nf = new Intl.NumberFormat(locale === "es" ? "es-ES" : "en-IE", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });',
@@ -1273,8 +1219,15 @@ export const EARLY_ACCESS_CSS = [
   'body.docs-page a:hover { color: #FFFFFF; }',
   'body.docs-page code, body.docs-page .mono { background: #10203C; color: #E6EDF6; border: 1px solid rgba(148, 179, 220, 0.22); }',
   'body.docs-page pre { background: #0C1A30; color: #E6EDF6; border: 1px solid rgba(148, 179, 220, 0.22); }',
-  'body.docs-page table { background: #0C1A30; color: #E6EDF6; }',
-  'body.docs-page th, body.docs-page td { border-color: rgba(148, 179, 220, 0.18); color: #E6EDF6; }',
+  'body.docs-page table, body.docs-page .data-table, body.docs-page .data-table.stack { background: #0C1A30; color: #E6EDF6; border-color: rgba(148, 179, 220, 0.22); }',
+  'body.docs-page th, body.docs-page td, body.docs-page .data-table th, body.docs-page .data-table td { border-color: rgba(148, 179, 220, 0.18); color: #E6EDF6; }',
+  'body.docs-page thead th, body.docs-page .data-table th { background: #10203C; color: #B7C4D6; }',
+  'body.docs-page .data-table.stack tr, body.docs-page .data-table tr { background: #0C1A30; border-color: rgba(148, 179, 220, 0.22); }',
+  'body.docs-page .data-table.stack tbody tr:nth-child(even), body.docs-page .data-table.stack tbody tr:hover, body.docs-page tbody tr:hover { background: #10203C; }',
+  'body.docs-page .data-table .row-title { color: #F7F9FC; }',
+  'body.docs-page .data-table .row-meta, body.docs-page caption { color: #C5D0DE; }',
+  'body.docs-page .tag { background: #10203C; color: #9EC5FF; border-color: rgba(148, 179, 220, 0.34); }',
+  'body.docs-page .empty-note, body.docs-page .historical-example { background: #0C1A30; border-color: rgba(148, 179, 220, 0.22); color: #C5D0DE; }',
   'body.docs-page .btn { background: #0B5FFF; color: #FFFFFF; border-color: #0B5FFF; }',
   'body.docs-page .btn-secondary { background: #10203C; color: #F4F7FB; border-color: rgba(148, 179, 220, 0.38); }',
 
@@ -1308,8 +1261,13 @@ export const EARLY_ACCESS_CSS = [
   'body.pricing-page .price-card.featured { border-color: #0B5FFF; }',
   'body.pricing-page .price-card h3, body.pricing-page .price-card .plan, body.pricing-page .price-card .amount, body.pricing-page .price-card .n { color: #F7F9FC; }',
   'body.pricing-page .price-card .desc, body.pricing-page .price-card .u, body.pricing-page .pricing-note, body.pricing-page .muted { color: #C5D0DE; }',
-  'body.pricing-page .plan-intervals a { color: #9EC5FF; }',
-  'body.pricing-page .plan-intervals a[aria-current="true"] { color: #FFFFFF; }',
+  'body.pricing-page .plan-intervals { background: #0C1A30; border-color: rgba(148, 179, 220, 0.28); }',
+  'body.pricing-page .plan-intervals a, body.pricing-page main .plan-intervals a { background: #10203C; border-color: rgba(148, 179, 220, 0.34); color: #E6EDF6; box-shadow: none; }',
+  'body.pricing-page .plan-intervals a:hover, body.pricing-page main .plan-intervals a:hover { background: #173056; border-color: #7EA6E0; color: #FFFFFF; }',
+  'body.pricing-page .plan-intervals a[aria-current="true"], body.pricing-page main .plan-intervals a[aria-current="true"] { background: #0B5FFF; border-color: #0B5FFF; color: #FFFFFF; }',
+  'body.pricing-page .billing-interval-switch { background: #0C1A30; border-color: rgba(148, 179, 220, 0.28); }',
+  'body.pricing-page .billing-interval-switch .billing-opt { background: #10203C; color: #E6EDF6; }',
+  'body.pricing-page .billing-interval-switch .billing-opt[aria-pressed="true"] { background: #0B5FFF; color: #FFFFFF; }',
   'body.pricing-page .price-card .btn { background: #0B5FFF; color: #FFFFFF; border-color: #0B5FFF; }',
   'body.pricing-page .price-card .btn-secondary { background: #10203C; color: #F4F7FB; border-color: rgba(148, 179, 220, 0.38); }',
   'body.pricing-page .cta-form-shell, body.pricing-page .split-cta { background: transparent; }',
