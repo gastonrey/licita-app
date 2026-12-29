@@ -104,6 +104,10 @@ describe('extension negation scope', () => {
       6233336,
       'Neben dem Kauf der Software, wird ein Vertrag über die Pflege und Support für vier Jahre geschlossen. Der Vertrag verlängert sich automatisch um ein Jahr, sofern nicht die Auftragsgeberin, der Vertragsverlängerung, mit einer Frist von zwei Monaten vor Ablauf der jeweiligen Verlängerung widerspricht. Aus vergaberechtlichen Gründen ist der Auftraggeber grundsätzlich gehalten, die Vertragsleistung nach vier Jahren neu zu vergeben. Insoweit muss der Auftragnehmer mit einer entsprechenden ordentlichen Kündigung rechnen.',
     ],
+    [
+      6297222,
+      'Die Vertragslaufzeit dieses Rahmenvertrages beginnt am 01.01.2027 und hat eine Laufzeit von zwei Jahren. Nach Ablauf dieser Laufzeit verlängert sich der Rahmenvertrag zweimal automatisch um jeweils ein weiteres Jahr, wenn nicht der Auftraggeber spätestens drei (3) Monate vor Ablauf der jeweiligen Vertragslaufzeit die Nichtverlängerung des Rahmenvertrages in Textform anzeigt. Ohne Anzeige der Nichtverlängerung endet der Vertrag folglich spätestens am 31.12.2030.',
+    ],
   ] as const)('keeps live signal %s allowed and high', (_id, text) => {
     expect(isNegatedExtensionText(text)).toBe(false);
     expect(

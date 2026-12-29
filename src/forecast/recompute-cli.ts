@@ -2,6 +2,7 @@
 //
 //   npm run recompute:signals
 //   node dist/src/forecast/recompute-cli.js
+// The npm script uses tsx in development and the compiled CLI in the prod image.
 
 import { loadConfig } from '../config.js';
 import { createDb } from '../db/client.js';

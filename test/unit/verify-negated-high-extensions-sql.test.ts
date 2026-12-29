@@ -23,6 +23,9 @@ describe('verify-negated-high-extensions.sql', () => {
     expect(sql).toMatch(/salvo/i);
     expect(sql).toMatch(/sofern/i);
     expect(sql).toMatch(/es\[\[:space:\]\]\+sei|es sei denn/i);
+    expect(sql).toMatch(/wenn\[\[:space:\]\]\+nicht|wenn nicht/i);
+    expect(sql).toMatch(/falls\[\[:space:\]\]\+nicht|falls nicht/i);
+    expect(sql).toMatch(/nichtverl/i);
 
     const pg = await startEmbeddedTestDb(55493, 'licita-neg-sql-');
     try {
@@ -50,6 +53,13 @@ describe('verify-negated-high-extensions.sql', () => {
         { id: 4, text: 'El contrato podrá prorrogarse salvo denuncia de las partes.', expectFlag: false },
         { id: 5, text: 'Der Vertrag verlängert sich um ein Jahr, es sei denn, der Auftraggeber widerspricht.', expectFlag: false },
         { id: 6, text: 'Se prevé una prórroga de 12 meses', expectFlag: false },
+        {
+          id: 6297222,
+          text: 'Die Vertragslaufzeit dieses Rahmenvertrages beginnt am 01.01.2027 und hat eine Laufzeit von zwei Jahren. Nach Ablauf dieser Laufzeit verlängert sich der Rahmenvertrag zweimal automatisch um jeweils ein weiteres Jahr, wenn nicht der Auftraggeber spätestens drei (3) Monate vor Ablauf der jeweiligen Vertragslaufzeit die Nichtverlängerung des Rahmenvertrages in Textform anzeigt. Ohne Anzeige der Nichtverlängerung endet der Vertrag folglich spätestens am 31.12.2030.',
+          expectFlag: false,
+        },
+        { id: 7, text: 'Der Vertrag verlängert sich um ein Jahr, falls nicht der Auftraggeber widerspricht.', expectFlag: false },
+        { id: 8, text: 'keine Verlängerung', expectFlag: true },
       ];
       for (const row of rows) {
         await pg.db.query('INSERT INTO sample (id, text, expect_flag) VALUES ($1, $2, $3)', [row.id, row.text, row.expectFlag]);
