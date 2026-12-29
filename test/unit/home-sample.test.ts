@@ -21,7 +21,7 @@ describe('homepage early-access preview', () => {
       expect(dom.window.document.getElementById('demo-sample')).toBeNull();
       const rows = dom.window.document.querySelectorAll('.ea-table tbody tr');
       expect(rows.length).toBeGreaterThanOrEqual(5);
-      expect(dom.window.document.querySelector('.ea-blurred')).not.toBeNull();
+      expect(dom.window.document.querySelector('.ea-locked-cell')).not.toBeNull();
       dom.window.close();
     }
   });

@@ -532,6 +532,48 @@ export async function radarPreviewData(
   };
 }
 
+/** Columns the landing advertises as trial-gated: anonymous preview never returns them. */
+export const PUBLIC_PREVIEW_LOCKED_FIELDS = ['buyer_history', 'incumbent', 'extension_terms'] as const;
+
+/**
+ * Redact the anonymous public sample: the landing shows incumbent, verified
+ * extension terms and buyer history as locked trial columns, so their values
+ * must not travel in GET /v1/radar/preview. Trial/plan callers (GET
+ * /v1/radar/list, GET /v1/renewals, MCP) still receive the full rows.
+ */
+export function redactPublicPreview(data: Record<string, unknown>): Record<string, unknown> {
+  const renewals = data.renewals as { rows?: Array<Record<string, unknown>> } | undefined;
+  if (!renewals || !Array.isArray(renewals.rows)) return data;
+  return {
+    ...data,
+    renewals: {
+      ...renewals,
+      rows: renewals.rows.map((row) => {
+        const out: Record<string, unknown> = { ...row, locked: [...PUBLIC_PREVIEW_LOCKED_FIELDS] };
+        delete out.incumbent;
+        if (row.contract && typeof row.contract === 'object') {
+          const contract = { ...(row.contract as Record<string, unknown>) };
+          const ext = contract.extension;
+          if (ext && typeof ext === 'object') {
+            const allowed = (ext as Record<string, unknown>).allowed;
+            // 1-bit teaser only ("with extension terms"): no count, months or text.
+            contract.extension = { allowed: allowed === true ? true : allowed === false ? false : null };
+          } else {
+            contract.extension = null;
+          }
+          out.contract = contract;
+        }
+        if (row.basis && typeof row.basis === 'object') {
+          const basis = { ...(row.basis as Record<string, unknown>) };
+          delete basis.incumbent_company_id;
+          out.basis = basis;
+        }
+        return out;
+      }),
+    },
+  };
+}
+
 function provenanceOf(data: Record<string, unknown>): Provenance[] {
   const out: Provenance[] = [];
   const take = (rows: Array<{ source?: string | null; source_ref?: string | null }>) => {
@@ -555,7 +597,7 @@ export function radarPreviewHandler(ctx: RouteCtx) {
     const opportunities = data.opportunities as { total: number };
     req.zeroResult = renewals.total === 0 && opportunities.total === 0;
     return reply.send(
-      envelope(req, data, {
+      envelope(req, redactPublicPreview(data), {
         provenance: provenanceOf(data),
         meta: { methodology: RENEWALS_METHODOLOGY, generated_at: new Date().toISOString(), sample: true },
       }),

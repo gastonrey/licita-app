@@ -84,13 +84,18 @@ describe('landing critique fixes — homepage contracts', () => {
     }
   });
 
-  it('renders a locked EUR preview with blurred current incumbents and TED provenance', async () => {
+  it('renders a locked EUR preview with server-side locked incumbent/extension/buyer columns and TED provenance', async () => {
     const es = await get('/es');
     const en = await get('/');
     expect(es.body).toContain('Adjudicatario actual');
+    expect(es.body).toContain('Recompra del comprador');
+    expect(es.body).toContain('Prórrogas');
     expect(en.body).toContain('Current incumbent');
+    expect(en.body).toContain('Buyer re-buy history');
+    expect(en.body).toContain('Extension terms');
     for (const html of [es.body, en.body]) {
-      expect(html).toContain('ea-blurred');
+      expect(html).toContain('ea-locked-cell');
+      expect(html).not.toContain('ea-blurred');
       expect(html).toContain('ted.europa.eu');
       expect(html).not.toMatch(/índice vacío en este entorno|empty index in this environment/i);
     }

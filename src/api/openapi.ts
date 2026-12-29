@@ -1083,6 +1083,7 @@ function paths(): Record<string, unknown> {
           'min_confidence=low|medium|high (default medium) keeps rows at or above that signal confidence; low includes estimated dates. ' +
           'Nulls are explicit. calculation quotes stored basis fields and is not a generated narrative. ' +
           'country is an alias for region. Unknown query parameters return 400. Tracking and cache-buster parameters (utm_*, _, cb, gclid, fbclid) are ignored. ' +
+          'The public sample omits the trial-gated columns (incumbent, verified extension terms, buyer history); rows from a trial or plan key (GET /v1/radar/list, GET /v1/renewals) return them. ' +
           'The paid renewal feed remains GET /v1/renewals.',
         parameters: [
           qParam('cpv', 'Optional CPV prefix under 48 or 72', { type: 'string', pattern: '^(48|72)\\d{0,6}$' }),
