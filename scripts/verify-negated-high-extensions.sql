@@ -1,7 +1,8 @@
 -- Read-only. Lists high expiry signals whose extension text still looks negated.
 -- Run in prod after recompute:signals. Does not modify data.
--- Unless/salvo/sofern nicht/es sei denn renewal grants and
--- "sin perjuicio de las prórrogas" clauses are treated as positive evidence.
+-- Unless/salvo/sofern nicht/es sei denn/wenn nicht/falls nicht renewal grants,
+-- Nichtverlängerung notice clauses, and "sin perjuicio de las prórrogas"
+-- clauses are treated as positive evidence.
 
 SELECT
   fs.id,
@@ -30,5 +31,8 @@ WHERE fs.signal_type IN ('duration_expiry', 'framework_expiry')
     AND t.extension_options->>'text' !~* '\msalvo\M'
     AND t.extension_options->>'text' !~* 'sofern[[:space:]]+nicht'
     AND t.extension_options->>'text' !~* 'es[[:space:]]+sei[[:space:]]+denn'
+    AND t.extension_options->>'text' !~* 'wenn[[:space:]]+nicht'
+    AND t.extension_options->>'text' !~* 'falls[[:space:]]+nicht'
+    AND t.extension_options->>'text' !~* 'nichtverl[äa]ngerung.{0,120}(anzeigt|erkl[äa]rt)'
   )
 ORDER BY fs.id;
