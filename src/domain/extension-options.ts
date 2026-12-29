@@ -42,6 +42,22 @@ export interface ExtensionOptions {
   pdf_timing?: PdfTimingEvidence | null;
 }
 
+/** True when the stored extension payload is explicit enough for high confidence. */
+export function hasExplicitExtensionTerms(ext: ExtensionOptions | null | undefined): boolean {
+  if (!ext || typeof ext !== 'object') return false;
+  const text = typeof ext.text === 'string' ? ext.text.trim() : '';
+  if (ext.allowed === true) {
+    return (
+      text.length > 0 ||
+      (typeof ext.extension_months === 'number' && ext.extension_months > 0) ||
+      (typeof ext.max_extensions === 'number' && ext.max_extensions > 0)
+    );
+  }
+  // A bare TED renewal-maximum of 0 with no wording is not explicit evidence.
+  if (ext.allowed === false) return text.length > 0;
+  return false;
+}
+
 /** Above this the number is a length typed in the wrong field (12, 24, 36...). */
 const MAX_PLAUSIBLE_EXTENSIONS = 10;
 const MAX_EXTENSION_MONTHS = 120;

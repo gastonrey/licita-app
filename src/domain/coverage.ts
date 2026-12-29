@@ -173,7 +173,7 @@ export function coverageOfferSentence(rows: SourceMetadataRow[] | null, locale: 
       below.length > 0
         ? ` Fuentes nacionales bajo umbral: ${joinNames(below, 'es')}.`
         : ' Las fuentes nacionales bajo umbral aparecen en estado cuando el índice en vivo tiene registros.';
-    return `Radar de renovaciones de software e IT (CPV 48 y 72). TED cubre avisos EU-wide por encima del umbral.${belowText} El resto de portales nacionales de la UE no están indexados.`;
+    return `Radar de renovaciones de software e IT (CPV 48 y 72). TED cubre avisos de Estados miembros de la UE por encima del umbral.${belowText} El resto de portales nacionales de la UE no están indexados. El Reino Unido no está cubierto.`;
   }
   const below: string[] = [];
   if (spain) below.push('Spain (PLACSP)');
@@ -182,7 +182,7 @@ export function coverageOfferSentence(rows: SourceMetadataRow[] | null, locale: 
     below.length > 0
       ? ` Below-threshold national sources: ${joinNames(below, 'en')}.`
       : ' Below-threshold national sources appear on status when the live index has records.';
-  return `Renewal radar for software and IT (CPV 48 and 72). TED covers EU-wide notices above threshold.${belowText} Other EU national portals are not indexed.`;
+  return `Renewal radar for software and IT (CPV 48 and 72). TED covers EU member-state notices above threshold.${belowText} Other EU national portals are not indexed. The United Kingdom is not covered.`;
 }
 
 export function nationalSourceLabel(code: string): string {

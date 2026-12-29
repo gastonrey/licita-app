@@ -10,11 +10,12 @@
 import { regionCountryCodes, regionPlaceSql } from '../../domain/regions.js';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import type { ExtensionOptions } from '../../domain/extension-options.js';
+import { hasExplicitExtensionTerms, type ExtensionOptions } from '../../domain/extension-options.js';
 import { addMonthsIso } from '../../domain/dates.js';
 import type { Provenance } from '../../domain/types.js';
 import type { Db } from '../../db/client.js';
 import { amountKind, contractAmount } from '../../domain/amounts.js';
+import { headlineEndDate, HEADLINE_END_SQL } from '../../domain/end-date.js';
 import { dateStr, envelope, Params, publicNoticeUrl, validate, type RouteCtx } from './common.js';
 import { RENEWALS_METHODOLOGY, renewalHorizonIso } from './renewals.js';
 
@@ -31,6 +32,7 @@ export const RADAR_NOTE =
   'Free public sample of the EU Tenders AI index for CPV 48 (software) and 72 (IT services, including cybersecurity). ' +
   'At most 8 renewals and 8 recent tenders. Renewals are contracts ending in 6 to 12 months, nearest first, one row per procedure; ' +
   'contracts under EUR 15,000 or shorter than 6 months are left out when the source reports it. ' +
+  'contract.end_date is the best-evidence date (PDF-verified or notice-reported when available). ' +
   'Values are real rows; null means the source did not report it. ' +
   'The calculation cites stored basis fields and is not a model narrative. ' +
   'The full feed remains GET /v1/renewals.';
@@ -139,10 +141,10 @@ function renewalWhere(q: RadarPreviewQuery, p: Params): string[] {
   return [
     "fs.signal_type IN ('duration_expiry', 'framework_expiry')",
     'ct.dup_of IS NULL',
-    `ct.end_date >= CAST(${p.push(from)} AS date) AND ct.end_date <= CAST(${p.push(to)} AS date)`,
+    `${HEADLINE_END_SQL} >= CAST(${p.push(from)} AS date) AND ${HEADLINE_END_SQL} <= CAST(${p.push(to)} AS date)`,
     `(ct.value IS NULL OR ct.value <= 0 OR ct.currency IS NULL OR ct.currency <> 'EUR' OR ct.value >= ${RADAR_MIN_VALUE_EUR})`,
     // Left out only when every length the source reported is under six months.
-    `((ct.duration_months IS NULL AND ct.start_date IS NULL) OR ct.duration_months >= ${MIN_DURATION_MONTHS} OR ct.start_date + interval '${MIN_DURATION_DAYS} days' <= ct.end_date)`,
+    `((ct.duration_months IS NULL AND ct.start_date IS NULL) OR ct.duration_months >= ${MIN_DURATION_MONTHS} OR ct.start_date + interval '${MIN_DURATION_DAYS} days' <= ${HEADLINE_END_SQL})`,
     likeClause('fs.cpv', prefixesFor(q.cpv), p),
     `(${p.push(q.buyer ?? '')} = '' OR lower(coalesce(b.name, '')) LIKE '%' || lower(${p.push(q.buyer ?? '')}) || '%')`,
     ...regionClause("coalesce(t.nuts, b.nuts, '')", q.region, p),
@@ -160,7 +162,7 @@ function renewalWhere(q: RadarPreviewQuery, p: Params): string[] {
 export function buildRenewalProcedureQuery(q: RadarPreviewQuery, limit = RADAR_PREVIEW_LIMIT): { text: string; values: unknown[] } {
   const p = new Params();
   const text = `
-SELECT a.tender_id, min(ct.end_date) AS first_end
+SELECT a.tender_id, min(${HEADLINE_END_SQL}) AS first_end
 ${RENEWAL_FROM}
 WHERE ${renewalWhere(q, p).join('\n  AND ')}
 GROUP BY a.tender_id
@@ -188,7 +190,7 @@ SELECT
   b.id AS buyer_id, b.name AS buyer_name, b.country AS buyer_country,
   c.id AS incumbent_id, c.name AS incumbent_name,
   ct.title AS contract_title, ct.value AS contract_value, ct.currency AS contract_currency,
-  ct.end_date AS contract_end, ct.framework AS contract_framework,
+  ct.end_date AS contract_end, ${HEADLINE_END_SQL} AS headline_end, ct.framework AS contract_framework,
   s.code AS source_code, t.source_ref AS tender_source_ref, t.url AS tender_url,
   t.source_id, t.procedure_ref, t.extension_options
 ${RENEWAL_FROM}
@@ -249,7 +251,7 @@ function collapseProcedures(rows: Array<Record<string, unknown>>, tenderIds: num
     if (!group) return [];
     const [lead] = [...group].sort(
       (a, b) =>
-        String(dateStr(a.contract_end)).localeCompare(String(dateStr(b.contract_end))) ||
+        String(dateStr(a.headline_end ?? a.contract_end)).localeCompare(String(dateStr(b.headline_end ?? b.contract_end))) ||
         (contractAmount(b.contract_value) ?? 0) - (contractAmount(a.contract_value) ?? 0) ||
         Number(a.incumbent_id == null) - Number(b.incumbent_id == null) ||
         Number(a.id) - Number(b.id),
@@ -257,6 +259,63 @@ function collapseProcedures(rows: Array<Record<string, unknown>>, tenderIds: num
     const suppliers = new Set(group.map((row) => row.incumbent_id).filter((v) => v != null).map(Number));
     return [{ ...mapRenewal(lead), procedure: { awards: group.length, suppliers: suppliers.size } }];
   });
+}
+
+/** Known EUR amounts below this stay out of the public sample when larger rows exist. */
+export const OPPORTUNITY_PREVIEW_MIN_EUR = 50_000;
+const OPPORTUNITY_CANDIDATE_LIMIT = 80;
+const MAJOR_MARKETS = new Set(['ES', 'DE', 'FR', 'IT', 'NL', 'BE', 'AT', 'IE', 'PT', 'SE']);
+
+function opportunityCountry(row: Record<string, unknown>): string {
+  const nuts = typeof row.nuts === 'string' ? row.nuts.trim().toUpperCase() : '';
+  if (nuts.length >= 2) return nuts.slice(0, 2) === 'EL' ? 'GR' : nuts.slice(0, 2);
+  return 'EU';
+}
+
+function opportunityRank(row: Record<string, unknown>): number {
+  const value = contractAmount(row.estimated_value);
+  const currency = typeof row.currency === 'string' ? row.currency : null;
+  const tiny = value != null && currency === 'EUR' && value < OPPORTUNITY_PREVIEW_MIN_EUR;
+  const source = String(row.source_code ?? '');
+  const country = opportunityCountry(row);
+  let score = 0;
+  if (tiny) score += 100;
+  if (source !== 'ted' && source !== 'placsp') score += 20;
+  if (country === 'ES') score -= 8;
+  else if (MAJOR_MARKETS.has(country)) score -= 4;
+  if (value == null) score += 5;
+  return score;
+}
+
+/** Representative public sample: real open tenders, diversified, preferring material EU/ES rows. */
+export function selectOpportunityPreviewRows(
+  candidates: Array<Record<string, unknown>>,
+  limit = RADAR_PREVIEW_LIMIT,
+): Array<Record<string, unknown>> {
+  const ranked = [...candidates].sort(
+    (a, b) =>
+      opportunityRank(a) - opportunityRank(b) ||
+      String(a.deadline ?? '').localeCompare(String(b.deadline ?? '')) ||
+      Number(b.id) - Number(a.id),
+  );
+  const picked: Array<Record<string, unknown>> = [];
+  const used = new Set<number>();
+  const seenCountries = new Set<string>();
+  for (const row of ranked) {
+    if (picked.length >= limit) break;
+    const country = opportunityCountry(row);
+    if (seenCountries.has(country)) continue;
+    seenCountries.add(country);
+    used.add(Number(row.id));
+    picked.push(row);
+  }
+  for (const row of ranked) {
+    if (picked.length >= limit) break;
+    if (used.has(Number(row.id))) continue;
+    used.add(Number(row.id));
+    picked.push(row);
+  }
+  return picked;
 }
 
 export function buildOpportunityPreviewQuery(q: RadarPreviewQuery): { text: string; values: unknown[] } {
@@ -278,8 +337,12 @@ FROM tenders t
 JOIN sources s ON s.id = t.source_id
 LEFT JOIN buyers b ON b.id = t.buyer_id
 WHERE ${where.join('\n  AND ')}
-ORDER BY t.deadline ASC, t.publication_date DESC, t.id DESC
-LIMIT ${RADAR_PREVIEW_LIMIT}
+ORDER BY
+  CASE WHEN t.estimated_value IS NOT NULL AND t.currency = 'EUR' AND t.estimated_value < ${OPPORTUNITY_PREVIEW_MIN_EUR} THEN 1 ELSE 0 END,
+  CASE WHEN s.code IN ('ted', 'placsp') THEN 0 ELSE 1 END,
+  CASE WHEN coalesce(t.nuts, '') LIKE 'ES%' THEN 0 ELSE 1 END,
+  t.deadline ASC, t.publication_date DESC, t.id DESC
+LIMIT ${OPPORTUNITY_CANDIDATE_LIMIT}
 `;
   return { text, values: p.values };
 }
@@ -315,7 +378,7 @@ function mapExtension(row: Record<string, unknown>, source: string | null): Reco
   const options = row.extension_options as ExtensionOptions | null | undefined;
   if (!options) return null;
   if (options.allowed === null && options.extension_months === null && options.text === null) return null;
-  const end = dateStr(row.contract_end);
+  const end = dateStr(row.headline_end ?? row.contract_end);
   const capped = (row.basis as { rule?: unknown } | null)?.rule === 'lcsp_48m_cap';
   const sourceRef = ((row.extension_source_ref ?? row.tender_source_ref) as string) ?? null;
   return {
@@ -334,9 +397,27 @@ function extractClauseProvenance(row: Record<string, unknown>): Record<string, u
   return prov ? { ...prov } : null;
 }
 
+function displayedConfidence(row: Record<string, unknown>): { confidence: string | null; basis: unknown } {
+  const stored = (row.confidence as string) ?? null;
+  const options = (row.extension_options as ExtensionOptions | null | undefined) ?? null;
+  if (stored !== 'high' || hasExplicitExtensionTerms(options)) {
+    return { confidence: stored, basis: row.basis ?? null };
+  }
+  const basis = row.basis && typeof row.basis === 'object' && !Array.isArray(row.basis)
+    ? { ...(row.basis as Record<string, unknown>) }
+    : null;
+  if (basis && typeof basis.confidence_rule === 'string') {
+    basis.confidence_rule = basis.confidence_rule
+      .replace(/^high:/, 'medium:')
+      .replace(/ and explicit extension terms/, '');
+  }
+  return { confidence: 'medium', basis: basis ?? row.basis ?? null };
+}
+
 function mapRenewal(row: Record<string, unknown>): Record<string, unknown> {
   const source = (row.source_code as string) ?? null;
   const sourceRef = (row.tender_source_ref as string) ?? null;
+  const displayed = displayedConfidence(row);
   return {
     sample: true,
     id: Number(row.id),
@@ -344,7 +425,7 @@ function mapRenewal(row: Record<string, unknown>): Record<string, unknown> {
     cpv: (row.cpv as string) ?? null,
     window_start: dateStr(row.window_start),
     window_end: dateStr(row.window_end),
-    confidence: (row.confidence as string) ?? null,
+    confidence: displayed.confidence,
     buyer:
       row.buyer_name != null
         ? {
@@ -363,8 +444,7 @@ function mapRenewal(row: Record<string, unknown>): Record<string, unknown> {
             title: (row.contract_title as string) ?? null,
             value: contractAmount(row.contract_value),
             currency: (row.contract_currency as string) ?? null,
-            end_date: dateStr(row.contract_end),
-            end_date_kind: (row.basis as { rule?: unknown } | null)?.rule === 'explicit_end_date' ? 'reported' : 'estimated',
+            ...headlineEndDate(dateStr(row.headline_end ?? row.contract_end), row.basis),
             extension: mapExtension(row, source),
             value_kind: amountKind(row.contract_framework === true || row.contract_framework === 't'),
             value_caveat:
@@ -376,8 +456,8 @@ function mapRenewal(row: Record<string, unknown>): Record<string, unknown> {
     source,
     source_ref: sourceRef,
     url: sourceUrl(source, sourceRef, (row.tender_url as string) ?? null),
-    basis: row.basis ?? null,
-    calculation: calculationFromBasis(row.basis),
+    basis: displayed.basis,
+    calculation: calculationFromBasis(displayed.basis),
     provenance: extractClauseProvenance(row),
   };
 }
@@ -424,7 +504,9 @@ export async function radarPreviewData(
     const awards = await db.query(awardsQuery.text, awardsQuery.values);
     renewalRows = collapseProcedures(await fillExtensions(db, awards.rows as Array<Record<string, unknown>>), tenderIds);
   }
-  const opportunityRows = opportunities.rows.map((row) => mapOpportunity(row as Record<string, unknown>));
+  const opportunityRows = selectOpportunityPreviewRows(opportunities.rows as Array<Record<string, unknown>>).map((row) =>
+    mapOpportunity(row),
+  );
   return {
     note: RADAR_NOTE,
     filters: {

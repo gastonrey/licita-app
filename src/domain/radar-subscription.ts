@@ -94,3 +94,37 @@ export async function enrolMissingPlans(db: Db): Promise<void> {
      ON CONFLICT DO NOTHING`,
   );
 }
+
+/** Active trial keys: kind=trial and the 14-day window is still open. */
+export const ACTIVE_TRIAL_SQL =
+  "kind = 'trial' AND email IS NOT NULL AND (expires_at IS NULL OR expires_at > now())";
+
+/**
+ * Put a trial address on the weekly radar. An existing unsubscribe is kept:
+ * starting a trial is not treated as a new marketing opt-in.
+ */
+export async function enrolTrialBuyer(db: Db, email: string, selection: RadarSelection = {}): Promise<void> {
+  const values = [
+    email.trim().toLowerCase(),
+    selection.cpv ?? null,
+    selection.region ?? null,
+    selection.locale ?? null,
+  ];
+  await db.query(
+    `INSERT INTO demo_requests (email, channel, status, cpv, region, locale)
+     VALUES ($1, 'trial', 'used', $2, $3, $4)
+     ON CONFLICT DO NOTHING`,
+    values,
+  );
+}
+
+/** Existing trial keys issued before digest enrolment. Unsubscribed rows stay untouched. */
+export async function enrolMissingTrials(db: Db): Promise<void> {
+  await db.query(
+    `INSERT INTO demo_requests (email, channel, status)
+     SELECT lower(email), 'trial', 'used' FROM api_clients
+     WHERE ${ACTIVE_TRIAL_SQL}
+       AND lower(email) NOT IN (SELECT lower(email) FROM demo_requests)
+     ON CONFLICT DO NOTHING`,
+  );
+}

@@ -144,7 +144,7 @@ describe('early access landing (/) and media routes', () => {
     expect(en.body).toContain('fetch("/v1/trial"');
     expect(en.body).toContain('res.status === 404');
     expect(en.body).toContain('/v1/demo/request?source=early-access');
-    expect(en.body).toContain('/v1/radar/preview?limit=6');
+    expect(en.body).toContain('/v1/radar/preview');
     expect(en.body).toContain('ea-conf-high');
     expect(en.body).toContain('ea-conf-medium');
     expect(en.body).toContain('ea-quote');

@@ -18,7 +18,7 @@ import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { absoluteUrl } from '../config.js';
 import type { Db } from '../db/client.js';
-import { ACTIVE_PLAN_SQL, enrolMissingPlans } from '../domain/radar-subscription.js';
+import { ACTIVE_PLAN_SQL, ACTIVE_TRIAL_SQL, enrolMissingPlans, enrolMissingTrials } from '../domain/radar-subscription.js';
 import { radarPreviewData, type RadarPreviewQuery } from '../api/routes/radar.js';
 import { absoluteHttpUrl, envelope, HttpError, type RouteCtx } from '../api/routes/common.js';
 import type { NotifyLogger } from './notify.js';
@@ -42,6 +42,8 @@ export interface RadarMailRow {
   contractEnd: string | null;
   /** True when the end date was derived and not published by the source. */
   endEstimated?: boolean;
+  /** verified (PDF clause), reported (notice), or estimated. */
+  endDateKind?: string | null;
   /** Extensions the source reports; null when it does not. */
   extension?: RadarMailExtension | null;
   /** Company holding the contract today. */
@@ -92,6 +94,7 @@ interface Subscriber {
   cpv?: string | null;
   region?: string | null;
   locale?: string | null;
+  channel?: string | null;
 }
 
 interface SignupFilter {
@@ -266,9 +269,11 @@ export function renderCustomerRadarEmail(input: {
         ? `<br>${locale === 'es' ? 'Adjudicaciones en este procedimiento' : 'Awards in this procedure'}: ${row.awards}`
         : '';
       const estimated = row.contractEnd && row.endEstimated ? (locale === 'es' ? ' (estimado)' : ' (estimated)') : '';
+      const verified = row.contractEnd && row.endDateKind === 'verified' ? (locale === 'es' ? ' (verificado)' : ' (verified)') : '';
+      const reported = row.contractEnd && row.endDateKind === 'reported' ? (locale === 'es' ? ' (publicado)' : ' (reported)') : '';
       return `<li style="margin: 0 0 14px;">
 <strong>${title}</strong><br>
-${locale === 'es' ? 'Fin del contrato' : 'Contract ends'}: ${escapeHtml(formatDay(row.contractEnd, locale))}${estimated}<br>
+${locale === 'es' ? 'Fin del contrato' : 'Contract ends'}: ${escapeHtml(formatDay(row.contractEnd, locale))}${estimated}${verified}${reported}<br>
 ${locale === 'es' ? 'Prórrogas' : 'Extensions'}: ${escapeHtml(extensionLabel(row.extension, locale))}<br>
 ${buyerLabel}: ${escapeHtml(row.buyer ?? missing)}<br>
 ${locale === 'es' ? 'Proveedor actual' : 'Current supplier'}: ${escapeHtml(row.supplier ?? missing)}${more}${awardsLine}<br>
@@ -343,6 +348,7 @@ function mapRow(row: Record<string, unknown>): RadarMailRow {
     source: (row.source as string | null) ?? null,
     contractEnd: contract?.end_date ?? null,
     endEstimated: contract?.end_date_kind === 'estimated',
+    endDateKind: contract?.end_date_kind ?? null,
     extension: contract?.extension ?? null,
     confidence: (row.confidence as string | null) ?? null,
     url: absoluteHttpUrl(row.url) ?? null,
@@ -365,9 +371,32 @@ async function paidLimitFor(db: Db, email: string): Promise<number> {
       `SELECT plan FROM api_clients WHERE lower(email) = $1 AND ${ACTIVE_PLAN_SQL}`,
       [email],
     );
-    return res.rows[0] ? PAID_RADAR_LIMIT : CUSTOMER_RADAR_LIMIT;
+    if (res.rows[0]) return PAID_RADAR_LIMIT;
+    const trial = await db.query(
+      `SELECT id FROM api_clients WHERE lower(email) = $1 AND ${ACTIVE_TRIAL_SQL}`,
+      [email],
+    );
+    return trial.rows[0] ? PAID_RADAR_LIMIT : CUSTOMER_RADAR_LIMIT;
   } catch {
     return CUSTOMER_RADAR_LIMIT;
+  }
+}
+
+async function skipExpiredTrialOnly(db: Db, email: string, channel: string | null | undefined): Promise<boolean> {
+  if (channel !== 'trial') return false;
+  try {
+    const paid = await db.query(
+      `SELECT id FROM api_clients WHERE lower(email) = $1 AND ${ACTIVE_PLAN_SQL}`,
+      [email],
+    );
+    if (paid.rows[0]) return false;
+    const trial = await db.query(
+      `SELECT id FROM api_clients WHERE lower(email) = $1 AND ${ACTIVE_TRIAL_SQL}`,
+      [email],
+    );
+    return !trial.rows[0];
+  } catch {
+    return false;
   }
 }
 
@@ -436,9 +465,16 @@ export async function sendCustomerRadarDigest(env: CustomerRadarEnv): Promise<Cu
       error: err instanceof Error ? err.message : String(err),
     });
   }
+  try {
+    await enrolMissingTrials(env.db);
+  } catch (err) {
+    env.log.warn('customer radar trial enrolment failed', {
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
 
   const subscribers = await env.db.query(
-    `SELECT email, source_url, cpv, region, locale FROM demo_requests WHERE unsubscribed_at IS NULL ORDER BY id ASC`,
+    `SELECT email, source_url, cpv, region, locale, channel FROM demo_requests WHERE unsubscribed_at IS NULL ORDER BY id ASC`,
   ).catch(() =>
     env.db.query(`SELECT email, source_url FROM demo_requests WHERE unsubscribed_at IS NULL ORDER BY id ASC`),
   );
@@ -465,6 +501,13 @@ export async function sendCustomerRadarDigest(env: CustomerRadarEnv): Promise<Cu
       continue;
     }
     try {
+      if (await skipExpiredTrialOnly(env.db, subscriber.email, subscriber.channel)) {
+        await env.db.query(
+          `DELETE FROM radar_digest_sends WHERE email = $1 AND week_start = CAST($2 AS date) AND claim_token = $3`,
+          [subscriber.email, week, claimToken],
+        );
+        continue;
+      }
       const filter = subscriberFilter(subscriber);
       const locale: MailLocale = subscriber.locale === 'es' ? 'es' : 'en';
       const limit = await paidLimitFor(env.db, subscriber.email);

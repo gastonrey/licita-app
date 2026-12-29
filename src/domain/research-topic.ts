@@ -66,7 +66,7 @@ const COUNTRY_ALIASES: ReadonlyArray<readonly [readonly string[], string]> = [
   [['slovenia', 'eslovenia', 'slowenien', 'slovenie'], 'SI'],
   [['spain', 'espana', 'spanien', 'espagne'], 'ES'],
   [['sweden', 'suecia', 'schweden', 'suede'], 'SE'],
-  [['united kingdom', 'reino unido', 'grossbritannien', 'uk'], 'UK'],
+  // UK is intentionally omitted: TED has not covered UK notices since Brexit.
 ];
 
 // Article/preposition tokens dropped from the search phrase (multi-language,

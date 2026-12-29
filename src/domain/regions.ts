@@ -99,7 +99,7 @@ const NUTS_COUNTRY_ALPHA3: Readonly<Record<string, string>> = {
   UK: 'GBR',
 };
 
-/** Every NUTS country prefix the product knows (EU-27 + the UK). */
+/** NUTS prefixes the index can still store. UK is mapped for residual codes only; it is not a covered market. */
 export const NUTS_COUNTRY_PREFIXES: ReadonlySet<string> = new Set(Object.keys(NUTS_COUNTRY_ALPHA3));
 
 /**
