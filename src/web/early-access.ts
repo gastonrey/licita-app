@@ -7,10 +7,10 @@ import { dateStr, num, publicNoticeUrl } from '../api/routes/common.js';
 import { radarPreviewData } from '../api/routes/radar.js';
 
 export const EARLY_ACCESS_MEDIA = {
-  videoUrl: '/media/relicita-early-access-v2.mp4',
-  posterUrl: '/media/f435_s2_radar.png',
-  videoFile: 'relicita-early-access-v2.mp4',
-  posterFile: 'f435_s2_radar.png',
+  videoUrl: '/media/eu-tenders-ai-walkthrough-v3.mp4',
+  posterUrl: '/media/eu-tenders-ai-walkthrough-v3-poster.png',
+  videoFile: 'eu-tenders-ai-walkthrough-v3.mp4',
+  posterFile: 'eu-tenders-ai-walkthrough-v3-poster.png',
 } as const;
 
 const MEDIA_CACHE_CONTROL = 'public, max-age=86400, stale-while-revalidate=604800';
@@ -538,8 +538,8 @@ export function renderEarlyAccessBody(opts: {
   const playLabel = es ? 'Reproducir' : 'Play';
   const overlaySubmit = c.submit;
   const chapters = es
-    ? [['0', '0:00', 'Señales TED'], ['14', '0:14', 'Radar de renovaciones'], ['27', '0:27', 'Consulta MCP']]
-    : [['0', '0:00', 'TED signals'], ['14', '0:14', 'Renewal radar'], ['27', '0:27', 'MCP query']];
+    ? [['0', '0:00', 'Señales TED'], ['8', '0:08', 'Radar de renovaciones'], ['29', '0:29', 'Consulta MCP']]
+    : [['0', '0:00', 'TED signals'], ['8', '0:08', 'Renewal radar'], ['29', '0:29', 'MCP query']];
 
   const fields = (prefix: string, emailId: string, submitLabel: string, statusHtml: string) => [
     '      <form ' + (prefix === 'alta' ? 'id="early-access-form" ' : '') + 'class="ea-form" method="post" action="/v1/demo/request?source=early-access" data-trial-endpoint="/v1/trial" data-locale="' + locale + '">',
