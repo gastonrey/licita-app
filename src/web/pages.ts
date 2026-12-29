@@ -1359,7 +1359,9 @@ exposes its full evidence in <code>basis</code>.</li>
 <li>Radar rows (<code>GET /v1/radar/preview</code>, free, and <code>GET /v1/radar/list</code>, with a plan)
 are contracts ending in 6 to 12 months, nearest first, with one row per procedure;
 <code>window_months=6</code> returns those ending within 6 months. <code>min_confidence=low|medium|high</code>
-(default <code>medium</code>) filters by signal confidence; <code>low</code> includes estimated dates. Contracts under EUR 15,000 or shorter
+(default <code>medium</code>) filters by signal confidence; <code>low</code> includes estimated dates.
+The public preview omits trial-gated columns (incumbent, verified extension terms, buyer history); a trial
+or plan key on <code>GET /v1/radar/list</code> and <code>GET /v1/renewals</code> returns the full rows. Contracts under EUR 15,000 or shorter
 than 6 months are left out when the source reports it; unknown amounts, other currencies and unknown
 lengths stay. <code>GET /v1/renewals</code> does not apply these rules.</li>
 <li>In a radar row, <code>contract.end_date</code> is the best-evidence date.
@@ -1649,6 +1651,8 @@ ${lines}
   key in x-client-key) list contracts ending in 6 to 12 months, nearest first, one row per procedure.
   window_months=6 returns those ending within 6 months; the default is 12.
   min_confidence=low|medium|high (default medium; low includes estimated dates) filters by signal confidence.
+  The public preview omits trial-gated columns (incumbent, verified extension terms, buyer history); a trial
+  or plan key on GET /v1/radar/list and GET /v1/renewals returns the full rows.
 - Contracts under EUR 15,000 or shorter than 6 months are left out when the source reports it;
   unknown amounts, other currencies and unknown lengths stay. GET /v1/renewals does not apply these rules.
 - contract.end_date is the best-evidence date. contract.end_date_kind is verified, reported or estimated.

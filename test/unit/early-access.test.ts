@@ -9,7 +9,7 @@ import { makeTestConfig } from './testconfig.js';
 import { makeTestDb } from './testdb.js';
 
 describe('early access landing (/) and media routes', () => {
-  it('renders the dark early-access landing at / with form, scarcity line, video, and blurred EUR table', async () => {
+  it('renders the dark early-access landing at / with form, scarcity line, video, and server-locked trial columns', async () => {
     const app = Fastify({ logger: false });
     registerWeb(app, makeTestConfig());
 
@@ -52,16 +52,27 @@ describe('early access landing (/) and media routes', () => {
     expect(video?.getAttribute('poster')).toBe(EARLY_ACCESS_MEDIA.posterUrl);
     expect(video?.querySelector('source')?.getAttribute('src')).toBe(EARLY_ACCESS_MEDIA.videoUrl);
 
-    // Diverse EUR preview table with blurred incumbents
+    // Diverse EUR preview table with server-locked trial columns
+    const headers = [...doc.querySelectorAll('.ea-table thead th')].map((th) => th.textContent?.trim());
+    expect(headers).toEqual(
+      expect.arrayContaining(['Buyer re-buy history', 'Current incumbent', 'Extension terms']),
+    );
     const rows = [...doc.querySelectorAll('.ea-table tbody tr')];
     expect(rows.length).toBeGreaterThanOrEqual(5);
     const countries = new Set(rows.map((r) => r.querySelector('.ea-country')?.textContent?.trim()));
     expect(countries.size).toBeGreaterThanOrEqual(4);
     for (const row of rows) {
       expect(row.querySelector('.ea-value')?.textContent).toContain('€');
-      expect(row.querySelector('.ea-blurred')).not.toBeNull();
-      expect(row.querySelector('.ea-lock-badge')?.textContent).toContain('14-day trial');
+      // Buyer history + incumbent are always locked; no value exists in the DOM.
+      expect(row.querySelectorAll('.ea-locked-cell').length).toBeGreaterThanOrEqual(2);
+      expect(row.querySelector('.ea-blurred')).toBeNull();
+      expect(row.querySelector('.ea-lock-badge')).toBeNull();
     }
+    // The old CSS-blurred fallback incumbents must not leak into the page.
+    for (const leaked of ['Oracle Iberica', 'SoftwareOne', 'SThree', 'TOTEM', 'ANTARES', 'CLARANET']) {
+      expect(res.body).not.toContain(leaked);
+    }
+    expect(res.body).not.toContain('ea-blurred');
 
     // Hygiene: disclaimer must not repeat multiple times on /
     const disclaimerMatches = res.body.match(/Renewal radar for software and IT/gi) ?? [];
@@ -127,6 +138,8 @@ describe('early access landing (/) and media routes', () => {
     expect(es.body).toContain('<html lang="es">');
     expect(es.body).toContain('Empezar trial gratis de 14 días');
     expect(es.body).toContain('Adjudicatario actual');
+    expect(es.body).toContain('Recompra del comprador');
+    expect(es.body).toContain('Prórrogas');
     expect(es.body).toContain('class="lang-switch"');
 
     await app.close();
@@ -150,6 +163,9 @@ describe('early access landing (/) and media routes', () => {
     expect(en.body).toContain('ea-quote');
     expect(en.body).toContain('ea-quote-src');
     expect(en.body).toContain('ea-trial-result');
+    expect(en.body).toContain('ea-locked-cell');
+    expect(en.body).not.toContain('ea-blurred');
+    expect(en.body).not.toContain('item.incumbent');
 
     const es = await app.inject({ method: 'GET', url: '/es' });
     expect(es.statusCode).toBe(200);
