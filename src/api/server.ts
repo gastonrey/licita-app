@@ -170,6 +170,31 @@ export async function buildServer(config: AppConfig, db: Db): Promise<FastifyIns
     // Cloudflare). Misconfigured hops → wrong rate-limit keys.
     trustProxy: config.trustProxy,
   });
+  // Baseline security headers on every response (HTML pages, REST JSON, MCP).
+  // CSP allows the Google Fonts stylesheets, the first-party inline scripts /
+  // styles that render the pages, and the consent-gated Meta/X pixels.
+  const contentSecurityPolicy = [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' https://connect.facebook.net https://static.ads-twitter.com",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com data:",
+    "img-src 'self' data: https:",
+    "connect-src 'self' https://connect.facebook.net https://www.facebook.com https://analytics.twitter.com https://*.twitter.com",
+    "media-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; ');
+  app.addHook('onSend', async (_req, reply, payload) => {
+    reply.header('strict-transport-security', 'max-age=31536000; includeSubDomains');
+    reply.header('x-content-type-options', 'nosniff');
+    reply.header('x-frame-options', 'DENY');
+    reply.header('referrer-policy', 'strict-origin-when-cross-origin');
+    reply.header('permissions-policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+    reply.header('content-security-policy', contentSecurityPolicy);
+    return payload;
+  });
   app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string' }, (_req, body, done) => {
     try { done(null, parseQueryString(body as string)); } catch (error) { done(error as Error, undefined); }
   });
