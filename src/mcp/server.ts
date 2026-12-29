@@ -425,10 +425,13 @@ const TOOLS: Record<string, ToolDef> = {
         ),
       window_months: z.number().int().min(1).max(36).default(12),
       min_confidence: z.enum(['low', 'medium', 'high']).default('low'),
+      country: z.string().optional().describe('Alias for region.'),
+      limit: z.number().int().min(1).max(100).optional().describe('Alias for size.'),
       ...pageShape,
     },
     run: async (db, args) => {
-      const q = renewalsQuerySchema.parse(args);
+      const { client_key: _clientKey, payment_token: _paymentToken, ...query } = args;
+      const q = renewalsQuerySchema.parse(query);
       const { text, values } = buildRenewalsQuery(q);
       const res = await db.query(text, values);
       const total = res.rows.length > 0 ? Number(res.rows[0].total_count) : 0;

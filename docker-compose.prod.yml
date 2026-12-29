@@ -42,6 +42,10 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./docker/db/init:/docker-entrypoint-initdb.d:ro
+    # Docker defaults /dev/shm to 64MB. Parallel Postgres hashes during
+    # recompute exhausted that and returned 500s to the live API. 256MB is
+    # enough for this 3.7GB / 2-vCPU co-hosted VM without starving other apps.
+    shm_size: 256mb
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U licita"]
       interval: 5s

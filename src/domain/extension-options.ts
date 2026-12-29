@@ -42,20 +42,59 @@ export interface ExtensionOptions {
   pdf_timing?: PdfTimingEvidence | null;
 }
 
-/** True when the stored extension payload is explicit enough for high confidence. */
+/** Lower case, no accents, digits instead of words: "DOS (2) años" → "2 anos". */
+function plain(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ł/g, 'l')
+    .replace(/Ł/g, 'l')
+    .toLowerCase()
+    .replace(NUMBER_WORD, (word) => String(NUMBER_WORDS[word]))
+    .replace(/(\d+)\s*\(\s*\1\s*\)/g, '$1')
+    .replace(/[^a-z0-9.,;]+/g, ' ')
+    .trim();
+}
+
+const NEGATED_EXTENSION =
+  /\b(?:no (?:se (?:contempla|preve|admite|permite|podra)|habra|hay|cabe|es)(?:\s+\w+){0,3}\s+prorrog\w*|sin (?:posibilidad de )?prorrog\w*|no (?:renewal|extension)s?\b|no extensions? (?:are |is )?(?:permitted|allowed|possible)|not (?:renewable|extendable)\b|extensions? (?:are|is) not (?:permitted|allowed)|aucune (?:prolongation|reconduction)\b|pas de (?:prolongation|reconduction)\b|non reconductible\b|keine verlangerung\b|nicht verlangerbar\b|nessuna proroga\b|non prorogabile\b|senza proroga\b|nao (?:se admite |ha )?prorrogacao\b|sem prorrogacao\b|nao prorrogavel\b|geen verlenging\b|niet verlengbaar\b|bez przedluzenia\b|brak przedluzenia\b|nie przewiduje sie przedluzenia\b|nie podlega przedluzeniu\b)/;
+
+/** True when the notice text denies extensions rather than granting them. */
+export function isNegatedExtensionText(text: string | null | undefined): boolean {
+  if (typeof text !== 'string' || !text.trim()) return false;
+  return NEGATED_EXTENSION.test(plain(text));
+}
+
+/** True when the stored extension payload is positive evidence for high confidence. */
 export function hasExplicitExtensionTerms(ext: ExtensionOptions | null | undefined): boolean {
   if (!ext || typeof ext !== 'object') return false;
   const text = typeof ext.text === 'string' ? ext.text.trim() : '';
-  if (ext.allowed === true) {
-    return (
-      text.length > 0 ||
-      (typeof ext.extension_months === 'number' && ext.extension_months > 0) ||
-      (typeof ext.max_extensions === 'number' && ext.max_extensions > 0)
-    );
+  if (isNegatedExtensionText(text)) return false;
+  if (ext.allowed !== true) return false;
+  return (
+    text.length > 0 ||
+    (typeof ext.extension_months === 'number' && ext.extension_months > 0) ||
+    (typeof ext.max_extensions === 'number' && ext.max_extensions > 0)
+  );
+}
+
+/** Read-path confidence: expiry high needs positive extension terms; recurrence high is cadence. */
+export function displayedSignalConfidence(
+  signalType: unknown,
+  stored: string | null,
+  options: ExtensionOptions | null | undefined,
+  basis: unknown,
+): { confidence: string | null; basis: unknown } {
+  if (String(signalType) === 'recurrence') return { confidence: stored, basis: basis ?? null };
+  if (stored !== 'high' || hasExplicitExtensionTerms(options)) {
+    return { confidence: stored, basis: basis ?? null };
   }
-  // A bare TED renewal-maximum of 0 with no wording is not explicit evidence.
-  if (ext.allowed === false) return text.length > 0;
-  return false;
+  const next =
+    basis && typeof basis === 'object' && !Array.isArray(basis) ? { ...(basis as Record<string, unknown>) } : null;
+  if (next && typeof next.confidence_rule === 'string') {
+    next.confidence_rule = next.confidence_rule.replace(/^high:/, 'medium:').replace(/ and explicit extension terms/, '');
+  }
+  return { confidence: 'medium', basis: next ?? basis ?? null };
 }
 
 /** Above this the number is a length typed in the wrong field (12, 24, 36...). */
@@ -68,18 +107,6 @@ const NUMBER_WORDS: Record<string, number> = {
   diez: 10, once: 11, doce: 12, dieciocho: 18, veinticuatro: 24, 'treinta y seis': 36, 'cuarenta y ocho': 48,
 };
 const NUMBER_WORD = new RegExp(`\\b(${Object.keys(NUMBER_WORDS).sort((a, b) => b.length - a.length).join('|')})\\b`, 'g');
-
-/** Lower case, no accents, digits instead of words: "DOS (2) años" → "2 anos". */
-function plain(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(NUMBER_WORD, (word) => String(NUMBER_WORDS[word]))
-    .replace(/(\d+)\s*\(\s*\1\s*\)/g, '$1')
-    .replace(/[^a-z0-9.,;]+/g, ' ')
-    .trim();
-}
 
 /** Words that make a length mean something other than "one extension". */
 const AMBIGUOUS =
@@ -124,9 +151,6 @@ function lotTexts(value: unknown): string[] {
 
 const EXTENSION_KEYWORD =
   /\b(prorrog\w*|renew\w*|exten\w*|prolong\w*|verlanger\w*|forlang\w*|opsjon\w*|optie\w*|verleng\w*|przedluz\w*|proroga\w*|reconduction\w*)\b/;
-
-const NEGATED_EXTENSION =
-  /\b(no (?:se (?:contempla|preve|admite|permite|podra)|habra|hay|cabe|es)(?:\s+\w+){0,2}\s+prorrog\w*|sin (?:posibilidad de )?prorrog\w*|no (?:renewal|extension)s?\b|not (?:renewable|extendable)\b|aucune (?:prolongation|reconduction)\b|keine verlangerung\b)/;
 
 function truncateText(text: string): string | null {
   const trimmed = text.trim();

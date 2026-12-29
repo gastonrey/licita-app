@@ -839,17 +839,20 @@ function paths(): Record<string, unknown> {
             'Signals are a deterministic heuristic over historical awards and contract dates — NOT calibrated probabilities; ' +
             'meta.methodology and each signal\'s basis expose the evidence and confidence rule behind every row. ' +
             'A renewal matches region when the contract is performed there or the buyer is seated there (a two-letter country also matches the buyer country); ' +
+            'country is an alias for region and limit is an alias for size. Unknown query parameters return 400. Tracking and cache-buster parameters (utm_*, _, cb, gclid, fbclid) are ignored. ' +
             'rows carry buyer.country, buyer.nuts, incumbent.country and contract.nuts.',
         ),
         parameters: [
           cpvParam,
           qParam('buyer', 'Buyer name fragment (case/accent-insensitive)', { type: 'string', minLength: 2, maxLength: 200 }),
           qParam('region', 'NUTS code or prefix (e.g. "DE", "ES61"): keeps signals whose contract is performed there or whose buyer is seated there. A two-letter country also matches every buyer of that country. Omit for all Europe.', { type: 'string', pattern: '^[A-Za-z]{2}[A-Za-z0-9]{0,3}$' }),
+          qParam('country', 'Alias for region. Unknown query parameters return 400.', { type: 'string', pattern: '^[A-Za-z]{2}[A-Za-z0-9]{0,3}$' }),
           qParam('window_months', 'Open windows only: window_end >= today and window_start <= today plus this many months (default 12, max 36). Ordered by signal type (duration_expiry, framework_expiry, then recurrence), then by how close window_start is to today, then confidence.', {
             type: 'integer', minimum: 1, maximum: 36, default: 12,
           }),
           qParam('min_confidence', 'Minimum confidence', { type: 'string', enum: ['low', 'medium', 'high'], default: 'low' }),
           ...pageParams,
+          qParam('limit', 'Alias for size. Unknown query parameters return 400.', { type: 'integer', minimum: 1, maximum: 100 }),
         ],
         responses: stdResponses(
           {
@@ -1078,11 +1081,13 @@ function paths(): Record<string, unknown> {
           'Renewals are contracts (duration_expiry, framework_expiry) by contract end date: window_months=12 (default) lists those ending in 6 to 12 months, window_months=6 those ending within the next 6 months. ' +
           'Rows are ordered by contract end, nearest first, with one row per procedure: procedure.awards counts its matching awards (one per lot or awarded supplier) and procedure.suppliers the distinct companies; the row shows the first award to end. total counts procedures. Contracts under EUR 15,000 or shorter than 6 months are left out when the source reports it; unknown amounts, other currencies and unknown lengths stay. contract.end_date is the best-evidence date. contract.end_date_kind is verified, reported or estimated. contract.extension says whether the source allows extending the contract (allowed, max_extensions, text, and the notice it comes from); null means not reported. High confidence requires that extension evidence to be present. extension_months and latest_end_date are filled only when the notice states the length clearly, and latest_end_date is calculated from contract.end_date. Extensions do not change which contracts are listed. Opportunities require an open deadline and the public sample prefers material, geographically diverse rows. Low confidence is an estimate, not a probability. Zero or negative amounts are null. Framework amounts are ceilings. ' +
           'Nulls are explicit. calculation quotes stored basis fields and is not a generated narrative. ' +
+          'country is an alias for region. Unknown query parameters return 400. Tracking and cache-buster parameters (utm_*, _, cb, gclid, fbclid) are ignored. ' +
           'The paid renewal feed remains GET /v1/renewals.',
         parameters: [
           qParam('cpv', 'Optional CPV prefix under 48 or 72', { type: 'string', pattern: '^(48|72)\\d{0,6}$' }),
           qParam('buyer', 'Optional buyer name fragment', { type: 'string', maxLength: 80 }),
           qParam('region', 'Optional NUTS prefix (2–5 characters)', { type: 'string', pattern: '^[A-Za-z0-9]{2,5}$' }),
+          qParam('country', 'Alias for region. A two-letter country such as ES is treated as region=ES. Unknown query parameters return 400.', { type: 'string', pattern: '^[A-Za-z0-9]{2,5}$' }),
           qParam('window_months', 'Contract end: 12 = in 6 to 12 months (default), 6 = within 6 months', { type: 'integer', enum: [6, 12], default: 12 }),
         ],
         responses: stdResponses({ type: 'object' }, false),
@@ -1099,6 +1104,7 @@ function paths(): Record<string, unknown> {
           qParam('cpv', 'Optional CPV prefix under 48 or 72', { type: 'string', pattern: '^(48|72)\\d{0,6}$' }),
           qParam('buyer', 'Optional buyer name fragment', { type: 'string', maxLength: 80 }),
           qParam('region', 'Optional NUTS prefix (2–5 characters)', { type: 'string', pattern: '^[A-Za-z0-9]{2,5}$' }),
+          qParam('country', 'Alias for region. Unknown query parameters return 400. Tracking and cache-buster parameters are ignored.', { type: 'string', pattern: '^[A-Za-z0-9]{2,5}$' }),
           qParam('window_months', 'Contract end: 12 = in 6 to 12 months (default), 6 = within 6 months', { type: 'integer', enum: [6, 12], default: 12 }),
         ],
         responses: stdResponses({ type: 'object' }, false),

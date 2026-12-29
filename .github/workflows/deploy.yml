@@ -87,6 +87,9 @@ jobs:
             "cd ${VM_BASE_DIR} && \
              docker compose --env-file ${VM_BASE_DIR}/.env -p licita \
                -f app/docker-compose.prod.yml -f app/docker-compose.cohost.yml \
+               up -d db && \
+             docker compose --env-file ${VM_BASE_DIR}/.env -p licita \
+               -f app/docker-compose.prod.yml -f app/docker-compose.cohost.yml \
                up -d --build app"
 
       - name: Verify health

@@ -37,6 +37,35 @@ const textFragment = (label: string) =>
 const pageSchema = z.coerce.number().int().min(1).default(1);
 const sizeSchema = z.coerce.number().int().min(1).max(100, 'size must be ≤ 100').default(20);
 
+/** Copy documented aliases onto the canonical query keys, then drop the alias. */
+export function applyQueryAliases(input: unknown, aliases: Record<string, string>): unknown {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
+  const src = { ...(input as Record<string, unknown>) };
+  for (const [alias, canonical] of Object.entries(aliases)) {
+    if (src[alias] !== undefined && (src[canonical] === undefined || src[canonical] === '')) {
+      src[canonical] = src[alias];
+    }
+    delete src[alias];
+  }
+  return src;
+}
+
+const IGNORED_QUERY_KEYS = new Set(['_', 'cb', 'cachebust', 'nocache', 'gclid', 'fbclid', 'msclkid', 'mc_cid', 'mc_eid']);
+
+/** Drop tracking and cache-buster keys so shared links do not 400. */
+export function stripIgnoredQueryParams(input: unknown): unknown {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
+  const src = { ...(input as Record<string, unknown>) };
+  for (const key of Object.keys(src)) {
+    if (key.startsWith('utm_') || IGNORED_QUERY_KEYS.has(key)) delete src[key];
+  }
+  return src;
+}
+
+export function normalizePublicQuery(input: unknown, aliases: Record<string, string>): unknown {
+  return stripIgnoredQueryParams(applyQueryAliases(input, aliases));
+}
+
 export const paginationSchema = z.object({
   page: pageSchema,
   size: sizeSchema,
@@ -65,15 +94,20 @@ export const awardsQuerySchema = paginationSchema;
 
 export const opportunitiesQuerySchema = paginationSchema;
 
-export const renewalsQuerySchema = paginationSchema.extend({
-  cpv: cpvSchema.optional(),
-  buyer: textFragment('buyer').optional(),
-  /** NUTS code or prefix: keeps signals whose contract is performed there or
-   *  whose buyer is seated there. */
-  region: nutsSchema.optional(),
-  window_months: z.coerce.number().int().min(1).max(36, 'window_months must be ≤ 36').default(12),
-  min_confidence: z.enum(['low', 'medium', 'high']).default('low'),
-});
+export const renewalsQuerySchema = z.preprocess(
+  (value) => normalizePublicQuery(value, { limit: 'size', country: 'region' }),
+  paginationSchema
+    .extend({
+      cpv: cpvSchema.optional(),
+      buyer: textFragment('buyer').optional(),
+      /** NUTS code or prefix: keeps signals whose contract is performed there or
+       *  whose buyer is seated there. */
+      region: nutsSchema.optional(),
+      window_months: z.coerce.number().int().min(1).max(36, 'window_months must be ≤ 36').default(12),
+      min_confidence: z.enum(['low', 'medium', 'high']).default('low'),
+    })
+    .strict(),
+);
 
 /**
  * api_clients.kind domain (migrations/001 + 009). DB table has no CHECK on
