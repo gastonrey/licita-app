@@ -46,6 +46,7 @@ const state = {
   recent_source: initialParams.get('recent_source') || '',
   recent_paid: initialParams.get('recent_paid') || '',
   recent_status: initialParams.get('recent_status') || '',
+  show_internal: initialParams.get('internal') === '1',
   selected_day: initialParams.get('day') || '',
   inspect: initialParams.get('inspect') || '',
   chart_mode: 'paid',
@@ -200,6 +201,7 @@ function syncUrl(tab) {
     ['recent_paid', state.recent_paid],
     ['recent_status', state.recent_status],
   ].forEach(([k, v]) => (v ? params.set(k, v) : params.delete(k)));
+  if (state.show_internal) params.set('internal', '1'); else params.delete('internal');
   const aliased = location.pathname === '/stats' || location.pathname === '/stats/' || location.pathname === '/operator' || location.pathname === '/operator/';
   const next = (aliased ? '/dashboard' : location.pathname) + '?' + params.toString();
   if (location.pathname + location.search !== next) history.pushState({}, '', next);
@@ -237,6 +239,7 @@ function restoreUrl() {
   state.recent_source = params.get('recent_source') || '';
   state.recent_paid = params.get('recent_paid') || '';
   state.recent_status = params.get('recent_status') || '';
+  state.show_internal = params.get('internal') === '1';
   state.selected_day = params.get('day') || '';
   state.inspect = params.get('inspect') || '';
   const fromParam = params.get('from') || '';
@@ -257,6 +260,7 @@ function restoreUrl() {
   $('recent-source').value = state.recent_source;
   $('recent-paid').value = state.recent_paid;
   $('recent-status').value = state.recent_status;
+  if ($('show-internal-traffic')) $('show-internal-traffic').checked = Boolean(state.show_internal);
 }
 
 function renderFilters() {
@@ -270,6 +274,7 @@ function renderFilters() {
   if (state.recent_endpoint) chips.push('<span class="filter-chip">Route: ' + esc(short(state.recent_endpoint, 24)) + '<button type="button" data-clear-chip="recent_endpoint" aria-label="Clear endpoint filter">×</button></span>');
   if (state.recent_source) chips.push('<span class="filter-chip">Source: ' + esc(state.recent_source) + '<button type="button" data-clear-chip="recent_source" aria-label="Clear source filter">×</button></span>');
   if (state.recent_status) chips.push('<span class="filter-chip">Status: ' + esc(state.recent_status) + '<button type="button" data-clear-chip="recent_status" aria-label="Clear status filter">×</button></span>');
+  if (state.show_internal) chips.push('<span class="filter-chip">Internal traffic<button type="button" data-clear-chip="internal" aria-label="Hide internal traffic">×</button></span>');
   $('filter-chips').innerHTML = chips.join('');
 }
 
@@ -933,6 +938,11 @@ function render(stats, recent) {
     ? '<p class="chart-filter-banner" style="margin:10px 14px 0">Recent activity filtered to <strong>' + esc(state.selected_day) + '</strong> · <a href="#" id="clear-day-filter-recent">clear filter</a></p>'
     : '';
   $('recent-result-count').textContent = numberFormat.format(recentFiltered.length) + ' matching request' + (recentFiltered.length === 1 ? '' : 's');
+  if ($('recent-internal-note')) {
+    $('recent-internal-note').textContent = state.show_internal
+      ? 'Showing successful operator polls and health checks.'
+      : 'Successful operator polls and health checks are hidden by default.';
+  }
   paginateTable('recent', recentFiltered, (rows) => {
     $('recent').innerHTML = dayFilterBanner + renderRecentRows(rows);
   }, 'Recent activity');
@@ -1464,7 +1474,7 @@ function updateFreshnessUI() {
   }
 
   const ageSec = Math.max(0, Math.floor((Date.now() - state.lastSuccessAt.getTime()) / 1000));
-  const autoOn = $('auto-refresh') && $('auto-refresh').checked;
+  const autoOn = $('auto-refresh') && $('auto-refresh').checked && !(typeof document.hidden === 'boolean' && document.hidden);
   const ageTxt = ageSec < 5 ? 'just now' : ageSec < 60 ? ageSec + 's ago' : Math.floor(ageSec / 60) + 'm ago';
   if (ageSec > 90) {
     pill.className = 'freshness-pill is-warn';
@@ -1505,11 +1515,14 @@ async function load() {
     $('last-updated').textContent = 'Loading…';
     const from = $('from').value, to = $('to').value;
     const range = from || to ? '?from=' + encodeURIComponent(from) + '&to=' + encodeURIComponent(to) : '';
+    const includeInternal = Boolean($('show-internal-traffic') && $('show-internal-traffic').checked);
+    state.show_internal = includeInternal;
+    const internalQs = includeInternal ? (range ? '&include_internal=1' : '?include_internal=1') : '';
     renderFilters();
     $('load-state').textContent = 'Loading selected period…';
     const [s, r, d, p, q] = await Promise.all([
-      fetch('/v1/stats' + range, { headers: { 'x-operator-key': key }, signal }),
-      fetch('/v1/stats/recent?limit=200' + (range ? '&' + range.slice(1) : ''), { headers: { 'x-operator-key': key }, signal }),
+      fetch('/v1/stats' + range + internalQs, { headers: { 'x-operator-key': key }, signal }),
+      fetch('/v1/stats/recent?limit=200' + (range ? '&' + range.slice(1) : '') + (includeInternal ? '&include_internal=1' : ''), { headers: { 'x-operator-key': key }, signal }),
       fetch('/v1/stats/demo?limit=200' + (range ? '&' + range.slice(1) : ''), { headers: { 'x-operator-key': key }, signal }),
       fetch('/v1/stats/payments?limit=200' + (range ? '&' + range.slice(1) : ''), { headers: { 'x-operator-key': key }, signal }),
       fetch('/v1/stats/readiness', { headers: { 'x-operator-key': key }, signal }),
@@ -1684,9 +1697,13 @@ function lockSession() {
   showLogin('');
 }
 
+function tabHidden() {
+  return typeof document.hidden === 'boolean' && document.hidden;
+}
+
 function updateTimer() {
   if (state.timer) { clearInterval(state.timer); state.timer = null; }
-  if ($('auto-refresh').checked && LS.getItem(KEY) && $('dash') && !$('dash').hidden) {
+  if ($('auto-refresh').checked && LS.getItem(KEY) && $('dash') && !$('dash').hidden && !tabHidden()) {
     state.timer = setInterval(() => { if (!state.loading) load(); }, 15000);
   }
   updateFreshnessUI();
@@ -1718,6 +1735,22 @@ $('refresh').addEventListener('click', () => { $('sync-popover').hidden = true; 
 $('retry').addEventListener('click', () => { $('sync-popover').hidden = true; load(); });
 $('stale-retry').addEventListener('click', load);
 $('auto-refresh').addEventListener('change', updateTimer);
+if ($('show-internal-traffic')) {
+  $('show-internal-traffic').addEventListener('change', () => {
+    state.show_internal = Boolean($('show-internal-traffic').checked);
+    resetPagerPages();
+    syncUrl(state.tab);
+    load();
+  });
+}
+document.addEventListener('visibilitychange', () => {
+  if (tabHidden()) {
+    updateTimer();
+    return;
+  }
+  if ($('auto-refresh').checked && LS.getItem(KEY) && $('dash') && !$('dash').hidden) load();
+  updateTimer();
+});
 
 $('rail-toggle').addEventListener('click', () => {
   const collapsed = document.body.classList.toggle('rail-collapsed');
@@ -1832,6 +1865,10 @@ document.addEventListener('click', (event) => {
     if (k === 'from') { state.rangeImplicit = false; $('from').value = ''; setRangeChip(null); }
     else if (k === 'to') { state.rangeImplicit = false; $('to').value = ''; setRangeChip(null); }
     else if (k === 'day') state.selected_day = '';
+    else if (k === 'internal') {
+      state.show_internal = false;
+      if ($('show-internal-traffic')) $('show-internal-traffic').checked = false;
+    }
     else if (k && k.startsWith('recent_')) {
       state[k] = '';
       const input = $(k.replace('recent_', 'recent-'));
