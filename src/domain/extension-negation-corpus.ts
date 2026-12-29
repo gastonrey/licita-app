@@ -9,6 +9,7 @@ export const NEGATIVE_EXTENSION_TEXTS = [
   'Keine Verlängerungsoptionen',
   'Ohne Verlängerungsoption',
   'Eine Verlängerung ist nicht vorgesehen.',
+  'No se prevén ampliaciones de plazo en la ejecución del contrato.',
   // ES
   'No se admite prórroga',
   'Sin posibilidad de prórroga',
@@ -54,4 +55,9 @@ export const POSITIVE_EXTENSION_TEXTS = [
   'Verlenging met 12 maanden mogelijk',
   'Możliwe przedłużenie o 12 miesięcy',
   'El contrato podrá prorrogarse por un año',
+  'Se prevé una ampliación de plazo de 12 meses',
+  // Clauses matching the live SQL false positives: these allow extensions.
+  'Die Vertragslaufzeit beginnt mit Zuschlagserteilung und endet nach Ablauf von 2 (zwei) Jahren. Die Vertragslaufzeit verlängert sich jeweils automatisch um 1 (ein) weiteres Jahr, sofern nicht der Auftraggeber der Vertragsverlängerung mit einer Frist von 6 (sechs) Monaten zum Ablauf des laufenden Vertragsjahres widerspricht. Eine Verlängerung der Vertragslaufzeit gemäß Satz 1 erfolgt höchstens 2 (zwei) Mal, das heißt, eine Vertragsverlängerung über eine Gesamtlaufzeit von 4 (vier) Jahren hinaus erfolgt nicht.',
+  'El plazo de vigencia del contrato será desde la fecha de su formalización, hasta el 31 de diciembre de 2025, sin perjuicio de las prórrogas que pudieran pactarse, previo acuerdo escrito de las partes.',
+  'Neben dem Kauf der Software, wird ein Vertrag über die Pflege und Support für vier Jahre geschlossen. Der Vertrag verlängert sich automatisch um ein Jahr, sofern nicht die Auftragsgeberin, der Vertragsverlängerung, mit einer Frist von zwei Monaten vor Ablauf der jeweiligen Verlängerung widerspricht. Aus vergaberechtlichen Gründen ist der Auftraggeber grundsätzlich gehalten, die Vertragsleistung nach vier Jahren neu zu vergeben. Insoweit muss der Auftragnehmer mit einer entsprechenden ordentlichen Kündigung rechnen.',
 ] as const;
