@@ -11,7 +11,7 @@ import { regionCountryCodes, regionPlaceSql } from '../../domain/regions.js';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { displayedSignalConfidence, type ExtensionOptions } from '../../domain/extension-options.js';
-import { applyQueryAliases } from '../validate.js';
+import { normalizePublicQuery } from '../validate.js';
 import { addMonthsIso } from '../../domain/dates.js';
 import type { Provenance } from '../../domain/types.js';
 import type { Db } from '../../db/client.js';
@@ -44,7 +44,7 @@ const cpvSchema = z
   .optional();
 
 export const radarPreviewQuerySchema = z.preprocess(
-  (value) => applyQueryAliases(value, { country: 'region' }),
+  (value) => normalizePublicQuery(value, { country: 'region' }),
   z
     .object({
       cpv: cpvSchema,

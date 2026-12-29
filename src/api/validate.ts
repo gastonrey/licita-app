@@ -50,6 +50,22 @@ export function applyQueryAliases(input: unknown, aliases: Record<string, string
   return src;
 }
 
+const IGNORED_QUERY_KEYS = new Set(['_', 'cb', 'cachebust', 'nocache', 'gclid', 'fbclid', 'msclkid', 'mc_cid', 'mc_eid']);
+
+/** Drop tracking and cache-buster keys so shared links do not 400. */
+export function stripIgnoredQueryParams(input: unknown): unknown {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
+  const src = { ...(input as Record<string, unknown>) };
+  for (const key of Object.keys(src)) {
+    if (key.startsWith('utm_') || IGNORED_QUERY_KEYS.has(key)) delete src[key];
+  }
+  return src;
+}
+
+export function normalizePublicQuery(input: unknown, aliases: Record<string, string>): unknown {
+  return stripIgnoredQueryParams(applyQueryAliases(input, aliases));
+}
+
 export const paginationSchema = z.object({
   page: pageSchema,
   size: sizeSchema,
@@ -79,7 +95,7 @@ export const awardsQuerySchema = paginationSchema;
 export const opportunitiesQuerySchema = paginationSchema;
 
 export const renewalsQuerySchema = z.preprocess(
-  (value) => applyQueryAliases(value, { limit: 'size', country: 'region' }),
+  (value) => normalizePublicQuery(value, { limit: 'size', country: 'region' }),
   paginationSchema
     .extend({
       cpv: cpvSchema.optional(),

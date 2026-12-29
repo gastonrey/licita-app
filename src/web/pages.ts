@@ -1659,7 +1659,8 @@ ${lines}
   duration_expiry and framework_expiry are contract-end signals. recurrence is a buyer award
   pattern, not a contract expiry. Rows are ordered by signal type, then window closeness.
   region (NUTS prefix) scopes the feed to a market; country is an alias for region and limit is an
-  alias for size. Unknown query parameters return 400. rows expose buyer country/NUTS, incumbent country
+  alias for size. Unknown query parameters return 400. Tracking and cache-buster parameters
+  (utm_*, _, cb, gclid, fbclid) are ignored. rows expose buyer country/NUTS, incumbent country
   and contract place of performance. Framework amounts are ceilings; zero or negative amounts are null.
   meta.methodology states this framing; meta.confidence_scale is only [low, medium, high]; every
   signal exposes its full evidence in basis.

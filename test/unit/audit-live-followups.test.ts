@@ -272,6 +272,11 @@ describe('query aliases and unknown params', () => {
       expect(unknown.statusCode).toBe(400);
       expect(unknown.json().error.code).toBe('invalid_query');
       expect(String(unknown.json().error.message)).toMatch(/foo|unknown|unrecognized/i);
+      const tracked = await app.inject({
+        method: 'GET',
+        url: '/v1/radar/preview?utm_source=newsletter&utm_medium=email&_=1710000000&cb=1',
+      });
+      expect(tracked.statusCode).toBe(200);
     } finally {
       await app.close();
       await db.end();
@@ -292,6 +297,7 @@ describe('query aliases and unknown params', () => {
       expect(unknown.statusCode).toBe(400);
       expect(unknown.json().error.code).toBe('invalid_query');
       expect(String(unknown.json().error.message)).toMatch(/foo|unknown|unrecognized/i);
+      expect(renewalsQuerySchema.parse({ utm_campaign: 'spring', _: '1', gclid: 'abc' }).size).toBe(20);
     } finally {
       await app.close();
       await db.end();
