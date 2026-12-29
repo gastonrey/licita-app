@@ -1080,6 +1080,7 @@ function paths(): Record<string, unknown> {
           'Free public sample (price 0.00) of the live index, limited to CPV 48 and 72 and at most 8 renewal rows plus 8 recent tenders. ' +
           'Renewals are contracts (duration_expiry, framework_expiry) by contract end date: window_months=12 (default) lists those ending in 6 to 12 months, window_months=6 those ending within the next 6 months. ' +
           'Rows are ordered by contract end, nearest first, with one row per procedure: procedure.awards counts its matching awards (one per lot or awarded supplier) and procedure.suppliers the distinct companies; the row shows the first award to end. total counts procedures. Contracts under EUR 15,000 or shorter than 6 months are left out when the source reports it; unknown amounts, other currencies and unknown lengths stay. contract.end_date is the best-evidence date. contract.end_date_kind is verified, reported or estimated. contract.extension says whether the source allows extending the contract (allowed, max_extensions, text, and the notice it comes from); null means not reported. High confidence requires that extension evidence to be present. extension_months and latest_end_date are filled only when the notice states the length clearly, and latest_end_date is calculated from contract.end_date. Extensions do not change which contracts are listed. Opportunities require an open deadline and the public sample prefers material, geographically diverse rows. Low confidence is an estimate, not a probability. Zero or negative amounts are null. Framework amounts are ceilings. ' +
+          'min_confidence=low|medium|high (default medium) keeps rows at or above that signal confidence; low includes estimated dates. ' +
           'Nulls are explicit. calculation quotes stored basis fields and is not a generated narrative. ' +
           'country is an alias for region. Unknown query parameters return 400. Tracking and cache-buster parameters (utm_*, _, cb, gclid, fbclid) are ignored. ' +
           'The paid renewal feed remains GET /v1/renewals.',
@@ -1089,6 +1090,7 @@ function paths(): Record<string, unknown> {
           qParam('region', 'Optional NUTS prefix (2–5 characters)', { type: 'string', pattern: '^[A-Za-z0-9]{2,5}$' }),
           qParam('country', 'Alias for region. A two-letter country such as ES is treated as region=ES. Unknown query parameters return 400.', { type: 'string', pattern: '^[A-Za-z0-9]{2,5}$' }),
           qParam('window_months', 'Contract end: 12 = in 6 to 12 months (default), 6 = within 6 months', { type: 'integer', enum: [6, 12], default: 12 }),
+          qParam('min_confidence', 'Minimum signal confidence (default medium). low includes estimated dates.', { type: 'string', enum: ['low', 'medium', 'high'], default: 'medium' }),
         ],
         responses: stdResponses({ type: 'object' }, false),
       },
@@ -1106,6 +1108,7 @@ function paths(): Record<string, unknown> {
           qParam('region', 'Optional NUTS prefix (2–5 characters)', { type: 'string', pattern: '^[A-Za-z0-9]{2,5}$' }),
           qParam('country', 'Alias for region. Unknown query parameters return 400. Tracking and cache-buster parameters are ignored.', { type: 'string', pattern: '^[A-Za-z0-9]{2,5}$' }),
           qParam('window_months', 'Contract end: 12 = in 6 to 12 months (default), 6 = within 6 months', { type: 'integer', enum: [6, 12], default: 12 }),
+          qParam('min_confidence', 'Minimum signal confidence (default medium). low includes estimated dates.', { type: 'string', enum: ['low', 'medium', 'high'], default: 'medium' }),
         ],
         responses: stdResponses({ type: 'object' }, false),
       },

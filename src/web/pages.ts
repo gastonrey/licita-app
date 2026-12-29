@@ -1358,7 +1358,8 @@ window closeness. Zero or negative amounts are null; a framework amount is a cei
 exposes its full evidence in <code>basis</code>.</li>
 <li>Radar rows (<code>GET /v1/radar/preview</code>, free, and <code>GET /v1/radar/list</code>, with a plan)
 are contracts ending in 6 to 12 months, nearest first, with one row per procedure;
-<code>window_months=6</code> returns those ending within 6 months. Contracts under EUR 15,000 or shorter
+<code>window_months=6</code> returns those ending within 6 months. <code>min_confidence=low|medium|high</code>
+(default <code>medium</code>) filters by signal confidence; <code>low</code> includes estimated dates. Contracts under EUR 15,000 or shorter
 than 6 months are left out when the source reports it; unknown amounts, other currencies and unknown
 lengths stay. <code>GET /v1/renewals</code> does not apply these rules.</li>
 <li>In a radar row, <code>contract.end_date</code> is the best-evidence date.
@@ -1627,16 +1628,18 @@ ${lines}
   (OpenAPI 3.1), /v1/pricing (machine-readable price ladder + payment flow), /docs (human docs),
   /pricing (price table), /mcp (MCP endpoint), /.well-known/mcp/server-card.json (MCP server card)
 
-- Use cases: /use-cases (index) and /use-cases/tender-intelligence, /use-cases/company-research,
+- Use cases: /use-cases/tender-intelligence, /use-cases/company-research,
   /use-cases/buyer-intelligence, /use-cases/renewals-forecasting — agent missions with the exact
   endpoints, costs and real response shapes.
-- Data: /data (overview), /data/spain (PLACSP Spain), /data/eu (TED EU) — sources, coverage, examples.
+- Data: /data/spain (PLACSP Spain), /data/eu (TED EU) — sources, coverage, examples.
 - Content cluster: /glossary (CPV/NUTS/framework/renewal terms), /guides/prioritize-public-it-renewals
   (decision pillar), /methodology (heuristics + confidence honesty).
 
 ## Response envelope
-- Success: {"data": ..., "meta": {"request_id", "price_usd", "paid", "provenance": [...]}}.
+- REST success: {"data": ..., "meta": {"request_id", "price_usd", "paid", "provenance": [...]}}.
   meta.provenance is an array of { source, source_ref, url }.
+- MCP tool results return the same JSON inside content[0].text with meta {request_id, price_usd, paid}
+  (research adds refunded/refund_reason); row-level provenance stays in each row/basis.
 - Error: {"error": {"code", "message", "hint"}}. codes: invalid_query | not_found |
   payment_required | rate_limited | internal. The hint is agent-actionable.
 - Nulls are never fabricated; framework agreement values are ceiling amounts, not actual spend.
@@ -1645,6 +1648,7 @@ ${lines}
 - GET /v1/radar/preview (free sample) and GET /v1/radar/list (fuller list; needs a Radar, Pro or Team
   key in x-client-key) list contracts ending in 6 to 12 months, nearest first, one row per procedure.
   window_months=6 returns those ending within 6 months; the default is 12.
+  min_confidence=low|medium|high (default medium; low includes estimated dates) filters by signal confidence.
 - Contracts under EUR 15,000 or shorter than 6 months are left out when the source reports it;
   unknown amounts, other currencies and unknown lengths stay. GET /v1/renewals does not apply these rules.
 - contract.end_date is the best-evidence date. contract.end_date_kind is verified, reported or estimated.
@@ -1695,15 +1699,12 @@ answer engines. Prefer /llms.txt for payment, MCP tools, and response-envelope c
 ## Decision content cluster
 - ${absoluteUrl(config.baseUrl, '/glossary')} — CPV 48/72, NUTS, framework agreements, renewal signal types
 - ${absoluteUrl(config.baseUrl, '/guides/prioritize-public-it-renewals')} — pillar: prioritize public IT renewals
-- ${absoluteUrl(config.baseUrl, '/radar')} — human renewal radar
-- ${absoluteUrl(config.baseUrl, '/use-cases')} — agent missions index
 - ${absoluteUrl(config.baseUrl, '/use-cases/tender-intelligence')}
 - ${absoluteUrl(config.baseUrl, '/use-cases/company-research')}
 - ${absoluteUrl(config.baseUrl, '/use-cases/buyer-intelligence')}
 - ${absoluteUrl(config.baseUrl, '/use-cases/renewals-forecasting')}
 
 ## Data sources (no fabricated coverage counts)
-- ${absoluteUrl(config.baseUrl, '/data')} — overview
 - ${absoluteUrl(config.baseUrl, '/data/eu')} — TED
 - ${absoluteUrl(config.baseUrl, '/data/spain')} — PLACSP when enabled
 
@@ -2228,18 +2229,16 @@ function serverCard(config: AppConfig): Record<string, unknown> {
 // URLs are derived from config.baseUrl (root-relative fallback when unset —
 // dev/test only; production requires https BASE_URL via validateConfig).
 
+// Only 200-OK pages belong here. The hub routes /use-cases, /data, /radar and
+// /developers are 302 redirects to the home page; their child pages stay 200.
 const SITEMAP_PATHS = [
   '/',
-  '/use-cases',
   ...USECASE_SLUGS.map((slug) => `/use-cases/${slug}`),
-  '/data',
   '/data/spain',
   '/data/eu',
   '/glossary',
   '/guides/prioritize-public-it-renewals',
   '/pricing',
-  '/radar',
-  '/developers',
   '/docs',
   ...TRUST_SLUGS.map((slug) => `/${slug}`),
 ];
