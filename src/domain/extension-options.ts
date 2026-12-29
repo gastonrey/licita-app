@@ -57,7 +57,7 @@ function plain(text: string): string {
 }
 
 const EXTENSION_TERM =
-  /^(?:prorrog\w*|renew\w*|exten\w*|verlanger\w*|prolong\w*|proroga\w*|rinnov\w*|verleng\w*|przedluz\w*|reconduction\w*|opsjon\w*|optie\w*)$/;
+  /^(?:prorrog\w*|renew\w*|exten\w*|verlanger\w*|prolong\w*|proroga\w*|rinnov\w*|verleng\w*|przedluz\w*|reconduction\w*|opsjon\w*|optie\w*|ampliaci\w*)$/;
 const NEGATOR =
   /^(?:no|ni|sin|not|without|none|never|nor|nicht|ohne|non|pas|nie|brak|geen|nao|sem|niet|zonder|nee|nein|cannot|cant|ausgeschlossen|excluded|excluido|excluida)$/;
 const NEGATION_WINDOW = 6;
@@ -85,7 +85,7 @@ export function isNegatedExtensionText(text: string | null | undefined): boolean
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
   if (
-    /(?:prorrog\w*|renew\w*|exten\w*|verlanger\w*|prolong\w*|proroga\w*|rinnov\w*|verleng\w*|przedluz\w*|reconduction\w*|variants?)\s*[:\-]\s*(?:no|nein|non|nie|nao|nee|false)\b/.test(
+    /(?:prorrog\w*|renew\w*|exten\w*|verlanger\w*|prolong\w*|proroga\w*|rinnov\w*|verleng\w*|przedluz\w*|reconduction\w*|ampliaci\w*|variants?)\s*[:\-]\s*(?:no|nein|non|nie|nao|nee|false)\b/.test(
       keyed,
     )
   ) {
