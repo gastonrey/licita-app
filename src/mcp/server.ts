@@ -5,6 +5,7 @@
 // isError=false so agents read it as data. Paid calls run the SAME queries as
 // the REST routes: all SQL lives in src/api/routes/* and is imported here.
 
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -427,7 +428,13 @@ const TOOLS: Record<string, ToolDef> = {
       min_confidence: z.enum(['low', 'medium', 'high']).default('low'),
       country: z.string().optional().describe('Alias for region.'),
       limit: z.number().int().min(1).max(100).optional().describe('Alias for size.'),
-      ...pageShape,
+      // No .default() on page/size here: the MCP SDK applies zod defaults to
+      // tool arguments BEFORE run() executes, which would inject size=20 and
+      // defeat the `limit` alias (applyQueryAliases copies an alias only when
+      // size is absent). renewalsQuerySchema fills the page/size defaults
+      // after normalizing aliases, so REST and MCP behave the same.
+      page: z.number().int().min(1).optional().describe('1-based page (default 1)'),
+      size: z.number().int().min(1).max(100).optional().describe('Rows per page, up to 100 (default 20)'),
     },
     run: async (db, args) => {
       const { client_key: _clientKey, payment_token: _paymentToken, ...query } = args;
@@ -848,6 +855,7 @@ export function buildMcpServer(
           return textResult({
             data,
             meta: {
+              request_id: randomUUID(),
               price_usd: price,
               paid,
               ...(refundableEndpoint

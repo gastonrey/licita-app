@@ -568,7 +568,8 @@ describe('MCP trial api_clients seam (B1.4)', () => {
     })) as ToolCallResult;
     expect(res.isError).toBeUndefined();
     const body = parseText(res);
-    expect(body.meta).toEqual({ price_usd: '0.02', paid: true });
+    expect(body.meta).toMatchObject({ price_usd: '0.02', paid: true });
+    expect(typeof (body.meta as { request_id?: unknown }).request_id).toBe('string');
     expect((body.data as Record<string, unknown>).id).toBe(7);
 
     await waitForLogs(1);

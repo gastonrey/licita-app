@@ -28,10 +28,16 @@ describe('GET /sitemap.xml (DR3)', () => {
     expect(res.body).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">');
     expect(res.body).toContain('</urlset>');
     for (const path of [
-      '/', '/pricing', '/docs', '/use-cases', '/use-cases/tender-intelligence',
-      '/data', '/data/spain', '/data/eu', '/methodology', '/security', '/privacy', '/terms', '/status',
+      '/', '/pricing', '/docs', '/use-cases/tender-intelligence',
+      '/data/spain', '/data/eu', '/methodology', '/security', '/privacy', '/terms', '/status',
     ]) {
       expect(res.body, `loc for ${path}`).toContain(`<loc>${BASE}${path}</loc>`);
+    }
+    // Hub routes that 302 to the home page are not sitemap candidates.
+    for (const path of ['/use-cases', '/data', '/radar', '/developers']) {
+      expect(res.body, `redirecting hub ${path} must not be in the sitemap`).not.toContain(
+        `<loc>${BASE}${path}</loc>`,
+      );
     }
     // Machine channels are not indexable pages — never listed.
     expect(res.body).not.toContain(`<loc>${BASE}/mcp</loc>`);

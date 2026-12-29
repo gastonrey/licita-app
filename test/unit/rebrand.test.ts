@@ -74,9 +74,15 @@ describe('EU Tenders AI locale routing', () => {
     const res = await page('/sitemap.xml');
     expect(res.body).toContain('<loc>https://eutendersai.com/</loc>');
     expect(res.body).toContain('<loc>https://eutendersai.com/es</loc>');
-    expect(res.body).toContain('<loc>https://eutendersai.com/radar</loc>');
-    expect(res.body).toContain('<loc>https://eutendersai.com/es/radar</loc>');
+    expect(res.body).toContain('<loc>https://eutendersai.com/pricing</loc>');
+    expect(res.body).toContain('<loc>https://eutendersai.com/es/pricing</loc>');
     expect(res.body).toContain('<loc>https://eutendersai.com/about</loc>');
+    // Hub routes that 302 to the home page stay out of the sitemap; their child pages stay in.
+    for (const hub of ['radar', 'data', 'use-cases', 'developers']) {
+      expect(res.body).not.toContain(`<loc>https://eutendersai.com/${hub}</loc>`);
+      expect(res.body).not.toContain(`<loc>https://eutendersai.com/es/${hub}</loc>`);
+    }
+    expect(res.body).toContain('<loc>https://eutendersai.com/use-cases/tender-intelligence</loc>');
     expect(res.body).not.toContain('/en/');
     expect(res.body).not.toContain('<loc>https://eutendersai.com/en</loc>');
   });
