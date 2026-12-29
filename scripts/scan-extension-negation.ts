@@ -3,7 +3,7 @@
 //   npx tsx scripts/scan-extension-negation.ts
 
 import { hasExplicitExtensionTerms, isNegatedExtensionText } from '../src/domain/extension-options.js';
-import { NEGATIVE_EXTENSION_TEXTS, POSITIVE_EXTENSION_TEXTS } from '../test/fixtures/extension-negation-corpus.js';
+import { NEGATIVE_EXTENSION_TEXTS, POSITIVE_EXTENSION_TEXTS } from '../src/domain/extension-negation-corpus.js';
 
 let failed = 0;
 

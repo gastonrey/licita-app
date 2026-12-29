@@ -34,3 +34,7 @@ jobs:
 
       - name: Unit tests
         run: npm test
+
+      - name: Production Docker build
+        run: docker build -t licita-ci .
+
